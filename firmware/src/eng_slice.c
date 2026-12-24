@@ -58,6 +58,9 @@ typedef struct {
     uint32_t grid[SLC_GRID];         /* decoder state before sample k * len / SLC_GRID: */
                                      /* (uint16_t)predictor | step index << 16 | segment << 24 */
     uint32_t apos[SLC_AUTO], ast[SLC_AUTO];   /* AUTO slice starts (apos[0] = 0) and their states */
+#if FELUCCA_SAMPLER
+    uint16_t norm_q8;
+#endif
 } slc_src_t;
 
 static const slc_src_t SLC_BREAK = SLC_BREAK_INIT;
@@ -94,16 +97,27 @@ static uint8_t slc_man_save;                     /* bit k: slot k's slices chang
 
 /* the SRC of a part's sound (0..5: a stored value out of range reads as the nearest) */
 static uint32_t slc_src_of(const int16_t *p) { return (uint32_t)clamp(p[P_E0], 0, SLC_NSRC - 1); }
+/* Skipp: BREAK and FUNK are library samples in a build without them. The user slot named after one (the web editor
+ * names a slot after its file) plays wherever SRC asks for it, so the factory presets and older projects keep working.
+ * slc_stands[k]: 1 + the SRC slot k stands in for, 0 none (slc_user_scan) */
+static uint8_t slc_stands[SMP_USER_SLOTS];
+static const slc_src_t *slc_stand_in(uint32_t src)
+{
+    for (uint32_t k = 0; k < SMP_USER_SLOTS; k++)
+        if (slc_stands[k] == src + 1u && usr_nz[k] && slc_usr[k].len)
+            return &slc_usr[k];
+    return 0;
+}
 /* source 0 = BREAK, 1..3 = USR1..3, 4 = PIANO, 5 = FUNK; 0 = no material (an empty or erased slot, no PIANO in
  * the build) */
 static const slc_src_t *slc_get(uint32_t src)
 {
     if (!src)
-        return SLC_BREAK.len ? &SLC_BREAK : 0;
+        return SLC_BREAK.len ? &SLC_BREAK : slc_stand_in(src);
     if (src == SLC_SRC_PIANO)
         return SLC_PIANO.len ? &SLC_PIANO : 0;
     if (src == SLC_SRC_FUNK)
-        return SLC_FUNK.len ? &SLC_FUNK : 0;
+        return SLC_FUNK.len ? &SLC_FUNK : slc_stand_in(src);
     src--;
     return src < SMP_USER_SLOTS && usr_nz[src] && slc_usr[src].len ? &slc_usr[src] : 0;
 }
@@ -269,7 +283,9 @@ static void slc_user_scan(uint32_t k, int valid)
 {
     slc_src_t *s = &slc_usr[k];
     uint32_t i, j, at = 0;
+    char nm[9];
     s->len = 0;
+    slc_stands[k] = 0;
     RING_PUBLISH();
     slc_man[k][0].n = slc_man[k][1].n = 0;          /* new material: its MAN slices are gone (slc_man_load: the stored) */
     if (!valid)
@@ -291,9 +307,14 @@ static void slc_user_scan(uint32_t k, int valid)
     if (!s->nseg)
         return;
     s->rate = usr_zone[k][0].rate;
+#if FELUCCA_SAMPLER
+    s->norm_q8 = usr_norm_q8[k];
+#endif
     slc_scan(s, at);
+    smp_user_name(k, nm);
     RING_PUBLISH();
     s->len = at;
+    slc_stands[k] = str_eq(nm, "BREAK") ? 1u : str_eq(nm, "FUNK") ? 1u + SLC_SRC_FUNK : 0u;
     if (slc_man_load)
         slc_man_load(k);
 }
@@ -515,6 +536,9 @@ static inline int slc_fwd(const slc_src_t *s, voice_t *v, slc_dec_t *d, int loop
         slc_loop_fwd(s, v, d);
     }
     *x = slc_dec_next(s, d);
+#if FELUCCA_SAMPLER
+    *x = smp_normalize(*x, s->norm_q8);
+#endif
     return 1;
 }
 static inline int slc_rev(const slc_src_t *s, voice_t *v, int16_t *rb, int loop, int32_t *x)
@@ -537,6 +561,9 @@ static inline int slc_rev(const slc_src_t *s, voice_t *v, int16_t *rb, int loop,
         v->s[0] = (int32_t)ws;
     }
     *x = rb[q - ws];
+#if FELUCCA_SAMPLER
+    *x = smp_normalize(*x, s->norm_q8);
+#endif
     v->ph[0] = q;
     return 1;
 }

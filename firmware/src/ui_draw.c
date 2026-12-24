@@ -585,6 +585,10 @@ static void sound_name(const track_t *t, char *b)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     uint32_t u = t->eng_req % NENGINES == ENGI_DRUM ? drum_user(t->p) : 0u;
+#if FELUCCA_SAMPLER
+    if (t->eng_req == ENGI_SAMPLE && t->p[P_E0] >= SMP_NSETS && t->p[P_E0] < SMP_NALL)
+        u = (uint32_t)t->p[P_E0] - SMP_NSETS + 1u;
+#endif
     b[0] = 0;
     if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), b);
@@ -790,7 +794,11 @@ static void draw_foot(void)
 #if BOARD_SMK37
             cv_free_hint(8, ly, "HOLD KNOB BANK: SHIFT", T_MID, T_BG, 160);   /* (SMK37_UX.md extra buttons A) */
 #else
-            cv_free_hint(8, ly, "HOLD [HOME] SHIFT", T_MID, T_BG, 160);
+            cv_free_hint(8, ly,
+#if FELUCCA_SAMPLER
+                TSEL->eng_req == ENGI_SAMPLE && !transport_busy() ? "HOME+OCT+ SAMPLE" :
+#endif
+                "HOLD [HOME] SHIFT", T_MID, T_BG, 160);
 #endif
         if ((home_lanes() && !ui_hints_off) || hints) {   /* (an action page's or a grid's hints: the title) */
             if (pi != ICON_NONE) {
@@ -1094,12 +1102,12 @@ static void draw_columns(void)
         }
         return;
     }
-    if (cur_page()->scope == SC_STEP && drum_track(TSEL)) {   /* the grid ((2.0) PRESETS the cursor): LANE, the cursor's
-                                                         * HIT ACC, the selection's VELOCITY */
+    if (cur_page()->scope == SC_STEP && (drum_track(TSEL) || grid_page(TSEL, cur_page()->graph))) {
+        /* Grid controls: lane, selected hit and accent, and velocity. */
         const step_t *st = &TSEL->step[ui.cursor];
-        uint32_t b = 1u << ui.lane, on = (step_lanes(st) & b) != 0u, ac = (step_accents(st) & b) != 0u;
+        uint32_t b = 1u << ui.lane, on = (grid_lanes(TSEL, st) & b) != 0u, ac = (grid_accents(TSEL, st) & b) != 0u;
         uint32_t f = sel_vel_first(TSEL, 1);             /* (Skiff) empty and CHANCE OFF steps have no velocity card */
-        draw_column(0, "LANE", drum_lane_name(TSEL, ui.lane), "", VR_LIVE, -1, ICON_AUTO);
+        draw_column(0, "LANE", grid_lane_name(TSEL, ui.lane), "", VR_LIVE, -1, ICON_AUTO);
         draw_column(1, "HIT", on ? "ON" : "--", "", on ? VR_LIVE : VR_DIM, -1, ICON_AUTO);
         draw_column(2, "ACC", ac ? "ON" : "--", "", ac ? VR_LIVE : VR_DIM, -1, ICON_AUTO);
         fmt_int(val, f < NSTEP ? (int32_t)step_vel(&TSEL->step[f]) : 0);
@@ -1476,6 +1484,12 @@ static void ui_draw(void)
 }
 static void ui_draw_page(uint32_t counting)
 {
+#if FELUCCA_SAMPLER
+    if (sample_modal) {
+        sample_record_draw();
+        return;
+    }
+#endif
     if (ui.uboot) {
         draw_uboot();
         draw_head();

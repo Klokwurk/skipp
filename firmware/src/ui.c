@@ -4,6 +4,9 @@
  * Flat: SURF cards and panels on the palette's background, no rules, one type family (Barlow Condensed, three sizes),
  * tracks named by their numbers 1..6 on a cushion (icons.c trk_icon); (Skiff) BLOCKS: ui_blocks.c. Four columns <-> KNOB 1..4. Rendering is lazy:
  * every element remembers what it last drew and is redrawn only on change. */
+#if FELUCCA_SAMPLER
+static void sample_record_draw(void);
+#endif
 static int project_save(uint32_t slot);
 static void panel_setup(void);
 static void project_load(uint32_t slot);
@@ -27,7 +30,7 @@ static int project_name(uint32_t slot, char *b);
 static int project_rename(uint32_t slot, const char *name);
 static int project_erase(uint32_t slot);   /* (1.2.1, #6) SAVE > PROJECT: DELETE, NEW (project.c) */
 static void project_new(void);
-static int step_page(uint32_t g) { return g == GR_ROLL; }   /* (Skiff 2.0) NOTES: the keys write (REC) or pick there */
+static int step_page(uint32_t g) { return g == GR_ROLL || g == GR_SAMPLE_GRID; }   /* (Skiff 2.0) NOTES: the keys write (REC) or pick there; Skipp: SAMPLE GRID too */
 #define BANK_SLOTS 16u                         /* Skiff: the pattern bank (bank.c): A..P a track */
 static int bank_used(uint32_t k, uint32_t s);
 static int ent_on(uint32_t k, uint32_t e);
@@ -662,6 +665,8 @@ static int page_visible(uint32_t i)
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const sheet_t *sh = sheet_of(PAGES[i].graph);
     uint32_t id = PAGES[i].id[0];
+    if (PAGES[i].graph == GR_SAMPLE_GRID)
+        return sample_grid_track(TSEL);
     if (sh)
         return TSEL->eng_req % NENGINES == sh->eng;
     if (PAGES[i].graph == GR_LANES)
@@ -813,7 +818,7 @@ static void ui_way(const char *s, const char *way)
     ui_say(s, "");
     kc_words(ui.msg2, sizeof ui.msg2, way, 1);
 }
-#define WAY_PATTERNS "[SAVE] > PATTERNS: CLEAR"          /* PATTERNS FULL: free a number */
+#define WAY_PATTERNS "[SAVE] > PATTERNS: CLEAR"   /* PATTERNS FULL: free a number */
 #define WAY_MOTION "AUTOMATION: DELETE ONE"           /* AUTOMATION FULL: free a record */
 /* a message led by an icon: its first byte (ui_draw.c draw_head draws the icon, then the words) */
 #define MSG_NOFILE "\x01"                      /* the no-file icon (ICON_X_NOFILE) */
@@ -932,7 +937,40 @@ static void step_clear(step_t *st)
  * down / up. KNOB 1 LANE, 2 HIT, 3 ACC, 4 VELOCITY edit the selected steps ((2.0) PRESETS the cursor). A sound load
  * never converts the steps: the grid shows a step's notes on their lanes (eng_drum.c step_lanes) and an edit makes
  * the lane its own (grid_own). Live recording on a DRUM track writes hits (seq.c rec_note) */
-static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && step_page(cur_page()->graph) && drum_track(TSEL); }   /* (NOTES only: FEEL is SC_STEP too) */
+static int grid_page(const track_t *t, uint32_t graph)
+{
+    return (graph == GR_ROLL && drum_track(t)) || (graph == GR_SAMPLE_GRID && sample_grid_track(t));
+}
+
+static int grid_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && grid_page(TSEL, cur_page()->graph);
+}
+
+static const char *grid_lane_name(const track_t *t, uint32_t l)
+{
+    static const char *const names[NLANE] = {"PAD 1", "PAD 2", "PAD 3", "PAD 4", "PAD 5", "PAD 6", "PAD 7", "PAD 8"};
+    return sample_grid_track(t) ? names[l] : drum_lane_name(t, l);
+}
+
+static uint32_t grid_lanes(const track_t *t, const step_t *s)
+{
+    if (!sample_grid_track(t))
+        return step_lanes(s);
+    if (s->time != ST_NOTE)
+        return 0;
+    uint32_t hits = s->hit;
+    for (uint32_t i = 0; i < s->n && i < 4u; i++)
+        hits |= (1u << sample_grid_lane(s->note[i])) & ((1u << NLANE) - 1u);
+    return hits;
+}
+
+static uint32_t grid_accents(const track_t *t, const step_t *s)
+{
+    if (!sample_grid_track(t))
+        return step_accents(s);
+    return s->flags & SF_ACCENT ? grid_lanes(t, s) : s->acc & s->hit;
+}
 
 /* black key place p (seq.c key_place) held, 0 = not */
 static int black_held(uint32_t p)
@@ -946,9 +984,13 @@ static int black_held(uint32_t p)
 
 /* lane l of step s from now on is its hit alone: the step's lane notes become hits (nothing sounds different),
  * a note of another pitch on the lane (a low tom 41) becomes the lane's own */
-static void grid_own(step_t *s, uint32_t l)
+static void grid_own(const track_t *t, step_t *s, uint32_t l)
 {
     uint32_t k, j = 0;
+    if (sample_grid_track(t)) {
+        sample_grid_own(t, s, l);
+        return;
+    }
     step_to_grid(s);
     for (k = 0; k < s->n; k++)
         if (drum_lane(s->note[k]) == l)
@@ -966,14 +1008,14 @@ static void grid_hit(track_t *t, uint32_t i, uint32_t l, uint32_t on)
     step_t *s = &t->step[i % NSTEP];
     uint32_t b = 1u << (l % NLANE);
     if (on == 2u)
-        on = !(step_lanes(s) & b);
+        on = !(grid_lanes(t, s) & b);
     if (s->time != ST_NOTE) {                    /* a REST or a TIE: an empty step (nothing to turn off) */
         if (!on)
             return;
         step_clear(s);
         s->time = ST_NOTE;
     }
-    grid_own(s, l % NLANE);
+    grid_own(t, s, l % NLANE);
     if (on) {
         s->hit |= (uint8_t)b;
     } else {
@@ -990,12 +1032,12 @@ static void grid_acc(track_t *t, uint32_t i, uint32_t l, uint32_t on)
     step_t *s = &t->step[i % NSTEP];
     uint32_t b = 1u << (l % NLANE);
     if (on == 2u)
-        on = !(step_accents(s) & b);
+        on = !(grid_accents(t, s) & b);
     if (on)
         grid_hit(t, i, l, 1);
-    if (!(step_lanes(s) & b))
+    if (!(grid_lanes(t, s) & b))
         return;
-    grid_own(s, l % NLANE);
+    grid_own(t, s, l % NLANE);
     if (s->flags & SF_ACCENT) {                  /* a step accent: each hit's own from now on */
         s->acc |= s->hit;
         s->flags &= (uint8_t)~SF_ACCENT;
@@ -1027,7 +1069,7 @@ static void follow_hold(void)
 static void follow_poll(void)                          /* ui_input, every pass */
 {
     uint32_t len = (uint32_t)TSEL->p[P_SLEN], want, g = cur_page()->graph;
-    if (!song.playing || ui.home || ui.menu || ui.confirm || drum_track(TSEL) || !(step_page(g) || g == GR_FEEL)) {
+    if (!song.playing || ui.home || ui.menu || ui.confirm || drum_track(TSEL) || g == GR_SAMPLE_GRID || !(step_page(g) || g == GR_FEEL)) {
         follow.hold = 0;
         return;
     }

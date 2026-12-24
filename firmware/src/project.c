@@ -1683,6 +1683,10 @@ static int project_used(uint32_t slot)
 
 static void settings_poll(void)
 {
+#if FELUCCA_SAMPLER
+    if (sample_modal)
+        return;
+#endif
 #if FELUCCA_FLASH
     sks_t p;
 #if FELUCCA_SLICE
@@ -1936,6 +1940,10 @@ static void project_new(void)
 /* nothing going on that an erase (the audio stopped ~40 ms) would be heard in, or would race */
 static int autosave_quiet(void)
 {
+#if FELUCCA_SAMPLER
+    if (sample_modal)
+        return 0;
+#endif
     uint32_t k, i;
     if (transport_busy() || fm1_in.notes || fm1_in.buttons)
         return 0;

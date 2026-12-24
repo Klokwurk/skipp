@@ -207,6 +207,21 @@ done
 
 [ -f build/felucca.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 
+# (Skipp) the USB recorder's packets, then buffer / bank / library on the samples as shipped (no BREAK, no FUNK). Every
+# test after these runs with the two loops in, as Skiff has them (its golden renders play them); the header is put back
+for c in 0 1; do
+    $CC -DHALF_FRAMES=$HALF -DT_CDC=$c -w -o "$OUT/usb_sample_test" tests/usb_sample_test.c -lm
+    run "USB sampler: descriptors, packets into the recorder (CDC $c)" "$OUT/usb_sample_test"
+done
+if [ -f build/gen/felucca_samples.h ]; then
+    cp build/gen/felucca_samples.h "$OUT/samples_shipped.h"
+    trap 'cp "$OUT/samples_shipped.h" build/gen/felucca_samples.h' EXIT
+    python3 tools/gen_samples.py build/gen/felucca_samples.h --no-loops
+    $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/library_test" tests/library_test.c -lm
+    run "one buffer, a small bank, a library outside: record, SAVE, power cycle; BREAK and FUNK from a slot" "$OUT/library_test"
+    python3 tools/gen_samples.py build/gen/felucca_samples.h
+fi
+
 $CC -DOWN_PKG=1 -o "$OUT/ota_test" tests/ota_test.c
 run "M-UPGRADE entry (own loader)" "$OUT/ota_test" build/felucca.fwsc
 # ((2.0.2, #64) M-VAVE's own V15 and V16, from FM1_STOCK_DIR when set (never in the repo; V16 as FM-1_016.fwsc): their

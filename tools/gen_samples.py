@@ -33,6 +33,9 @@ SLICE's SRC PIANO (added in 1.0.4 after BREAK and USR1-3) is the PIANO set's mid
 no data of its own, only its slice table (one AUTO slice, the note's attack): SLC_PIANO_INIT.
 Without the CC0 library (no PIANO set) it has no material (SLICE plays a sine there).
 
+Skipp: with --no-loops (tools/build.py, the FM-1's build) BREAK and FUNK are left out of the firmware. They are
+library samples then: a user slot named BREAK or FUNK stands in for them (eng_slice.c slc_get).
+
 The header is cached (build/gen_samples.cache) under a hash of every
 input file, this script, sampleio.py and the Python version, so unchanged
 inputs skip the slow pitch detection.
@@ -398,13 +401,13 @@ def slice_on():
     return os.environ.get("FELUCCA_SLICE", "1") != "0"
 
 
-def input_key(have_cc0):
+def input_key(have_cc0, loops):
     """hash of everything the header depends on"""
     h = hashlib.sha256()
     here = Path(__file__).resolve().parent
     for p in (here / "gen_samples.py", here / "sampleio.py"):
         h.update(p.read_bytes())
-    h.update(repr((sys.version_info[:2], have_cc0, slice_on())).encode())   # sum() differs across versions
+    h.update(repr((sys.version_info[:2], have_cc0, slice_on(), loops)).encode())   # sum() differs across versions
     files = sorted(BREAKS.glob("*.wav"))
     if have_cc0:
         files += sorted(CC0.glob("*/*.wav"))
@@ -414,13 +417,14 @@ def input_key(have_cc0):
     return h.hexdigest()
 
 
-def main(out):
+def main(out, loops=True):
     have_cc0 = CC0.exists() and any(CC0.glob("*/*.wav"))
     if not have_cc0:
         print("samples: CC0 library not fetched (tools/fetch_cc0.py) - no SAMPLE sets")
-    key = input_key(have_cc0)
+    key = input_key(have_cc0, loops)
+    cache = CACHE if loops else CACHE.with_suffix(".noloops.cache")
     try:
-        ck, summary, text = CACHE.read_text().split("\n", 2)
+        ck, summary, text = cache.read_text().split("\n", 2)
         if ck == key:
             Path(out).write_text(text)
             print(summary + " (cached)")
@@ -435,15 +439,16 @@ def main(out):
             else:
                 b.cc0_set(name, kind)
     if slice_on():                                  # SLICE's loops: only when that engine is built
-        b.brk = b.slice_loop("break")               # last: the sets' offsets stay as they were
-        b.fnk = b.slice_loop("funk")
+        if loops:                                   # (Skipp: --no-loops leaves BREAK and FUNK to the library)
+            b.brk = b.slice_loop("break")           # last: the sets' offsets stay as they were
+            b.fnk = b.slice_loop("funk")
         b.slice_piano()                             # (no data of its own: the PIANO set's)
     text = b.header()
     Path(out).write_text(text)
-    CACHE.parent.mkdir(parents=True, exist_ok=True)
-    CACHE.write_text(f"{key}\n{b.summary()}\n{text}")
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(f"{key}\n{b.summary()}\n{text}")
     print(b.summary())
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "--no-loops" not in sys.argv[2:])

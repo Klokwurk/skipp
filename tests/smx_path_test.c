@@ -101,6 +101,9 @@ static int fl_write(uint32_t off, const void *p, uint32_t n) { return st_prog(of
 #include "../firmware/src/icons.c"
 #include "../firmware/src/ui_graph.c"
 #include "../firmware/src/ui_draw.c"
+#if FELUCCA_SAMPLER                                      /* (tests/library_test.c) */
+#include "../firmware/src/ui_sample_record.c"
+#endif
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 #include "../firmware/src/ui_layer.c"
@@ -108,6 +111,9 @@ static int fl_write(uint32_t off, const void *p, uint32_t n) { return st_prog(of
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
 #include "../firmware/src/bank.c"
+#if FELUCCA_SAMPLER
+#include "../firmware/src/sample_record_store.c"
+#endif
 #include "phrases.h"
 
 /* the editor (editor_test.c's wire) */
@@ -408,6 +414,7 @@ static int ed_mix(uint32_t k, uint32_t nz, uint32_t *rc)
     return host_wire[4] == ED_SMP_MIX;
 }
 
+#ifndef SMX_PATH_LIB                                     /* (tests/library_test.c takes the unit above) */
 int main(void)
 {
     uint32_t rc;
@@ -630,3 +637,4 @@ int main(void)
     printf("%s\n", fails ? "SMX PATH TEST FAILED" : "smx_path test passed");
     return fails != 0;
 }
+#endif
