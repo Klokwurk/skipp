@@ -21,6 +21,8 @@ static struct {
     uint16_t peak, pad_gain;
     int32_t seed[2];                            /* decoder state before the first stored sample */
     int32_t predictor, sum;
+    char name[8];                               /* the drive file it came from, no name: a recording */
+    uint8_t clipped;                            /* the file was longer than the room for it */
 } srec;
 /* Entire take, then the 16 pads. The recorder has no audio-sized RAM allocation of its own. */
 static sr_range_t sr_ranges[17] __attribute__((section(".ramx")));
@@ -220,6 +222,8 @@ static void sample_record_start(void)
     srec.pad_gain = 0;
     srec.seed[0] = srec.seed[1] = 0;
     srec.peak_known = 1;
+    srec.name[0] = 0;
+    srec.clipped = 0;
     srec.normalize = sample_norm_pref;
     srec.predictor = srec.sum = 0;
     RING_PUBLISH();

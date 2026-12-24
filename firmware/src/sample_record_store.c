@@ -33,7 +33,7 @@ static int sample_record_load(void)
     const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(srec.slot);
     uint32_t quality, n, start, end;
     int edited = (h->rsv & ~1u) == SMP_TRIM_META;
-    if (!usr_nz[srec.slot] || memcmp(h->name, "USB TAKE", 8) ||
+    if (!usr_nz[srec.slot] || (!edited && memcmp(h->name, "USB TAKE", 8)) ||
         (h->nz != 1u && (!edited || h->nz != 16u)) || !h->data_len)
         return -1;
     for (quality = 0; quality < sizeof SR_DECIMATION; quality++)
@@ -56,6 +56,8 @@ static int sample_record_load(void)
     memcpy(SR_DATA, (const uint8_t *)h + SMP_USER_DATA, h->data_len);
     if (st_crc32(SR_DATA, h->data_len) != h->crc)
         return -1;
+    memcpy(srec.name, h->name, 8);                /* (a file's name stays with it) */
+    srec.clipped = 0;
     srec.quality = quality;
     srec.n = n;
     srec.seed[0] = srec.seed[1] = 0;
@@ -141,7 +143,7 @@ static int sample_record_save(void)
     header.version = 1;
     header.nz = srec.slices ? 16u : 1u;
     header.rsv = SMP_TRIM_META | (n & 1u);
-    memcpy(header.name, "USB TAKE", 8);
+    memcpy(header.name, srec.name[0] ? srec.name : "USB TAKE", 8);
     header.data_len = bytes;
     header.crc = st_crc32(SR_DATA, bytes);
     header.rsv2[0] = sr_ranges[0].start;

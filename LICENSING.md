@@ -142,3 +142,14 @@ Copyright (C) 2026 Adrien Tibi (Recursive Field Instruments) and Kerem Kilic
 lists the original Melodee revisions and permissions. The adapted portions are
 MPL-2.0 and are combined under GPL-3.0-only using MPL-2.0 section 3.3. The
 UAC1 descriptor parser and audio conversion are new GPL-3.0-only code.
+
+### Skipp: USB drive
+
+`firmware/src/usb_drive_host.c` adapts the bulk-only transport of Felucca BSP
+`chip/usb_host.c`, revision `c29b169`, and the SCSI commands of
+[fm1-base](https://github.com/charlesvestal/fm1-base) `device/usbdisk.c`,
+revision `6701f09b64f5ae2ec0f1a79f69b8b72af5f19bd5`. Copyright (C) 2026 Kerem
+Kilic (Ellic Studio), Adrien Tibi (Recursive Field Instruments) and the fm1-base
+authors. It is MPL-2.0 and is combined under GPL-3.0-only using MPL-2.0 section
+3.3; the same MPL text applies. The descriptor parser, the FAT and WAV reader
+(`firmware/src/drive_files.c`) and the file list are new GPL-3.0-only code.

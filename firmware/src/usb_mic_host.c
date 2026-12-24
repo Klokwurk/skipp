@@ -3,11 +3,13 @@
  * Copyright (C) 2026 Adrien Tibi (Recursive Field Instruments)
  * Bus and hub enumeration adapted from Felucca BSP chip/usb_host.c
  * at 1469240242ff4bd7a5d8b0fe4ea910cb3c894daa. See LICENSING.md.
- * Hybrid changes: UAC1 mic enumeration, isochronous IN and sampler hand-off. */
+ * Hybrid changes: UAC1 mic enumeration, isochronous IN and sampler hand-off.
+ * Skipp changes: a mass-storage device instead of a mic when SAMPLE IN asks for one (usb_drive_host.c). */
 #include "usb_mic_desc.h"
 #include "usb_mic_pcm.h"
+#include "usb_drive_desc.h"
 
-enum { S_DEVCTL = 15, S_RXTYPE = 26, S_RXINTERVAL = 27 };
+enum { S_DEVCTL = 15, S_TXTYPE = 24, S_TXINTERVAL = 25, S_RXTYPE = 26, S_RXINTERVAL = 27 };
 enum { UH_POWER_FS = 0x40, UH_POWER_RESET = 8 };
 #define UH_FIRST_ADDR 2u
 #define UH_ROOT_TRIES 3u
@@ -16,7 +18,8 @@ enum { UH_POWER_FS = 0x40, UH_POWER_RESET = 8 };
 static int16_t uh_rx[130] __attribute__((section(".ramx"), aligned(4)));
 static uint8_t uh_cfg[1024];
 static struct {
-    uint8_t want, on, seen, next_addr, dev, tried;
+    uint8_t want, on,                                  /* 0, or the SAMPLE_INPUT_* the port is a host for */
+            seen, next_addr, dev, tried;
     uint8_t hub_addr, hub_mps, hub_ports, hub_poll_port;
     uint8_t line_idle, probe_error, saw_frame, retry_pending, retry_used;
     volatile uint8_t run, status;
@@ -25,6 +28,9 @@ static struct {
     uint32_t t_ms, retry_ms, hub_poll_ms, last_pcm;
     usb_mic_desc_t stream;
     usb_mic_pcm_t convert;
+    usb_drive_desc_t disk;
+    uint8_t drive, mps0;                                /* a drive session, its EP0 packet size */
+    uint32_t disk_gen, sectors, tag, start_ms, line_ms;
 } uh;
 
 static uint32_t usb_mic_status(void)
@@ -32,9 +38,9 @@ static uint32_t usb_mic_status(void)
     return !uh.want ? USB_MIC_OFF : !uh.on ? USB_MIC_WAIT : uh.status;
 }
 
-static void usb_mic_select(uint32_t on)
+static void usb_mic_select(uint32_t input)               /* SAMPLE_INPUT_*; EXT: the port is a USB device */
 {
-    uh.want = on != 0u;
+    uh.want = (uint8_t)input;
 }
 
 static int32_t usb_mic_detail(void)
@@ -50,11 +56,12 @@ static void uh_wait(uint32_t ms)
 }
 
 #include "usb_mic_ep0.c"
+#include "usb_drive_host.c"
 
 static int uh_hub_probe(uint8_t addr, uint8_t mps, uint8_t cfgval, usb_mic_desc_t *m);
 
 /* The device at address 0 (just reset): give it an address, read its configuration, and if it has a USB Audio Class 1 capture
- * interface select it. 1 = found, 0 = no (including a hub below depth 0 and a device that fails). */
+ * interface (or is a drive, when a drive is asked for) select it. 1 = found, 0 = no (including a hub below depth 0 and a device that fails). */
 static int uh_probe(uint8_t depth, uint8_t first_len, usb_mic_desc_t *m)
 {
     uint8_t descriptor[64], addr = uh.next_addr++;
@@ -87,6 +94,16 @@ static int uh_probe(uint8_t depth, uint8_t first_len, usb_mic_desc_t *m)
         return depth == 0u ? uh_hub_probe(addr, mps, uh_cfg[5], m) : 0;
     }
     uh.probe_error = USB_MIC_FORMAT;
+    if (uh.on == SAMPLE_INPUT_DRIVE) {
+        if (!usb_drive_parse(uh_cfg, total, &uh.disk))
+            return 0;
+        uh.probe_error = USB_MIC_CONFIG;
+        if (uh_ctl(addr, 0x00, 9, uh.disk.cfg, 0, 0, 0, mps) < 0)
+            return 0;
+        uh.dev = addr;
+        uh.mps0 = (uint8_t)mps;
+        return 1;
+    }
     if (!usb_mic_parse(uh_cfg, total, m))
         return 0;
     uh.probe_error = USB_MIC_CONFIG;
@@ -175,6 +192,10 @@ static int uh_hub_probe(uint8_t addr, uint8_t mps, uint8_t cfgval, usb_mic_desc_
 
 static void uh_start_ep(const usb_mic_desc_t *m)
 {
+    if (uh.on == SAMPLE_INPUT_DRIVE) {
+        uh_drive_start();
+        return;
+    }
     uh.stream = *m;
     uh.convert = (usb_mic_pcm_t){0};
     uh.saw_frame = 0;
@@ -214,6 +235,7 @@ static void uh_host_up(void)
     uh.seen = 0;
     uh.line_idle = 0;
     uh.hub_addr = 0;
+    uh.drive = 0;
 }
 
 /* a device is on the line: reset the bus and find the microphone endpoint */
@@ -278,7 +300,7 @@ static void usb_mic_task(uint32_t now)
         return;
     if (uh.want != uh.on) {
         usb.up = 0;
-        uh.run = 0;
+        uh.run = uh.drive = 0;
         RING_PUBLISH();
         usb.config = usb.suspended = usb.sx_on = 0;
         usb.e0_tx = usb.has_pend_addr = usb.rx_pend = 0;
@@ -317,6 +339,10 @@ static void usb_mic_task(uint32_t now)
     }
     if (uh.run)
         return;
+    if (uh.drive) {
+        usb_drive_task(now);
+        return;
+    }
     if (uh.retry_pending) {
         if ((int32_t)(now - uh.retry_ms) < 0)
             return;

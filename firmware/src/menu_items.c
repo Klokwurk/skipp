@@ -33,6 +33,7 @@ static const char *const USB_AUDIO_NAME[USB_AUDIO_MODES] = {"BOTH", "EXT > FM1",
 #endif
 #if FELUCCA_USB_MIC
 static uint8_t sample_input_pref = SAMPLE_INPUT_EXT;    /* session only: boot remains a USB device */
+static const char *const SAMPLE_INPUT_NAME[SAMPLE_INPUTS] = {"EXT USB", "USB MIC", "USB DRIVE"};
 #define MI_SAMPLE_IN_ENUM MI_SAMPLE_IN,
 #define MI_SAMPLE_IN_NAME "SAMPLE IN",
 #define MI_SAMPLE_IN_TAB MTAB_AUDIO,
@@ -198,7 +199,7 @@ static void usb_settings_apply(void)
     usb_audio_switch(usb_audio_pref, fm1_ms);
 #endif
 #if FELUCCA_USB_MIC
-    usb_mic_select(sample_input_pref == SAMPLE_INPUT_MIC);
+    usb_mic_select(sample_input_pref);
 #endif
 #if FELUCCA_CDC
     usb_cdc_switch(FELUCCA_CDC_DEFAULT && !(ui_prefs & PREF_SERIAL_OFF));   /* (a FELUCCA_CDC_DEFAULT=0 build: off) */
@@ -219,6 +220,10 @@ static uint32_t menu_n(uint32_t row)
 #if FELUCCA_SAMPLER
     if (row == MI_USB_AUDIO)
         return USB_AUDIO_MODES;
+#endif
+#if FELUCCA_USB_MIC
+    if (row == MI_SAMPLE_IN)
+        return SAMPLE_INPUTS;
 #endif
     return row == MI_COLOR ? NPALETTES + (uint32_t)cpal_stored() :   /* ((Skiff #27) CUSTOM, while stored) */
            row == MI_LOWCUT || row == MI_RETURN || (row >= MI_CLICK && row <= MI_COUNTIN) ? 3u :
@@ -286,7 +291,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_USB_AUDIO: return USB_AUDIO_NAME[v % USB_AUDIO_MODES];
 #endif
 #if FELUCCA_USB_MIC
-    case MI_SAMPLE_IN: return v ? "USB MIC" : "EXT USB";
+    case MI_SAMPLE_IN: return SAMPLE_INPUT_NAME[v % SAMPLE_INPUTS];
 #endif
     case MI_COLOR: return v < NPALETTES ? UI_PALETTES[v].name : "CUSTOM";
     case MI_PHEAD: return v & 1u ? "LINE" : "THEME";
@@ -380,7 +385,7 @@ static void menu_put(uint32_t row, uint32_t v)
     case MI_USB_AUDIO: usb_audio_pref = (uint8_t)(v % USB_AUDIO_MODES); break;
 #endif
 #if FELUCCA_USB_MIC
-    case MI_SAMPLE_IN: sample_input_pref = v ? SAMPLE_INPUT_MIC : SAMPLE_INPUT_EXT; break;
+    case MI_SAMPLE_IN: sample_input_pref = (uint8_t)(v % SAMPLE_INPUTS); break;
 #endif
     case MI_COLOR:                                     /* ((Skiff #27) CUSTOM: the stored colours in their look) */
         CPAL_BYTE = (uint8_t)(v >= NPALETTES ? CPAL_BYTE | 2u : CPAL_BYTE & ~2u);

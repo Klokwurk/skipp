@@ -11,6 +11,10 @@ static struct {
 static uint8_t sr_screen_open;
 enum { SR_CLEAR_OFF, SR_CLEAR_CONFIRM, SR_CLEAR_FAILED };
 static uint8_t sr_clear;
+#if FELUCCA_USB_MIC
+static uint8_t sr_files_stale;
+#include "drive_files.c"
+#endif
 
 static int sample_record_pad_fitted(void)
 {
@@ -43,8 +47,34 @@ static const char *const SR_MIC_STATUS[USB_MIC_STATUS_COUNT] = {
     [USB_MIC_RATE] = "USB RATE SETUP FAILED",
     [USB_MIC_HUB] = "USB HUB SETUP FAILED",
     [USB_MIC_NO_FRAMES] = "USB NO BUS FRAMES",
-    [USB_MIC_NO_AUDIO] = "USB MIC NO AUDIO"
+    [USB_MIC_NO_AUDIO] = "USB MIC NO AUDIO",
+    [USB_DRIVE_READY] = "USB DRIVE READY",
+    [USB_DRIVE_NO_MEDIA] = "NO CARD IN READER",
+    [USB_DRIVE_SECTORS] = "DRIVE NOT SUPPORTED",
+    [USB_DRIVE_ERROR] = "USB DRIVE ERROR"
 };
+
+/* SAMPLE IN is a drive: the recorder shows its files instead of waiting for a signal */
+static int sample_record_drive(void)
+{
+#if FELUCCA_USB_MIC
+    return sample_input_pref == SAMPLE_INPUT_DRIVE;
+#else
+    return 0;
+#endif
+}
+
+static const char *sample_record_status_name(uint32_t status)
+{
+    if (sample_record_drive())
+        switch (status) {
+        case USB_MIC_WAIT: case USB_MIC_LOST: return "WAITING FOR USB DRIVE";
+        case USB_MIC_RETRY: return "RECONNECTING USB DRIVE";
+        case USB_MIC_STARTING: return "STARTING USB DRIVE";
+        case USB_MIC_FORMAT: return "NOT A USB DRIVE";
+        }
+    return SR_MIC_STATUS[status];
+}
 
 static uint32_t sample_record_mic_status(void)
 {
@@ -106,6 +136,9 @@ static void sample_record_open(void)
     sample_monitor_reset();
     sr_screen_open = 0;
     sr_clear = SR_CLEAR_OFF;
+#if FELUCCA_USB_MIC
+    sr_files_stale = 1;                         /* the list was in the delay memory: read again */
+#endif
     sample_modal = 1;
     for (i = 0; i < NTRK; i++) {
         trk_all_off(&trk[i]);
@@ -140,6 +173,146 @@ static void sample_record_trim(int32_t start, int32_t end)
             pad->end = clamp(pad->end, pad->start + 1u, r->end);
         }
 }
+
+#if FELUCCA_USB_MIC
+/* ---- the files on a USB drive: pick one, and it is a take like a recorded one */
+#define SR_FILE_ROWS 6
+static const char *const SR_FILE_ERROR[] = {
+    [DF_OK] = "NO WAV FILES HERE",
+    [DF_E_READ] = "CANNOT READ THE DRIVE",
+    [DF_E_EXFAT] = "EXFAT: FORMAT IT AS FAT32",
+    [DF_E_FORMAT] = "FORMAT THE DRIVE AS FAT32",
+    [DF_E_WAV] = "NOT A WAV FILE",
+    [DF_E_KIND] = "SAVE THE WAV AS PCM",
+    [DF_E_EMPTY] = "NO SOUND IN THIS FILE",
+    [DF_E_STOP] = "STOPPED"
+};
+
+/* the list is on the screen: a drive is ready and there is no take */
+static int sample_record_files(void)
+{
+    return sample_record_drive() && df.gen && (srec.state == SR_IDLE || srec.state == SR_ERROR);
+}
+
+static void sample_record_files_poll(void)
+{
+    uint32_t gen = sample_record_drive() ? usb_drive_gen() : 0u, cur = df.cur;
+    if (srec.state != SR_IDLE && srec.state != SR_ERROR)
+        return;
+    if (gen && gen == df.gen && sr_files_stale) {
+        df.fat_at = 0;
+        df.err = (uint8_t)df_list(df.dir, 0);
+        df.cur = (uint16_t)(cur < df.n ? cur : 0u);
+        if (df.err)
+            df.gen = 0;                                 /* (that folder is gone: from the root, below) */
+    }
+    sr_files_stale = 0;
+    if (gen == df.gen)
+        return;
+    df.gen = gen;
+    df.n = df.cur = 0;
+    if (gen) {
+        df.err = (uint8_t)df_mount();
+        if (!df.err)
+            df.err = (uint8_t)df_list(0, 0);
+    }
+    ui.force = 1;
+}
+
+static int sample_record_files_tick(uint32_t part)      /* a file on its way in: a bar, and HOME stops it */
+{
+    static uint32_t shown;
+    if (part < shown || part >= shown + 8u) {
+        shown = part;
+        cv_begin(240, 43, T_BG);
+        cv_text_in(0, 2, 240, &AF_S, "LOADING", T_TEXT, T_BG);
+        cv_rect(10, 24, 220, 5, T_MID);
+        cv_rect(10, 24, (part < 256u ? part : 256u) * 220u / 256u, 5, T_ACCENT);
+        cv_blit(0, 197);
+    }
+    return (fm1_in.buttons >> panel.btn[B_HOME]) & 1u;
+}
+
+static void sample_record_files_open(void)
+{
+    if (df.cur >= df.n)
+        return;
+    const df_row_t *row = &DF->row[df.cur];
+    if (row->size == DF_DIR) {
+        df.err = (uint8_t)df_list(row->cluster, df.cur || !df.dir ? 0u : df.dir);
+        return;
+    }
+    srec.limit = srec.pad_mode ? sample_record_pad_space() : SR_MAX_SAMPLES;
+    if (!srec.limit)
+        return;                                         /* (the line below the list says why) */
+    srec.pad_dirty = 0;
+    sr_preview.remaining = 0;
+    sample_record_files_tick(0);
+    df.err = (uint8_t)df_load(df.cur, sample_record_files_tick);
+    sr_wave.n = 0;
+    sr_wave.overview = srec.pad_mode;
+    if (!df.err)
+        sample_preview_start(&sr_ranges[0]);
+}
+
+/* PLAY opens a folder or loads a file; the three knobs above K1 .. K4 walk the list */
+static void sample_record_files_input(uint32_t pressed, int32_t turn)
+{
+    if (turn && df.n) {
+        df.cur = (uint16_t)clamp((int32_t)df.cur + turn, 0, (int32_t)df.n - 1);
+        df.err = DF_OK;
+        ui.force = 1;
+    }
+    if ((pressed >> panel.btn[B_PLAY]) & 1u) {
+        sample_record_files_open();
+        ui.force = 1;
+    }
+}
+
+static void sample_record_files_draw(void)
+{
+    uint32_t top = df.cur < SR_FILE_ROWS / 2u ? 0u : df.cur - SR_FILE_ROWS / 2u, i;
+    uint32_t space = srec.pad_mode ? sample_record_pad_space() : SR_MAX_SAMPLES;
+    const char *line = "PLAY: OPEN   EDIT: LOAD BANK   HOME: EXIT";
+    char b[DF_NAME + 8u];
+    if (df.n > SR_FILE_ROWS && top > df.n - SR_FILE_ROWS)
+        top = df.n - SR_FILE_ROWS;
+    if (df.n <= SR_FILE_ROWS)
+        top = 0;
+    for (i = 0; i < SR_FILE_ROWS; i++) {
+        uint32_t at = top + i, on = at == df.cur && df.n;
+        uint16_t bg = on ? T_THEME : T_BG, ink = on ? T_BG : T_TEXT;
+        cv_begin(240, 22, T_BG);
+        if (at < df.n) {
+            const df_row_t *row = &DF->row[at];
+            cv_rect(4, 0, 232, 21, bg);
+            str_cpy(b, row->size == DF_DIR ? "> " : "", sizeof b);
+            str_cpy(b + str_len(b), row->name, DF_NAME);
+            cv_text_fit(10, CAP_IN(M, 21), &AF_M, b, ink, bg, 220);
+        } else if (i == 2u && !df.n)
+            cv_text_in(0, 2, 240, &AF_M, SR_FILE_ERROR[df.err], T_ACCENT, T_BG);
+        cv_blit(0, 65 + 22 * i);
+    }
+    cv_begin(240, 43, T_BG);
+    fmt_int(b, SR_RATE[srec.quality]);
+    str_cpy(b + str_len(b), srec.pad_mode ? " HZ / PADS / " : srec.slices ? " HZ / 16 SLICES / " : " HZ / WHOLE / ", 20);
+    fmt_int(b + str_len(b), (int32_t)(space * 1000u / SR_RATE[srec.quality]));
+    str_cpy(b + str_len(b), " MS MAX", 8);
+    cv_text_in(0, 4, 240, &AF_S, b, T_TEXT, T_BG);
+    if (srec.state == SR_ERROR)
+        line = "LOAD / SAVE ERROR";
+    else if (!space)
+        line = usr_nz[srec.slot] && !usr_pads[srec.slot] ? "CLEAR BANK FOR PADS: HOLD OCT-, TAP OCT+" : "PAD BANK FULL";
+    else if (df.err && df.n)
+        line = SR_FILE_ERROR[df.err];
+    else if (df.more)
+        line = "TOO MANY FILES HERE: FIRST 800 SHOWN";
+    cv_text_in(0, 22, 240, &AF_S, line, srec.state == SR_ERROR || !space || (df.err && df.n) ? T_ACCENT : T_MID, T_BG);
+    cv_blit(0, 197);
+}
+#else
+static int sample_record_files(void) { return 0; }
+#endif
 
 static int sample_record_input(uint32_t pressed, uint32_t notes)
 {
@@ -187,11 +360,13 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
         sample_record_close();
         return 1;
     }
-    int32_t knob[4];
+    int32_t knob[4], walk = 0;
     for (uint32_t k = 0; k < NE; k++) {
         int32_t turn = fm1_enc_take(panel.enc[k]) * panel.dir[k];
         if (k >= EN_K1)
             knob[k - EN_K1] = turn;
+        else
+            walk += turn;
     }
     if (sr_clear) {
         if (pressed & edit) {
@@ -217,6 +392,22 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
         ui.force = 1;
         return 1;
     }
+#if FELUCCA_USB_MIC
+    sample_record_files_poll();
+    if (sample_record_drive() && (pressed & rec)) {      /* nothing to record from: REC goes back to the files */
+        pressed &= ~rec;
+        if (srec.state == SR_TAKE && !srec.pad_pending) {
+            sample_record_pad_idle();
+            sample_record_files_poll();
+        }
+    }
+    if (sample_record_files() && !(fm1_in.buttons & (oct | trim))) {
+        sample_record_files_input(pressed, walk);
+        pressed &= ~(1u << panel.btn[B_PLAY]);
+    }
+#else
+    (void)walk;
+#endif
     if (pressed & rec) {
         uint32_t limit = srec.pad_mode ? sample_record_pad_space() : SR_MAX_SAMPLES;
         fm1_irq_off();
@@ -427,9 +618,22 @@ static void sample_record_header(uint32_t trim)
 {
     char b[24] = "T1  >  USR1";
     cv_begin(240, trim ? 86 : 65, T_BG);
-    cv_text_in(0, 12, 240, &AF_M, trim ? "SAMPLE TRIM" : srec.pad_mode ? "USB PADS" : "USB SAMPLE", T_THEME, T_BG);
+    const char *title = trim ? "SAMPLE TRIM" : srec.pad_mode ? "USB PADS" : "USB SAMPLE";
+    if (sample_record_files())
+        title = "USB DRIVE";
+    if (trim && srec.name[0] && !srec.pad_mode) {
+        memcpy(b, srec.name, 8);
+        b[8] = 0;
+        cv_text_in(0, 12, 240, &AF_M, b, T_THEME, T_BG);
+        str_cpy(b, "T1  >  USR1", sizeof b);
+    } else
+        cv_text_in(0, 12, 240, &AF_M, title, T_THEME, T_BG);
     b[1] = (char)('1' + srec.track);
     b[10] = (char)('1' + srec.slot);
+    if (!trim && srec.pad_mode && sample_record_files()) {
+        str_cpy(b + 11, "  P", 4);
+        fmt_int(b + 14, srec.pad + 1);
+    }
     cv_text_in(0, 40, 240, &AF_M, b, T_TEXT, T_BG);
     cv_text_in(174, 42, 62, &AF_S, trim ? (srec.normalize ? "FX NORM ON" : "FX NORM OFF") :
                (srec.normalize ? "NORM ON" : "NORM OFF"), srec.normalize ? T_THEME : T_MID, T_BG);
@@ -485,12 +689,14 @@ static void sample_record_trim_labels(const sr_range_t *cut, uint32_t rate)
     if (srec.pad_mode && !srec.pad_pending) {
         cv_text_in(0, 36, 240, &AF_S, sample_record_pad_fitted() ? "SEL: FULL WAVE" : "SEL: FIT TRIM", T_TEXT, T_BG);
         cv_text_in(0, 50, 240, &AF_S, sample_record_pad_can_save() ? "SAVE: KEEP TRIM ONLY" :
-            sr_preview.remaining ? "PLAY: STOP PREVIEW" : "REC: REPLACE PAD / EDIT: BACK", T_MID, T_BG);
+            sr_preview.remaining ? "PLAY: STOP PREVIEW" : sample_record_drive() ? "REC: FILES / EDIT: BACK" : "REC: REPLACE PAD / EDIT: BACK", T_MID, T_BG);
     } else {
         cv_text_in(0, 43, 240, &AF_S, srec.pad_pending ? "WRITE FAILED / SAVE: RETRY" :
             srec.confirm ? "SAVE AGAIN: REPLACE BANK" :
             sr_preview.remaining ? "PLAY: STOP PREVIEW" :
-            srec.slices ? "WHITE KEY: PLAY PAD / EDIT: ALL" : "PLAY: PREVIEW / K2: 16 PADS", T_MID, T_BG);
+            srec.clipped ? "FILE CUT TO FIT / REC: FILES" :
+            srec.slices ? "WHITE KEY: PLAY PAD / EDIT: ALL" : sample_record_drive() ? "REC: FILES / K2: 16 PADS" :
+            "PLAY: PREVIEW / K2: 16 PADS", T_MID, T_BG);
     }
     cv_blit(0, 176);
 }
@@ -523,7 +729,7 @@ static void sample_record_draw(void)
         int32_t mic_detail;
         sr_range_t cut;
         uint8_t state, slot, confirm, preview, usb, mic, selected, slices, quality, overview, normalize;
-        uint8_t pad_mode, pad, pad_dirty, pad_pending, clear, clear_hint;
+        uint8_t pad_mode, pad, pad_dirty, pad_pending, clear, clear_hint, files;
     } shown;
     if (sr_clear) {
         if (shown.clear != sr_clear || !sr_screen_open) {
@@ -549,7 +755,8 @@ static void sample_record_draw(void)
     uint32_t mic = sample_record_mic_status(), ready = sample_record_input_ready(mic);
     int32_t mic_detail = sample_record_mic_detail();
     uint32_t rate = SR_RATE[srec.quality], playing = sr_preview.remaining != 0u;
-    int full = !sr_screen_open || trim != (shown.state == SR_TAKE) || shown.pad_mode != srec.pad_mode;
+    int full = !sr_screen_open || trim != (shown.state == SR_TAKE) || shown.pad_mode != srec.pad_mode ||
+               shown.files != sample_record_files();
     char b[32];
     if (full || shown.slot != srec.slot || shown.normalize != srec.normalize ||
         (trim && (shown.selected != srec.selected || shown.slices != srec.slices || shown.pad != srec.pad)))
@@ -566,12 +773,19 @@ static void sample_record_draw(void)
             shown.pad_pending != srec.pad_pending)
             sample_record_trim_labels(cut, rate);
         shown.cut = *cut;
+#if FELUCCA_USB_MIC
+    } else if (sample_record_files()) {
+        if (full || ui.force) {
+            sample_record_header(0);
+            sample_record_files_draw();
+        }
+#endif
     } else {
         if (full || shown.state != state || shown.usb != usb || shown.mic != mic ||
             shown.quality != srec.quality || shown.slices != srec.slices || shown.slot != srec.slot || shown.pad != srec.pad) {
             const char *status = ready ? "READY TO SAMPLE" : "USB INPUT OFF";
             if (mic)
-                status = SR_MIC_STATUS[mic];
+                status = sample_record_status_name(mic);
             if (state == SR_RECORD)
                 status = usb ? "RECORDING" : "WAITING FOR USB";
             else if (state == SR_ERROR)
@@ -616,9 +830,11 @@ static void sample_record_draw(void)
             cv_text_in(0, 5, 240, &AF_S, "K1 BANK  K2 RATE  K3 MODE  K4 NORM", T_TEXT, T_BG);
             const char *hint = ready ? "REC: START / STOP   EDIT: LOAD BANK" :
                                mic ? "MENU > AUDIO > SAMPLE IN" : "MENU > AUDIO > USB AUDIO";
+            if (sample_record_drive() && mic == USB_MIC_WAIT)
+                hint = "NEEDS A POWERED HUB OR CABLE";
             if (mic_detail != USB_MIC_NO_DETAIL) {
                 if (mic_detail < 0)
-                    hint = SR_MIC_STATUS[-mic_detail];
+                    hint = sample_record_status_name((uint32_t)-mic_detail);
                 else {
                     fmt_int(b, mic_detail);
                     str_cpy(b + str_len(b), " BYTES READ", 12);
@@ -648,6 +864,7 @@ static void sample_record_draw(void)
     shown.pad_dirty = srec.pad_dirty;
     shown.pad_pending = srec.pad_pending;
     shown.clear_hint = clear_hint;
+    shown.files = (uint8_t)sample_record_files();
     sr_screen_open = 1;
     ui.force = 0;
 }

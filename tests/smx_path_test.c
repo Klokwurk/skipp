@@ -171,7 +171,11 @@ static void frame(void)                                  /* main.c's loop: ed_se
     {   /* the audio ISR meanwhile: 16 ms of blocks (the transport's requests, the sequencer) */
         int32_t o[2 * CTL];
         uint32_t b;
+#if FELUCCA_SAMPLER
+        for (b = 0; !sample_modal && b < 16u * 441u / 10u / CTL; b++)   /* (audio.c: the recorder has the delay's RAM) */
+#else
         for (b = 0; b < 16u * 441u / 10u / CTL; b++)
+#endif
             mix_block(o, CTL);
     }
     ed_service();

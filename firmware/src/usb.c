@@ -1756,7 +1756,7 @@ static void usb_detach(void)
     usb.detached = 1;
     usb.up = 0;
 #if FELUCCA_USB_MIC && USB_SAMPLE_RX
-    uh.run = 0;
+    uh.run = uh.drive = 0;
     RING_PUBLISH();
 #endif
     fm1_usb_off();

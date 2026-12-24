@@ -219,6 +219,22 @@ if [ -f build/gen/felucca_samples.h ]; then
     python3 tools/gen_samples.py build/gen/felucca_samples.h --no-loops
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/library_test" tests/library_test.c -lm
     run "one buffer, a small bank, a library outside: record, SAVE, power cycle; BREAK and FUNK from a slot" "$OUT/library_test"
+    # (Skipp) sounds from a USB drive: dosfstools' and mtools' own images, then the link that carries them
+    if command -v mkfs.fat >/dev/null && command -v mcopy >/dev/null; then
+        python3 tests/drive_images.py "$OUT" $(ls ${SKIPP_LIBRARY:-/nonexistent}/*.wav 2>/dev/null)
+        $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/drive_file_test" tests/drive_file_test.c -lm
+        for i in fat32 fat16 mbr gpt; do
+            run "USB drive, $i: folders, WAV files, trim, SAVE, pads" "$OUT/drive_file_test" "$OUT/drive_$i.img" good
+        done
+        run "USB drive, exFAT: says what to do" "$OUT/drive_file_test" "$OUT/drive_exfat.img" exfat
+        run "USB drive, blank: says what to do" "$OUT/drive_file_test" "$OUT/drive_blank.img" blank
+        $CC -w -fsanitize=address -Ibuild/gen -Ifirmware/src -o "$OUT/drive_file_asan" tests/drive_file_test.c -lm
+        run "USB drive, damaged: no harm" "$OUT/drive_file_asan" "$OUT/drive_fat32.img" fuzz
+    else
+        echo "USB drive files: skipped (dosfstools and mtools not installed)"
+    fi
+    $CC -DHALF_FRAMES=$HALF -w -o "$OUT/usb_drive_test" tests/usb_drive_test.c -lm
+    run "USB drive: straight or behind a hub, slow, failing, pulled (a model of the port and the stick)" "$OUT/usb_drive_test"
     python3 tools/gen_samples.py build/gen/felucca_samples.h
 fi
 

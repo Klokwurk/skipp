@@ -1,0 +1,275 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Skipp: sounds from a USB drive, on the firmware's own sources (tests/smx_path_test.c's unit: its buttons, main loop and
+ * flash). usb_drive_read() is an image file here; what carries it over USB is tests/usb_drive_test.c's. The images are
+ * dosfstools' and mtools' (tests/drive_images.py).   tests/drive_file_test IMAGE good|exfat|blank|fuzz */
+#define FELUCCA_SAMPLER 1
+#define FELUCCA_USB_MIC 1
+#define SMX_PATH_LIB
+#include <stdio.h>
+#include <stdlib.h>
+#include <strings.h>
+static void fm1_wdt_feed(void);
+static int usb_audio_can_receive(void) { return 0; }
+static void usb_audio_switch(unsigned mode, unsigned ms) { (void)mode; (void)ms; }
+static unsigned host_gen, host_input, host_reads, host_fail_at;
+static FILE *host_img;
+static unsigned host_sectors;
+static void usb_mic_select(unsigned input) { host_input = input; }
+static unsigned usb_mic_status(void);
+static unsigned usb_drive_gen(void) { return host_input == 2u ? host_gen : 0u; }
+static int usb_drive_read(unsigned lba, unsigned char *b, unsigned n)
+{
+    host_reads++;
+    if (!usb_drive_gen() || lba >= host_sectors || n > host_sectors - lba || (host_fail_at && host_reads >= host_fail_at))
+        return -1;
+    fseek(host_img, (long)lba * 512, SEEK_SET);
+    return fread(b, 512, n, host_img) == n ? 0 : -1;
+}
+#include "smx_path_test.c"
+static unsigned usb_mic_status(void) { return host_input != 2u ? USB_MIC_OFF : host_gen ? USB_DRIVE_READY : USB_MIC_WAIT; }
+
+static void chord(uint32_t held, uint32_t label)
+{
+    fm1_in.buttons |= 1u << panel.btn[held];
+    host_pressed |= 1u << panel.btn[held];
+    frame();
+    press(label);
+    fm1_in.buttons = 0;
+    frame(); frame();
+}
+static void files_open(void)
+{
+    set_engine_of(TSEL, ENGI_SAMPLE);
+    TSEL->p[P_E0] = (int16_t)SMP_NSETS;
+    frames(320);
+    go_home(); frame();
+    chord(B_HOME, B_OCTUP);
+}
+static int find(const char *s)                          /* the cursor onto the row of that name, by the knob */
+{
+    uint32_t i;
+    for (i = 0; i < df.n && strncasecmp(DF->row[i].name, s, DF_NAME - 1u); i++)
+        ;
+    if (i == df.n)
+        return 0;
+    turn(EN_PRESET, (int32_t)i - (int32_t)df.cur);
+    return df.cur == i;
+}
+static double take_tone(double hz, double *amp)         /* the share of the take's energy at hz, at the take's rate */
+{
+    uint32_t pos = 0;
+    int32_t pcm[2] = {0, 0};
+    double re = 0, im = 0, e = 0, w = 2.0 * M_PI * hz / SR_RATE[srec.quality];
+    while (pos < srec.n) {
+        adpcm_data_next(SR_DATA, &pos, pcm);
+        re += pcm[0] * cos(w * pos);
+        im += pcm[0] * sin(w * pos);
+        e += (double)pcm[0] * pcm[0];
+    }
+    *amp = 2.0 * sqrt(re * re + im * im) / srec.n;
+    return e > 0 ? 2.0 * (re * re + im * im) / (srec.n * e) : 0;
+}
+static void shot(const char *name)
+{
+    const char *dir = getenv("DRIVE_SHOTS");
+    char p[300];
+    FILE *f;
+    if (!dir)
+        return;
+    snprintf(p, sizeof p, "%s/%s.ppm", dir, name);
+    f = fopen(p, "wb");
+    fprintf(f, "P6 240 240 255\n");
+    for (uint32_t i = 0; i < 240u * 240u; i++) {
+        uint16_t c = (uint16_t)(host_screen[i] >> 8 | host_screen[i] << 8);
+        fputc(c >> 11 << 3, f); fputc((c >> 5 & 63) << 2, f); fputc((c & 31) << 3, f);
+    }
+    fclose(f);
+}
+
+static void good(void)
+{
+    static const struct { const char *name; uint32_t n; } T[] = {
+        {"KICK.WAV", 11025}, {"A long name, with spaces and ends.wav", 11025}, {"float96.wav", 11025}, {"eight.wav", 11025},
+        {"up16k.wav", 11025}, {"odd rate.wav", 11025}, {"nolength.wav", 11025}};
+    static const struct { const char *name; uint32_t err; } BAD[] = {
+        {"bad.wav", DF_E_WAV}, {"mp3 inside.wav", DF_E_KIND}, {"empty.wav", DF_E_WAV}};
+    static uint8_t before[sizeof nor];
+    uint32_t i, dirs = 0, erases, bad = 0;
+    double amp, share;
+    files_open();
+    check("the recorder shows the drive's files", sample_modal && sample_record_files() && !df.err, "%u rows, err %u", df.n, df.err);
+    shot("list");
+    while (dirs < df.n && DF->row[dirs].size == DF_DIR)
+        dirs++;
+    for (i = 1; i < df.n; i++)
+        bad += df_after(&DF->row[i - 1u], &DF->row[i]) != 0;
+    check("folders first, in order; no text files, no Mac leftovers, no label", dirs == 2u && !bad && df.n == 14u, "%u rows", df.n);
+    memcpy(before, nor, sizeof nor);
+    erases = nor_erases;
+    for (i = 0; i < NELEM(T); i++) {
+        int f = find(T[i].name);
+        press(B_PLAY);
+        share = srec.state == SR_TAKE ? take_tone(441.0, &amp) : 0;
+        check(T[i].name, f && srec.state == SR_TAKE && !srec.clipped && abs((int)srec.n - (int)T[i].n) <= 3 && share > 0.97 &&
+              fabs(amp - 16384.0) < 500.0 && sr_preview.remaining, "%u samples, %.1f %% at 441 Hz, peak %.0f", srec.n, share * 100, amp);
+        if (!i) shot("take");
+        press(B_REC);
+        check("  REC goes back to the list, where it was", sample_record_files() && !strncasecmp(DF->row[df.cur].name, T[i].name, DF_NAME - 1u), 0);
+    }
+    for (i = 0; i < NELEM(BAD); i++) {
+        int f = find(BAD[i].name);
+        press(B_PLAY);
+        check(BAD[i].name, f && df.err == BAD[i].err && srec.state == SR_IDLE && sample_record_files(), "says %s", SR_FILE_ERROR[df.err]);
+    }
+    shot("error");
+    find("minute.wav");
+    press(B_PLAY);
+    check("a minute: what fits, and it says so", srec.state == SR_TAKE && srec.clipped && srec.n == SR_MAX_SAMPLES && take_tone(441.0, &amp) > 0.97, "%u samples", srec.n);
+    shot("clipped");
+    press(B_REC);
+    turn(EN_K2, 2);
+    press(B_PLAY);
+    check("K2 at 7350 Hz: more of it", srec.clipped && srec.n == SR_MAX_SAMPLES && srec.quality == 2u && take_tone(441.0, &amp) > 0.97, 0);
+    press(B_REC);
+    turn(EN_K2, -2);
+    find("tiny.wav");
+    press(B_PLAY);
+    check("a file of four frames does not upset it", srec.state == SR_TAKE && srec.n == 2u, "%u samples", srec.n);
+    press(B_REC);
+    fm1_in.buttons = 1u << panel.btn[B_HOME];
+    find("minute.wav");
+    host_pressed = 1u << panel.btn[B_PLAY];
+    frame();
+    fm1_in.buttons = 0;
+    check("HOME held stops a load", df.err == DF_E_STOP && srec.state == SR_IDLE, "err %u state %u", df.err, srec.state);
+    check("none of it touched the flash", nor_erases == erases && !memcmp(before, nor, sizeof nor), 0);
+
+    find("Many");
+    press(B_PLAY);
+    check("850 files: the first 800 rows", df.n == DF_MAX && df.more && !strcmp(DF->row[0].name, "..") && df.dir, "%u", df.n);
+    shot("many");
+    press(B_PLAY);
+    check(".. goes back up, onto the folder it came from", !df.dir && !strcmp(DF->row[df.cur].name, "Many"), 0);
+    find("LOOPS");
+    press(B_PLAY);
+    find("Deep Folder");
+    press(B_PLAY);
+    find("deep.wav");
+    press(B_PLAY);
+    check("a file two folders down", srec.state == SR_TAKE && srec.n == 11025u, 0);
+    press(B_REC);
+    find("..");
+    press(B_PLAY);
+    check(".. from there: LOOPS", df.dir && !strcmp(DF->row[df.cur].name, "Deep Folder"), 0);
+    if (find("BREAK.wav")) {
+        for (i = 0; i < 2u; i++) {
+            find(i ? "FUNK.wav" : "BREAK.wav");
+            turn(EN_K1, 1);
+            press(B_PLAY);
+            check(i ? "FUNK.wav loads whole" : "BREAK.wav loads whole", srec.state == SR_TAKE && !srec.clipped, "%u samples", srec.n);
+            press(B_SAVE);
+            frames(500);
+            files_open();
+            check("saved; the recorder opens again in the same folder", df.dir && !strcasecmp(DF->row[df.cur].name, i ? "FUNK.wav" : "BREAK.wav"), 0);
+            turn(EN_K1, i ? -2 : 1);
+        }
+        press(B_HOME);
+        frames(100);
+        power_cycle();
+        check("they play for SLICE's BREAK and FUNK after a power cycle", slc_get(0) == &slc_usr[1] && slc_get(SLC_SRC_FUNK) == &slc_usr[2], 0);
+        sample_input_pref = SAMPLE_INPUT_DRIVE;
+        usb_settings_apply();
+        TSEL->p[P_E0] = (int16_t)SMP_NSETS;
+        files_open();
+        turn(EN_K1, 1);
+        press(B_EDIT);
+        check("EDIT opens a saved file for trimming, its name kept", srec.state == SR_TAKE && !strcmp(srec.name, "BREAK"), 0);
+        turn(EN_K1, -1);
+        press(B_REC);
+    }
+    turn(EN_K3, 2);
+    check("K3: PADS, an empty bank", srec.pad_mode && sample_record_files(), 0);
+    shot("pads");
+    while (df.dir) { turn(EN_PRESET, -900); press(B_PLAY); }
+    host_notes = 1u << SMP_PAD_KEYS[2]; frame();
+    find("KICK.WAV"); press(B_PLAY);
+    check("a file onto pad 3", srec.state == SR_TAKE && srec.pad == 2u && srec.pad_dirty, 0);
+    press(B_SAVE);
+    check("SAVE keeps it and goes back to the files", sample_record_files() && sample_record_pad_mask() == 1u << SMP_PAD_KEYS[2], "%x", sample_record_pad_mask());
+    host_notes = 1u << SMP_PAD_KEYS[5]; frame();
+    find("up16k.wav"); press(B_PLAY); press(B_SAVE);
+    check("another onto pad 6", usr_nz[0] == 2u && usr_pads[0], "%u pads", usr_nz[0]);
+    host_gen = 0;
+    frames(100);
+    check("the drive pulled: the list goes", !sample_record_files() && sample_modal, 0);
+    shot("waiting");
+    host_gen = 2;
+    frames(100);
+    check("plugged in again: from the top", sample_record_files() && !df.dir && df.n, 0);
+    find("float96.wav");
+    host_fail_at = host_reads + 12u;
+    press(B_PLAY);
+    check("pulled in the middle of a file: no half take", srec.state == SR_IDLE && df.err == DF_E_READ, 0);
+    host_fail_at = 0;
+}
+
+int main(int argc, char **argv)
+{
+    uint32_t i, k, seed = 1;
+    setvbuf(stdout, NULL, _IONBF, 0);
+    host_img = argc > 2 ? fopen(argv[1], "rb") : 0;
+    if (!host_img)
+        return 2;
+    fseek(host_img, 0, SEEK_END);
+    host_sectors = (uint32_t)(ftell(host_img) / 512);
+    memset(nor, 0xFF, sizeof nor);
+    power_cycle();
+    sample_input_pref = SAMPLE_INPUT_DRIVE;
+    usb_settings_apply();
+    host_gen = 1;
+    if (!strcmp(argv[2], "good"))
+        good();
+    else if (!strcmp(argv[2], "fuzz")) {                /* broken volumes and files: no crash (built with -fsanitize) */
+        FILE *real = host_img;
+        uint32_t size = host_sectors * 512u, loaded = 0;
+        uint8_t *img = malloc(size), *at;
+        fseek(real, 0, SEEK_SET);
+        if (fread(img, 1, size, real) != size)
+            return 2;
+        host_img = fmemopen(img, size, "rb");
+        setvbuf(host_img, NULL, _IONBF, 0);
+        sample_modal = 1;
+        for (i = 0; i < 1500u; i++) {
+            uint8_t was[24];
+            uint32_t where[24];
+            for (k = 0; k < 24u; k++) {
+                seed = seed * 1103515245u + 12345u;
+                where[k] = k < 3u ? (seed >> 8) % 512u : 32u * 512u + (seed >> 4) % (1400u * 512u);
+                was[k] = img[where[k]];
+                at = &img[where[k]];
+                seed = seed * 1103515245u + 12345u;
+                if (k < 3u ? !(i & 3u) : 1)
+                    *at = (uint8_t)(seed >> 16);
+            }
+            df.dir = 0;
+            srec.state = SR_IDLE;
+            srec.limit = SR_MAX_SAMPLES;
+            if (!df_mount() && !df_list(0, 0))
+                for (k = 0; k < df.n && k < 14u; k++) {
+                    if (DF->row[k].size == DF_DIR)
+                        continue;
+                    srec.state = SR_IDLE;
+                    loaded += !df_load(k, 0);
+                }
+            for (k = 24u; k--; )
+                img[where[k]] = was[k];
+        }
+        check("1500 damaged drives read without harm", loaded > 0u, "%u files still loaded", loaded);
+    } else {
+        files_open();
+        check(argv[2], sample_record_files() && !df.n && df.err == (strcmp(argv[2], "exfat") ? DF_E_FORMAT : DF_E_EXFAT), "says %s", SR_FILE_ERROR[df.err]);
+        shot(argv[2]);
+    }
+    printf("drive file test: %s\n", fails ? "FAILED" : "all ok");
+    return fails != 0;
+}
