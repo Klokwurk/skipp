@@ -375,7 +375,7 @@ static void web_power_on(void)
     persist_boot();
     bank_boot();                          /* main.c: the patterns (bank.c; phase 5: every project's steps) */
     settings_init();
-    usb_serial_apply();
+    usb_settings_apply();
     lcd_init();
     draw_splash();                        /* main.c: the splash (ui_draw.c) */
     memset(&felucca_dbg, 0, sizeof felucca_dbg);

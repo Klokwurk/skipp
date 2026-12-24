@@ -1146,7 +1146,7 @@ static void sel_copy(const track_t *t)
         if (!sel_step(t, i) || (lane != CLIP_ALL && !((grid_lanes(t, &w[i]) >> lane) & 1u)))
             continue;
         ed_vals(c, &w[i]);
-        if (!nsel.picked) {
+        if (!nsel.picked && (w[i].hit || lane != CLIP_ALL)) {   /* (no hits: acc holds a chord's ties) */
             c->hit = lane == CLIP_ALL ? w[i].hit : (uint8_t)(1u << lane);
             c->acc = lane == CLIP_ALL ? w[i].acc & c->hit : (uint8_t)(grid_accents(t, &w[i]) & c->hit);
         }

@@ -1061,34 +1061,34 @@ static int menu_protocol(void)
     ui.menu = 0;
 
 #if FELUCCA_CDC
-    /* USB SERIAL: the reply first, the re-enumeration 200 ms later (usb_serial_apply, called every frame). (usb.up
+    /* USB SERIAL: the reply first, the re-enumeration 200 ms later (usb_settings_apply, called every frame). (usb.up
      * stays 0 here: the host has no USB registers; usb.config 0 = the device off the bus, enumerated afresh) */
     {
         uint32_t t0;
         reset();
         usb_cdc_on = 1;
-        usb_serial_apply();
+        usb_settings_apply();
         ok = usb_cdc_on && usb.config;
         ok &= menu_set(11, 1) == 3 && host_wire[6] == 11 && ed_rv(host_wire + 7) == 1 && (ui_prefs & PREF_SERIAL_OFF);
         t0 = fm1_ms;
-        usb_serial_apply();
+        usb_settings_apply();
         ok &= usb_cdc_on && usb.config;                 /* the reply has left; USB as it was */
-        fm1_ms = t0 + 150u; usb_serial_apply();
+        fm1_ms = t0 + 150u; usb_settings_apply();
         ok &= usb_cdc_on && usb.config;
-        fm1_ms = t0 + 201u; usb_serial_apply();
+        fm1_ms = t0 + 201u; usb_settings_apply();
         ok &= !usb_cdc_on && !usb.config;               /* off the bus: usb_retry attaches again without the console */
         bad += check("MENU_SET USB SERIAL OFF: reply first, applied ~200 ms later (the device re-enumerates)", ok);
         usb.config = 1;
         ok = menu_set(11, 0) == 3 && !(ui_prefs & PREF_SERIAL_OFF);
         t0 = fm1_ms;
         ui.menu = 1;                                    /* the MENU shown: applied when it closes, as the menu's own */
-        fm1_ms = t0 + 500u;                             /* (ui_input calls usb_serial_apply only with the menu closed) */
+        fm1_ms = t0 + 500u;                             /* (ui_input calls usb_settings_apply only with the menu closed) */
         ok &= !usb_cdc_on && usb.config;
-        ui.menu = 0; usb_serial_apply();
+        ui.menu = 0; usb_settings_apply();
         ok &= usb_cdc_on && !usb.config;
         usb.config = 1;
         ok &= menu_set(11, 0) == 3;                     /* unchanged: no re-enumeration */
-        fm1_ms += 300u; usb_serial_apply();
+        fm1_ms += 300u; usb_settings_apply();
         ok &= usb_cdc_on && usb.config;
         bad += check("MENU_SET USB SERIAL ON: applied later (with the MENU open: when it closes); unchanged: no drop", ok);
     }

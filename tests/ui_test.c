@@ -7412,14 +7412,14 @@ static int test_usb_serial(void)
         ui_prefs = 0;
         ok = settings_import(&p, (int)sizeof p) == 1 && ui_prefs == PREF_SERIAL_OFF;
         ok &= settings_import(&p, (int)sizeof p) == 1 && ui_prefs == PREF_SERIAL_OFF;     /* (again: the same) */
-        /* boot (main.c): the settings, usb_serial_apply, then usb_start: the console-less descriptors from the start */
+        /* boot (main.c): the settings, usb_settings_apply, then usb_start: the console-less descriptors from the start */
         usb_cdc_on = 1;
         usb.up = 0;
-        usb_serial_apply();
+        usb_settings_apply();
         ok &= !usb_cdc_on && !usb.up && plain_desc();
         q = per3_of(&p);   /* settings from before it (PER3): ON */
         ok &= per3_import(&q) && !(ui_prefs & PREF_SERIAL_OFF);
-        usb_serial_apply();
+        usb_settings_apply();
         ok &= usb_cdc_on && dev_is(DEV_DESC);
     }
     bad += check("  saved with the settings (older ones: ON); at boot the device enumerates with the saved choice", ok);
