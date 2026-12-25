@@ -106,9 +106,6 @@
 #                   Felucca's targets, the controls' directions, no clipping, DC, retriggers, the hat choke, the
 #                   kick on a small speaker; the DRUM engine (src/eng_drum.c): its key map, the 8 lanes together,
 #                   one hit per lane, the choke between lanes; the cost per voice; demos in build/drum_demo/.
-# DRUM-X (tests/drumx_test.c, after JIANT FM's): the engine (src/eng_drumx.c, src/drumx_voice.c): every lane sounds,
-#                   under full scale, ends; MORPH between A and B and while a hit rings; TUNE; the hat choke; the
-#                   knobs, FOLD and FM; a drum track as DRUM's; the project's kit plays; demos in build/drumx_demo/.
 # NOISE (tests/noise_test.c): the engine (src/eng_noise.c): COLR's slope (white, pink, brown), the filter and the
 #                   register clock following the key, META periodic at the key, no DC, no clipping at the
 #                   corners, a note from silence the same twice, the cost per voice; demos in build/noise_demo/.
@@ -484,9 +481,6 @@ EOF
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/drum_test" tests/drum_test.c -lm
     mkdir -p build/drum_demo
     run "DRUM: voice targets, controls, no clipping, retrigger, hat choke, the kick on a small speaker, keys, 8 lanes, cost, demos" "$OUT/drum_test" build/drum_demo
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/drumx_test" tests/drumx_test.c -lm
-    mkdir -p build/drumx_demo
-    run "DRUM-X: every lane sounds and ends, MORPH, TUNE, the pitch envelope, hat choke, the knobs, FOLD, FM, a drum track, demos" "$OUT/drumx_test" build/drumx_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/noise_test" tests/noise_test.c -lm
     mkdir -p build/noise_demo
     run "NOISE: colour slopes, key-tracked filter and clock, META period, DC, clipping, retrigger, cost, demos" "$OUT/noise_test" build/noise_demo
@@ -504,6 +498,8 @@ EOF
             build/slice_demo/loop build/slice_demo
         $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/smpmix_test" tests/smpmix_test.c -lm
         run "(#21) a user slot's sounds: LEVEL, REV, DLY, their store with the slot, old slots as uploaded; (#35) a slot as DRUM's KIT; (#160) KIT to it after SLICE, hits ringing" "$OUT/smpmix_test"
+        $CC -O2 -w -DFELUCCA_SAMPLER=1 -Ibuild/gen -Ifirmware/src -o "$OUT/smpmix_test_rec" tests/smpmix_test.c -lm
+        run "  with the recorder built in (Skipp): a bank of pads as DRUM's KIT, pads 1..8 on lanes 1..8" "$OUT/smpmix_test_rec"
         $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/smx_path_test" tests/smx_path_test.c -lm
         run "(#163) SAMPLES' values from the knobs and the editor to the flash and back after a power cycle: the page left or 10 s idle, never while playing; TOO LONG once, only the slot changed" "$OUT/smx_path_test"
     else

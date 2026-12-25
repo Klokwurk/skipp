@@ -768,7 +768,7 @@ int main(void)
     {   /* (Skiff #27) THEME CUSTOM's set over COLORS: applied at once; while playing written at STOP, as UI_SET's; what a
          * power cycle reads (the settings object in flash, as persist_boot) is the set in use, in its look (the THEME
          * firmware before shows); REMOVE is written too */
-        uint8_t a[2 + 26] = {1, UI_QUARK_INDEX}, raw[22];
+        uint8_t a[2 + 26] = {1, 4u}, raw[22];
         const uint8_t rm[1] = {2};
         uint16_t bg;
         uint32_t i, k;
@@ -780,22 +780,22 @@ int main(void)
         }
         bg = (uint16_t)(raw[0] | raw[1] << 8);
         song.playing = 1;
-        ok = ed_colors(a, sizeof a) == 4 && cpal_on() && T_BG == bg && ux.quark && persist_pending == 1;
+        ok = ed_colors(a, sizeof a) == 4 && cpal_on() && T_BG == bg && ux.skipp && persist_pending == 1;
         song.playing = 0;
         settings_poll();
-        ok &= !persist_pending && persist_saved.palette == palette_to_stored(UI_QUARK_INDEX) &&
-              persist_saved.s.cpal == (3u | UI_QUARK_INDEX << 2) &&
+        ok &= !persist_pending && persist_saved.palette == palette_to_stored(4u) &&
+              persist_saved.s.cpal == (3u | 4u << 2) &&
               !memcmp(persist_saved.cpal_cols, raw, sizeof raw) && !memcmp(CPAL_COLS, raw, sizeof raw);
         memset(&favorites, 0, sizeof favorites); memset(&settings, 0, sizeof settings);   /* (a power cycle) */
         memset(&persist_saved, 0, sizeof persist_saved);
         ux_cpal = 0; palette_set(0);
         n = st_load(OBJ_SETTINGS, &p, sizeof p);
-        ok &= settings_import(&p, n) == 1 && !settings_init() && cpal_on() && settings.palette == UI_QUARK_INDEX &&
-              T_BG == bg && ux.quark;
+        ok &= settings_import(&p, n) == 1 && !settings_init() && cpal_on() && settings.palette == 4u &&
+              T_BG == bg && ux.skipp;
         persist_saved = p;
         before = erases;
-        ok &= ed_colors(rm, 1) == 0 && erases > before && !cpal_stored() && T_BG == UI_PALETTES[UI_QUARK_INDEX].bg &&
-              persist_saved.s.cpal == 0u && persist_saved.palette == palette_to_stored(UI_QUARK_INDEX);
+        ok &= ed_colors(rm, 1) == 0 && erases > before && !cpal_stored() && T_BG == UI_PALETTES[4u].bg &&
+              persist_saved.s.cpal == 0u && persist_saved.palette == palette_to_stored(4u);
         bad += check("(#27) COLORS: stored while playing, written at STOP, in use after a power cycle; REMOVE written", ok);
     }
 #if BOARD_SMK37

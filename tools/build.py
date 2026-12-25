@@ -140,7 +140,6 @@ def generate(loops=True):
             [tools / "gen_aa_icons.py", GEN / "ui_icons.h"],
             [tools / "gen_aa_keycaps.py", GEN / "ui_keycaps.h"],
             [tools / "gen_ui_palettes.py", GEN / "ui_palettes.h"],
-            [tools / "gen_pixel_font.py", GEN / "ui_pixfont.h"],
             [tools / "gen_sprites.py", GEN / "ui_sprites.h"],
             [tools / "gen_outlines.py", GEN / "ui_outlines.h"],   # (the browser's high-res screen: web/emu/hires.c)
             [tools / "gen_tables.py", GEN / "felucca_tables.h"],

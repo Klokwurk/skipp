@@ -260,7 +260,7 @@ static uint32_t fm_sig(void)
 #define FM_HEAT (10 << 16)                              /* a modulator's 60 dB of heat */
 #define FM_TAU 7056u                                    /* the log time axis' knee: 20 ms in 1/256 blocks */
 #define FM_NBP 12                                       /* an envelope's breakpoints at most: start, stages, key up, end */
-#define FM_GUIDE (ux.crypt ? T_DIM : T_LINE)            /* (CRYPT's stone eats LINE) */
+#define FM_GUIDE T_LINE
 typedef struct {
     int32_t i[FM_NBP], v[FM_NBP];                      /* the block it is reached at; the level (Q16 log2 / semitone Q16) */
     int16_t x[FM_NBP];                                  /* its column */
@@ -453,36 +453,25 @@ static uint32_t fm_heat(const fm_sim_t *s, uint32_t c, uint32_t fed, int32_t x)
         ;
     return i;
 }
-/* the 12 shades, a sine to FM's bite: cool blue to REC; (FM6 LAB T) CRYPT fire (ash, blood, ember, gold, flame), NEON
- * the night to the sunset (cyan, violet, pink, orange, yellow), QUARK energy (dim cyan, cyan, white, gold) */
+/* the 12 shades, a sine to FM's bite: cool blue to REC */
 static void fm_ramp(uint16_t *r)
 {
-    uint16_t st[5];
-    uint32_t n = 2, i;
-    if (ux.crypt) {
-        st[0] = T_DIM, st[1] = CR_BLOOD, st[2] = CR_EMBER, st[3] = CR_GOLD, st[4] = CR_FLAME, n = 5;
-    } else if (ux.neon) {
-        st[0] = T_ACCENT, st[1] = NE_VIOLET, st[2] = T_THEME, st[3] = NE_ORANGE, st[4] = NE_YELLOW, n = 5;
-    } else if (ux.quark) {
-        st[0] = ux_mix(T_SURF, T_THEME, 40), st[1] = T_THEME, st[2] = T_TEXT, st[3] = T_ACCENT, n = 4;
-    } else {
-        st[0] = ux_mix(T_SURF, RGB(40, 92, 232), 80), st[1] = T_REC;
-    }
+    uint32_t i;
     for (i = 0; i < 12u; i++)
-        r[i] = ne_ramp(st, n, (int32_t)i * 1000 / 11);
+        r[i] = ux_mix(ux_mix(T_SURF, RGB(40, 92, 232), 80), T_REC, (int32_t)i * 100 / 11);
 }
-/* a round brush w px wide (2..5) at x, y ((FM6 LAB T) CRYPT: square, its ASCII strokes' chunky pixels) */
+/* a round brush w px wide (2..5) at x, y */
 static void fm_brush(int32_t x, int32_t y, int32_t w, uint16_t c)
 {
     int32_t a = -(w / 2);
-    if (w > 3 && !ux.crypt) {
+    if (w > 3) {
         cv_rect(x + a, y + a + 1, w, w - 2, c);
         cv_rect(x + a + 1, y + a, w - 2, w, c);
     } else
         cv_rect(x + a, y + a, w, w, c);
 }
 /* a straight segment with the brush; its colour per column from sh[shade[column]] (or c when shade is 0); w < 0: dotted
- * (QUARK: a bubble chamber's track), a dot every 3 px */
+ * a dot every 3 px */
 static void fm_seg(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t w, uint16_t c, const uint8_t *shade,
                    const uint16_t *sh)
 {
@@ -499,26 +488,16 @@ static void fm_seg(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t w, ui
             fm_brush(x, y, w, shade ? sh[shade[clamp(x - FM_X0, 0, FM_XW - 1)]] : c);
     }
 }
-/* a line in c over its shadow ((FM6 LAB T) NEON: over its glow, a tube's) */
+/* a line in c over its shadow */
 static void fm_seg2(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t w, uint16_t c)
 {
-    if (ux.neon)
-        fm_seg(xa, ya, xb, yb, w + 2, ux_mix(c, T_SURF, 62), 0, 0);
-    else
-        fm_seg(xa, ya + 1, xb, yb + 1, w, T_BG, 0, 0);
+    fm_seg(xa, ya + 1, xb, yb + 1, w, T_BG, 0, 0);
     fm_seg(xa, ya, xb, yb, w, c, 0, 0);
 }
-/* (FM6 LAB T) the sound under a line (PITCH, LFO; CRYPT and QUARK's D: the loudest carrier), column x from y to the
- * foot: RAISE; CRYPT the ASCII shade (a dot every 4 px, every 6th column), NEON the sun's bands, QUARK a Monte Carlo
- * fill */
+/* (FM6 LAB T) the sound under a line (PITCH, LFO), column x from y to the foot: RAISE */
 static void fm_under(int32_t x, int32_t y, int32_t foot)
 {
-    if (ux.crypt) {
-        if ((x - FM_X0) % 6 == 0)
-            for (y = (y + 4) & ~3; y < foot; y += 4)
-                cv_pset(x, y, T_DIM);
-    } else
-        pg_under(x, y, FM_GY, foot, T_RAISE);
+    pg_under(x, y, foot, T_RAISE);
 }
 static void fm_line(const fm_env_line_t *l, int32_t dy, int32_t w, uint16_t c, const uint8_t *shade, const uint16_t *sh)
 {
@@ -526,27 +505,10 @@ static void fm_line(const fm_env_line_t *l, int32_t dy, int32_t w, uint16_t c, c
     for (j = 1; j < l->n; j++)
         fm_seg(FM_X0 + l->x[j - 1u], fm_lvy(l->v[j - 1u]) + dy, FM_X0 + l->x[j], fm_lvy(l->v[j]) + dy, w, c, shade, sh);
 }
-/* a breakpoint's handle: a ring 9 px across on a dark halo; filled: the one the knob just turned. (FM6 LAB T) CRYPT a
- * skull (the one turned aflame, its eyes blood), NEON a sparkle (the one turned cyan and twice the size), QUARK a
- * nucleus (the one turned gold, larger) */
+/* a breakpoint's handle: a ring 9 px across on a dark halo; filled: the one the knob just turned. */
 static void fm_ring(int32_t x, int32_t y, int filled)
 {
     int32_t dx, dy;
-    if (ux.crypt) {
-        for (dx = 0; dx < 4; dx++)                      /* (in a dark outline: on the lines) */
-            cr_skull(x - 4 + (dx == 0) - (dx == 1), y - 4 + (dx == 2) - (dx == 3), T_BG, T_BG, 0);
-        cr_skull(x - 4, y - 4, filled ? CR_FLAME : T_TEXT, filled ? CR_BLOOD : T_BG, 0);
-        return;
-    }
-    if (ux.neon) {
-        ne_spark(x, y, filled ? T_ACCENT : T_THEME, filled ? 2 : 1);
-        return;
-    }
-    if (ux.quark) {
-        qk_disc(x, y, 3, T_SURF);
-        qk_nucleus(x, y, filled ? T_ACCENT : T_THEME, filled ? 9 : 7);
-        return;
-    }
     for (dy = -5; dy <= 5; dy++)
         for (dx = -5; dx <= 5; dx++) {
             int32_t d2 = dx * dx + dy * dy;
@@ -595,19 +557,9 @@ static void fm_tabs(const fm_sim_t *s, const uint16_t *sh, int ratios)
         int on = k == sel, live = s->live >> k & 1u;
         uint16_t ink = on ? T_TEXT : live ? T_MID : T_DIM;
         char b[8];
-        if (ux.crypt || ux.neon) {                      /* ((FM6 LAB T) stone or glass; the one picked: a gold frame, */
-            cv_rrect(x, 4, 34, 17, 3, T_SURF, T_SURF);  /* a laser; QUARK: a cell's brackets, the one picked gold) */
-            if (on && ux.crypt)
-                cr_frame2(x - 2, 2, 38, 21, CR_GOLD);
-            else if (on)
-                ne_laser(x, 4, 34, 17, T_SURF);
-        } else if (ux.quark) {
-            qk_corners(x, 4, 34, 17, on ? T_ACCENT : T_DIM, 5);
-        } else {
-            cv_frame(x, 4, 34, 17, on ? T_TEXT : T_DIM);
-            if (on)
-                cv_frame(x + 1, 5, 32, 15, T_TEXT);
-        }
+        cv_frame(x, 4, 34, 17, on ? T_TEXT : T_DIM);
+        if (on)
+            cv_frame(x + 1, 5, 32, 15, T_TEXT);
         if (ratios) {
             b[0] = (char)('1' + k);
             b[1] = 0;
@@ -620,8 +572,6 @@ static void fm_tabs(const fm_sim_t *s, const uint16_t *sh, int ratios)
                 str_cpy(b, ".5", sizeof b);
             str_cpy(b + str_len(b), op[FP_MODE] ? "" : "x", sizeof b - str_len(b));
             cv_text_r(x + 30, 4 + CAP_IN(S, 17), &AF_S, b, live ? T_MID : T_DIM, T_SURF);
-            if (ux.crypt || ux.neon)                    /* ((FM6 LAB T) the pixel letters run together: a divider) */
-                cv_rect(x + 12, 8, 1, 9, T_DIM);
         } else {
             b[0] = 'O', b[1] = 'P', b[2] = (char)('1' + k), b[3] = 0;
             GFX_HOOK_ALIGN(x, 4, x + 34, 21, AL_HV, "FM6 operator tab name centred");
@@ -677,19 +627,6 @@ static void fm_lines(const fm_sim_t *s, const uint16_t *sh, uint32_t w)
                 if ((h = fm_heat(s, k, fed, x)) > best)
                     best = h, bx = x, bk = k;
         }
-    if (ux.neon) {                                      /* ((FM6 LAB T) NEON: the sun and the grid floor behind; */
-        ne_sun(FM_X0 + 172, FM_GY + FM_GH - 28, 24, 62);   /* the brightest moment a laser) */
-        ne_grid(FM_X0, FM_X0 + FM_XW, FM_GY + FM_GH - 28, FM_GY + FM_GH, NE_VIOLET, T_SURF);
-        if (best) {
-            cv_rect(FM_X0 + bx - 1, FM_GY, 3, FM_GH, ux_mix(T_ACCENT, T_SURF, 70));
-            cv_rect(FM_X0 + bx, FM_GY, 1, FM_GH, T_ACCENT);
-        }
-    } else if (ux.crypt || ux.quark) {                  /* (CRYPT's shade, QUARK's energy under the sound) */
-        for (x = 0; x < FM_XW; x++)
-            fm_under(FM_X0 + x, fm_lvy(fm_loud(s, x)), FM_GY + FM_GH);
-        if (ux.quark && best)                           /* (QUARK: a collision where it bites most) */
-            qk_burst(FM_X0 + bx, fm_lvy(fm_at_x(&s->op[bk], bx)), 5, 0x9E3779B9u, 18, T_SURF);
-    }
     for (x = FM_GY; x < FM_GY + FM_GH; x += 2)          /* the key up: dotted */
         cv_pset(FM_X0 + FM_HW, x, T_DIM);
     for (k = 0; k < 12u; k++)
@@ -705,9 +642,7 @@ static void fm_lines(const fm_sim_t *s, const uint16_t *sh, uint32_t w)
                 uint16_t c = k == sel ? T_TRK(k) : ux_mix(T_SURF, T_TRK(k), 70);
                 for (j = 0; j < l.n; j++)
                     l.v[j] += s->modlvl;
-                if (ux.neon)                            /* (NEON: a tube's glow; QUARK: a bubble chamber's dots) */
-                    fm_line(&l, 0, wd + 2, ux_mix(c, T_SURF, 62), 0, 0);
-                fm_line(&l, 0, ux.quark ? -wd : wd, c, 0, 0);
+                fm_line(&l, 0, wd, c, 0, 0);
                 continue;
             }
             {
@@ -715,10 +650,7 @@ static void fm_lines(const fm_sim_t *s, const uint16_t *sh, uint32_t w)
                 for (x = 0; x < FM_XW; x++)
                     shade[x] = (uint8_t)fm_heat(s, k, fed, x);
             }
-            if (ux.neon)
-                fm_line(&s->op[k], 0, 7, 0, shade, glow);   /* (its glow) */
-            else
-                fm_line(&s->op[k], 1, 5, T_BG, 0, 0);       /* a shadow under it */
+            fm_line(&s->op[k], 1, 5, T_BG, 0, 0);       /* a shadow under it */
             fm_line(&s->op[k], 0, k == sel ? 5 : 4, 0, shade, sh);
         }
     if (s->live >> sel & 1u) {
@@ -731,11 +663,8 @@ static void fm_lines(const fm_sim_t *s, const uint16_t *sh, uint32_t w)
     }
     if (best) {                                         /* where it bites most: a mark under it, the caption */
         int32_t r, lo = 0, hi = s->n;                   /* (the block at that column: the axis rises) */
-        if (ux.crypt) {                                 /* ((FM6 LAB T) CRYPT: a flame; NEON, QUARK: theirs behind) */
-            cr_sprite(FM_X0 + bx - 2, FM_GY + FM_GH - 3, SPR_FM_FLAME, CR_EMBER, CR_FLAME);
-        } else if (!ux.neon && !ux.quark)
-            for (r = 0; r < 4; r++)
-                cv_rect(FM_X0 + bx - r, FM_GY + FM_GH + 1 + r, 2 * r + 1, 1, T_TEXT);
+        for (r = 0; r < 4; r++)
+            cv_rect(FM_X0 + bx - r, FM_GY + FM_GH + 1 + r, 2 * r + 1, 1, T_TEXT);
         while (lo < hi) {
             int32_t mid = (lo + hi) / 2;
             if (fm_warp(s, mid) < bx)
@@ -780,15 +709,8 @@ static void fm_keys(uint16_t c)
         }
     }
     bx = FM_X0 + clamp((int32_t)op[FP_BP] * (FM_XW - 1) / 87, 0, FM_XW - 1);   /* BREAK: MIDI BP + 21 */
-    if (ux.crypt || ux.neon || ux.quark)               /* ((FM6 LAB T) the theme's fill under the curve) */
-        for (x = 0; x < FM_XW; x++)
-            fm_under(FM_X0 + x, fm_keys_y(op, 21u + (uint32_t)x * 87u / (FM_XW - 1), zy, rng), kb);
-    if (ux.neon) {                                      /* (NEON: BREAK a laser) */
-        cv_rect(bx - 1, FM_GY + 4, 3, kb - 6 - FM_GY, ux_mix(T_ACCENT, T_SURF, 70));
-        cv_rect(bx, FM_GY + 4, 1, kb - 6 - FM_GY, T_ACCENT);
-    } else
-        for (x = FM_GY + 4; x < kb - 2; x += 2)
-            cv_pset(bx, x, T_TEXT);
+    for (x = FM_GY + 4; x < kb - 2; x += 2)
+        cv_pset(bx, x, T_TEXT);
     str_cpy(b, "BREAK ", sizeof b);
     note_name(b + 6, op[FP_BP] + 21u);
     cv_text_on(bx + 4 > 160 ? bx - 4 - text_w(&AF_S, b) : bx + 4, FM_GY + CAP_IN(S, 12), &AF_S, b, T_TEXT, T_SURF);
@@ -796,13 +718,8 @@ static void fm_keys(uint16_t c)
         int32_t xa = FM_X0 + (int32_t)(n - 21u) * (FM_XW - 1) / 87, xn = FM_X0 + (int32_t)(n - 20u) * (FM_XW - 1) / 87;
         fm_seg2(xa, fm_keys_y(op, n, zy, rng), xn, fm_keys_y(op, n + 1u, zy, rng), 2, c);
     }
-    if (ux.crypt)                                       /* (CRYPT: a dagger planted where the curve breaks) */
-        cr_dagger(bx - 4, fm_keys_y(op, op[FP_BP] + 21u, zy, rng) - 14, CR_GOLD);
     x = FM_X0 + (60 - 21) * (FM_XW - 1) / 87;
-    if (ux.crypt || ux.neon || ux.quark)                /* C4: the theme's handle (a skull, a sparkle, a nucleus) */
-        fm_ring(x, fm_keys_y(op, 60, zy, rng), 0);
-    else
-        cv_rect(x - 2, fm_keys_y(op, 60, zy, rng) - 2, 5, 5, T_TEXT);
+    cv_rect(x - 2, fm_keys_y(op, 60, zy, rng) - 2, 5, 5, T_TEXT);
     str_cpy(b, "C7 ", sizeof b);
     fm_signed(b + 3, fm6_scale_level(96, op) * 3 / 4);
     str_cpy(b + str_len(b), " DB", sizeof b - str_len(b));
@@ -931,20 +848,8 @@ static void fm_lfo(const fm_sim_t *s, uint16_t c)
     for (b = 1; b < x; b++)
         if (amd)
             cv_rect(FM_X0 + b, FM_GY + FM_GH - 3 - trem[b], 1, 2, T_MID);
-    if (ux.crypt && x > 24) {                           /* ((FM6 LAB T) CRYPT: the vibrato a snake, as the LFO's: its */
-        int32_t e = x - 12;                             /* belly under it, gold scales, its head at the end) */
-        for (b = 1; b < e; b++)
-            fm_seg(FM_X0 + b - 1, fm_pitch_y(vib[b - 1] * 65536 / 100) + 2, FM_X0 + b,
-                   fm_pitch_y(vib[b] * 65536 / 100) + 2, 2, ux_mix(c, T_BG, 55), 0, 0);
-        for (b = 1; b < e; b++)
-            fm_seg(FM_X0 + b - 1, fm_pitch_y(vib[b - 1] * 65536 / 100), FM_X0 + b, fm_pitch_y(vib[b] * 65536 / 100),
-                   2, c, 0, 0);
-        for (b = 6; b < e - 4; b += 8)
-            cv_rect(FM_X0 + b, fm_pitch_y(vib[b] * 65536 / 100), 2, 1, CR_GOLD);
-        cr_head(FM_X0 + e, fm_pitch_y(vib[e] * 65536 / 100) + 1, c);
-    } else
-        for (b = 1; b < x; b++)
-            fm_seg2(FM_X0 + b - 1, fm_pitch_y(vib[b - 1] * 65536 / 100), FM_X0 + b, fm_pitch_y(vib[b] * 65536 / 100), 2, c);
+    for (b = 1; b < x; b++)
+        fm_seg2(FM_X0 + b - 1, fm_pitch_y(vib[b - 1] * 65536 / 100), FM_X0 + b, fm_pitch_y(vib[b] * 65536 / 100), 2, c);
     fm_range_labels();
     if (!pmd && !amd)
         str_cpy(t, "VIBRATO AND TREMOLO AT 0", sizeof t);

@@ -240,8 +240,8 @@ static uint32_t span_face(uint32_t c, const card_span_t *sp, uint32_t (*face)(co
 {
     static uint32_t key[4], got[4] = {3u, 3u, 3u, 3u};   /* (3: none yet) */
     uint32_t k = (uint32_t)(uintptr_t)sp->fn * 31u + (uint32_t)(uintptr_t)sp->p * 7u + (uint32_t)sp->lo * 131u +
-                 (uint32_t)sp->hi * 8191u + (uint32_t)(uintptr_t)face * 524287u + (uint32_t)(uintptr_t)uf.f * 3u +
-                 song.sel * 977u + TSEL->eng_req * 4u + ux.neon;   /* (MOD DEST: the track's engine; the theme's faces) */
+                 (uint32_t)sp->hi * 8191u + (uint32_t)(uintptr_t)face * 524287u +
+                 song.sel * 977u + TSEL->eng_req * 4u;   /* (MOD DEST: the track's engine) */
     int32_t v;
     char t[16];
     const char *u;
@@ -258,6 +258,7 @@ static uint32_t span_face(uint32_t c, const card_span_t *sp, uint32_t (*face)(co
     }
     return got[c];
 }
+#include "ui_play.c"                                   /* (Skipp) what the selected track plays: the header's */
 #include "ui_blocks.c"                                 /* Skiff: STYLE BLOCKS' header and card (draw_head_blocks, draw_column_blocks) */
 
 static void draw_head(void) { draw_head_blocks(); }   /* (U2: BLOCKS, the only look: ui_blocks.c) */
@@ -305,9 +306,9 @@ static void card_mot_of(const int16_t *vp)
 static uint32_t tall_face(const char *s, const char *unit)
 {
     (void)unit;
-    if (large_face_has(s) && ink_w(&AF_L, s) + (ux.neon ? cv_fx_w(&AF_L) : 0) <= COL_W - 6)   /* ((Skiff N2) NEON: */
+    if (large_face_has(s) && ink_w(&AF_L, s) <= COL_W - 6)
         return 0u;                                                                             /* slanted, the wider) */
-    return ink_w(&AF_M, s) + (ux.neon ? cv_fx_w(&AF_M) : 0) <= COL_W - 6 ? 1u : 2u;
+    return ink_w(&AF_M, s) <= COL_W - 6 ? 1u : 2u;
 }
 static void draw_column_tall(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc, int32_t ratio,
                              uint32_t icon, int hot, int mot, int32_t kid, const card_span_t *sp)
@@ -369,31 +370,18 @@ static void draw_column_tall(uint32_t c, const char *label, const char *val, con
         LARGE_HOOK(val, why);
         vy = vf == &AF_L ? LG_VB - AF_L_CAP_Y : vf == &AF_M ? LG_VB + HALF_UP(AF_L_CAP_H - AF_M_CAP_H) - AF_M_CAP_Y
                                                           : LG_VB + HALF_UP(AF_L_CAP_H - AF_S_CAP_H) - AF_S_CAP_Y;
-        if (ux.neon)                                    /* (Skiff N2) NEON: the value in chrome, slanted (its ink, the slant in
-                                                         * it, centred) */
-            cv_fx_on(vy, vf, 1);
         if (vf == &AF_S && ink_w(vf, val) > COL_W - 4) {   /* (a value always fits: the lint reports one cut) */
             cv_text_fit(2, vy, vf, val, vc, T_SURF, COL_W - 4);
         } else {
             GFX_HOOK_ALIGN(0, LG_VB, COL_W, LG_VB + AF_L_CAP_H, AL_HV, "large card value centred");
             cv_text_in(0, vy, COL_W, vf, val, vc, T_SURF);
         }
-        cv_fx_off();
     }
     if (unit[0]) {
         GFX_HOOK_ALIGN(0, 0, COL_W, 0, AL_H, "large card unit centred");
         cv_text_in(0, LG_UY, COL_W, &AF_S, unit, T_MID, T_SURF);
     }
-    if (ux.quark)                                     /* (Skiff Q2) QUARK: the cell's corners, its energy levels */
-        qk_corners(0, 0, COL_W, LG_CARD_H, T_DIM, 6);
-    if (ratio >= 0 && ux.quark)
-        qk_dots(5, LG_GY, COL_W - 10, ratio, 0);
-    else if (ratio >= 0 && ux.neon)                   /* (Skiff N3) NEON: a dash bargraph, as the cards' */
-        ne_dash(5, LG_GY - 1, COL_W - 10, ratio, 0);
-    else if (ratio >= 0 && ux.crypt)                  /* (Skiff) CRYPT: a sword, as the cards' */
-        cr_sword(3, LG_GY - 1, COL_W - 6, ratio, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, hot ? T_ACCENT : CR_GOLD,
-                 T_MID, T_LINE);
-    else if (ratio >= 0) {
+    if (ratio >= 0) {
         int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
         cv_rrect(5, LG_GY, gw, 3, 1, T_BG, T_SURF);
         cv_rrect(5, LG_GY, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, T_BG);
@@ -548,7 +536,7 @@ static void draw_act_column(uint32_t c, const char *label, uint32_t vr, uint32_t
 }
 
 /* (Skiff U3, N5) a card of a page that is there but does nothing on the track's engine: dimmed. On the hits (DRUM,
- * DRUM-X) (#9) LFO's PHASE and FADE (no retrigger: it runs free across the hits; (2.0) LFO DEST's PIT FLT SHP: MOD's
+ * the hits) (#9) LFO's PHASE and FADE (no retrigger: it runs free across the hits; (2.0) LFO DEST's PIT FLT SHP: MOD's
  * grid, mod_dead); DRUM's KICK on a model kit (80 10 66 55 77: every lane its kit's own) */
 static int card_dead(const page_t *pg, uint32_t c)
 {
@@ -644,10 +632,6 @@ static void draw_foot(void)
             return;
         ui.foot_sig = sig;
         cv_begin(240, foot_h(), T_BG);
-        if (ux.neon)
-            ne_rule(0, 1);
-        if (ux.quark)
-            qk_rule(0);
         cv_key_row(8, 232, ly - KC_TY, kh, 3, 7u, T_BG);
         cv_blit(0, foot_y());
         return;
@@ -695,10 +679,6 @@ static void draw_foot(void)
         return;
     ui.foot_sig = sig;
     cv_begin(240, foot_h(), T_BG);
-    if (ux.neon)                                       /* (Skiff N3) NEON: a neon rule over it */
-        ne_rule(0, 1);
-    if (ux.quark)                                      /* (Skiff Q2) QUARK: a dotted rule */
-        qk_rule(0);
     if (ui.ml.on && !act_cols()) {                    /* ((1.3) MIDI LEARN: what is picked and its CC, OCT+ DONE at the
                                                        * right, for the whole line (midi_learn.c ml_line) */
         char ln[24];
@@ -788,10 +768,8 @@ static void draw_foot(void)
     {   /* the track's cushion, engine name, sound, page title at the right with its icon before it (MIXER, SONG,
          * CHANCE, AUTOMATION); icons: their ink on the names' capitals */
         uint32_t pi = ui.home ? ICON_NONE : page_icon(pg);
-        int32_t r = 232, tx, ex, need = text_w(&AF_S, pn), ew = text_w(&AF_S, ename);
-        ex = 8 + 16 + 5 + (ew < 80 ? ew : 80);        /* (where the engine's name ends) */
+        int32_t r = 232, tx;
         tx = r - text_w(&AF_S, ti) - (pi != ICON_NONE ? 16 : 0);
-        (void)need;
         if (home_lanes() && !ui_hints_off)             /* Skiff BLOCKS on HOME: the lanes name the sounds; the hint */
 #if BOARD_SMK37
             cv_free_hint(8, ly, "HOLD KNOB BANK: SHIFT", T_MID, T_BG, 160);   /* (SMK37_UX.md extra buttons A) */
@@ -947,7 +925,7 @@ static void draw_columns(void)
         return;
     }
     if (cur_page()->graph == GR_LMIX)                  /* ((2.0, #36) LANE MIX: a key struck picks its lane, as the grid's */
-        lane_follow(page_lane_p());                    /* keys and DRUM-X's sheet do (ui_dx.c) */
+        lane_follow(page_lane_p());                    /* keys do */
     if (cur_page()->graph == GR_LANES || cur_page()->graph == GR_LMIX)   /* ((Skiff U3, R6) LANES: KNOB 1 the lane, by its
                                                                          * name; (2.0) LANE MIX's) */
         draw_column(0, "LANE", drum_lane_name(TSEL, page_lane()), "", VR_LIVE, (int32_t)page_lane() * 1000 / 7, ICON_AUTO);
@@ -1255,44 +1233,7 @@ static void draw_splash(void)
                 SPL_PAD + SPL_PITCH + AF_M_CAP_H, "splash name + version SPL_PAD from the top");
     splash_band(SPL_X0 + SPL_SQ - (uint32_t)h, (uint32_t)h, lb - SPL_PITCH, SPLASH_LINES + 2, AL_B, 0, h - SPL_PAD,
                 "splash maker's baseline SPL_PAD from the bottom");
-    if (ux.crypt) {   /* (Skiff) CRYPT: a skull between two torches, between the bands (design/mock_crypt.py splash) */
-        cv_begin(SPL_SQ, 40, T_RAISE);
-        cr_torch(36, 8, 0, 2);
-        cr_spritez(SPL_SQ / 2 - 13, 6, SPR_SKULL, T_TEXT, T_RAISE, 3);
-        cr_torch(SPL_SQ - 46, 8, 1, 2);
-        cv_blit(SPL_X0, 98);
-    } else if (ux.quark) {   /* (Skiff Q2) QUARK: an atom in a collision's tracks (design/mock_quark.py splash), on the
-         * card as the other scenes are, whole ((1.0) no band of BG: it read as a squished box of another colour; 72 rows
-         * between the bands, not 40: the turned orbits were cut) */
-        uint32_t k;
-        cv_begin(SPL_SQ, 72, T_RAISE);
-        cv_cy0 = 0;
-        qk_burst(SPL_SQ / 2, 36, 6, 7u, 36, T_RAISE);
-        cv_rect(0, 0, SPL_PAD, 72, T_RAISE);              /* (the tracks kept off the margins) */
-        cv_rect(SPL_SQ - SPL_PAD, 0, SPL_PAD, 72, T_RAISE);
-        for (k = 0; k < 3u; k++) {                        /* the orbits a sixth of a turn apart, the far ones dimmer; */
-            uint32_t rot = k * 0x2AAAAAAAu, ph = 0x18000000u + k * 0x56000000u;   /* an electron on each */
-            int32_t ex = 30 * QK_COS(ph) / 32767, ey = 9 * QK_SIN(ph) / 32767;
-            qk_ellipse(SPL_SQ / 2, 36, 30, 9, rot, ux_mix(T_THEME, T_RAISE, 25 * k), 40);
-            qk_disc(SPL_SQ / 2 + (ex * QK_COS(rot) - ey * QK_SIN(rot)) / 32767,
-                    36 + (ex * QK_SIN(rot) + ey * QK_COS(rot)) / 32767, 1, T_ACCENT);
-        }
-        qk_disc(SPL_SQ / 2, 33, 2, T_TRK(0));             /* the nucleus: its quarks */
-        qk_disc(SPL_SQ / 2 + 3, 38, 2, T_TRK(1));
-        qk_disc(SPL_SQ / 2 - 3, 38, 2, T_TRK(2));
-        cv_blit(SPL_X0, 84);
-    } else if (ux.neon) {   /* (Skiff N3) NEON: the striped sun on the horizon, palms, the grid floor, the car on it
-         * (design/mock_neon.py splash) */
-        cv_begin(SPL_SQ, 40, T_RAISE);
-        ne_sun(SPL_SQ / 2, 24, 20, 0);
-        cv_rect(SPL_PAD, 24, SPL_SQ - 2 * SPL_PAD, 16, T_BG);   /* (SPL_PAD in, as the text: the square whole) */
-        ne_grid(SPL_PAD, SPL_SQ - SPL_PAD, 24, 40, T_THEME, T_BG);
-        cv_rect(SPL_PAD, 24, SPL_SQ - 2 * SPL_PAD, 1, T_THEME);
-        ne_palm(SPL_PAD + 4, 6, T_BG);
-        ne_palm(SPL_SQ - SPL_PAD - 22, 9, T_BG);
-        ne_car(SPL_SQ / 2 + 14, 30, SPR_CAR, 1, T_THEME, 30, T_BG);
-        cv_blit(SPL_X0, 98);
-    } else if (ux.skipp) {   /* (Skipp) the skipper at the wheel, the sea in its six layers */
+    if (ux.skipp) {   /* (Skipp) the skipper at the wheel, the sea in its six layers */
         cv_begin(SPL_SQ, 72, T_RAISE);
         cv_rect(SPL_PAD, 0, SPL_SQ - 2 * SPL_PAD, 72, T_SURF);
         sk_sea(SPL_PAD, SPL_SQ - SPL_PAD, 26, 72, 0, 0, 1);
@@ -1427,8 +1368,6 @@ static void confirm_text(char *a, char *b)
         break;
     case CF_INIT_SOUND:
         str_cpy(a, "INITIALIZE SOUND?", 24);
-        if (TSEL->eng_req % NENGINES == ENGI_DRUMX)    /* ((Skiff phase 7) the project's kit, every DRUM-X track's) */
-            str_cpy(b, "and the DRUM-X kit", 40);
         break;
     case CF_CLEAR_MOTION:
         str_cpy(a, "CLEAR T1 AUTOMATION?", 24); a[7] = (char)('1' + k % NTRK);

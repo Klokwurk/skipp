@@ -20,45 +20,14 @@ typedef struct {
     const uint8_t *ex;                  /* codes of the extra glyphs */
     uint8_t psh;                        /* log2 of the phases per glyph: g[i << psh] .. g[(i << psh) + phases - 1] */
     const uint8_t *hc;                  /* data's Huffman code (cv_alpha_hc), 0 = 2 px per byte (cv_alpha) */
-    uint8_t sc;                         /* (Skiff 2.0) a pixel face (cv_alpha_px): its scale 1..3, | PX_BOLD; 0 = Barlow */
 } aafont_t;
-#define PX_BOLD 0x80u
 typedef struct { const char *name; uint16_t bg, surf, text, theme, accent; } ui_pal_t;
 typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #include "ui_fonts.h"                   /* AF_S 12 px / 400, AF_M 15 px / 500, AF_L 28 px / 600 */
-#include "ui_pixfont.h"                 /* (Skiff) THEME CRYPT's pixel faces AF_S_PX .. (tools/gen_pixel_font.py) */
 #include "ui_palettes.h"
 #include "ui_keycaps.h"                 /* KC_*: the keycaps / badges (tools/gen_aa_keycaps.py), KNOB_* arcs */
 #define ELLIPSIS '\x85'                 /* the ellipsis glyph of AF_S and AF_M */
 
-/* (Skiff) the theme's faces: Barlow Condensed's, or THEME CRYPT's and NEON's pixel ones (palette_set). From here on AF_S AF_M
- * AF_L AF_V name the theme's, and AF_x_CAP_Y / _CAP_H its capitals' rows (CAP_IN centres by them) */
-static const aafont_t *const UF_FACE[2][4] = {{&AF_S, &AF_M, &AF_L, &AF_V}, {&AF_S_PX, &AF_M_PX, &AF_L_PX, &AF_V_PX}};
-static const uint8_t UF_CAP[2][4][2] = {
-    {{AF_S_CAP_Y, AF_S_CAP_H}, {AF_M_CAP_Y, AF_M_CAP_H}, {AF_L_CAP_Y, AF_L_CAP_H}, {AF_V_CAP_Y, AF_V_CAP_H}},
-    {{AF_S_PX_CAP_Y, AF_S_PX_CAP_H}, {AF_M_PX_CAP_Y, AF_M_PX_CAP_H}, {AF_L_PX_CAP_Y, AF_L_PX_CAP_H},
-     {AF_V_PX_CAP_Y, AF_V_PX_CAP_H}}};
-static struct { const aafont_t *const *f; const uint8_t (*cap)[2]; } uf = {UF_FACE[0], UF_CAP[0]};
-#undef AF_S_CAP_Y
-#undef AF_S_CAP_H
-#undef AF_M_CAP_Y
-#undef AF_M_CAP_H
-#undef AF_L_CAP_Y
-#undef AF_L_CAP_H
-#undef AF_V_CAP_Y
-#undef AF_V_CAP_H
-#define AF_S (*uf.f[0])
-#define AF_M (*uf.f[1])
-#define AF_L (*uf.f[2])
-#define AF_V (*uf.f[3])
-#define AF_S_CAP_Y (uf.cap[0][0])
-#define AF_S_CAP_H (uf.cap[0][1])
-#define AF_M_CAP_Y (uf.cap[1][0])
-#define AF_M_CAP_H (uf.cap[1][1])
-#define AF_L_CAP_Y (uf.cap[2][0])
-#define AF_L_CAP_H (uf.cap[2][1])
-#define AF_V_CAP_Y (uf.cap[3][0])
-#define AF_V_CAP_H (uf.cap[3][1])
 
 /* host tests hook in here (layout lint, draw cost); nothing in the firmware */
 #ifndef GFX_HOOK_TEXT
@@ -148,10 +117,8 @@ static struct {
     uint16_t bg, surf, text, theme, accent;
     uint16_t mid, dim, line, sel, tint, ink, rec, raise, key, lane, grid;
     uint16_t trk[UI_NTRK];       /* the tracks' colours (UI_TRACKS; a palette without its own: THEME) */
-    uint8_t light, crypt, neon;  /* (Skiff) THEME CRYPT, its own font and widgets (C2, C3); NEON, CRYPT's font and its
-                                  * own widgets (design/mock_neon.py) */
-    uint8_t quark;               /* (Skiff) THEME QUARK: Skiff's font, its own widgets (design/mock_quark.py) */
-    uint8_t skipp;               /* (Skipp) THEME SKIPP: its own waves and the skipper (ui_skipp.c) */
+    uint8_t light;
+    uint8_t skipp;               /* (Skipp) the sea's drawing: its waves and the skipper (ui_skipp.c); HI-CON, PAPER plain */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
 /* The look (Skiff, DESIGN.md: BLOCKS; U2: the only one, FLAT and LINE retired): SURF tiles with square corners on the
@@ -200,12 +167,7 @@ static void palette_set(uint32_t i)
     const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
     uint32_t k;
     i %= NPALETTES;
-    ux.crypt = i == UI_CRYPT_INDEX;
-    ux.neon = i == UI_NEON_INDEX;
-    ux.quark = i == UI_QUARK_INDEX;
-    ux.skipp = i == UI_SKIPP_INDEX;
-    uf.f = UF_FACE[ux.crypt || ux.neon];         /* (CRYPT, NEON: the pixel faces) */
-    uf.cap = UF_CAP[ux.crypt || ux.neon];
+    ux.skipp = i != UI_HICON_INDEX && i != UI_PAPER_INDEX;
     ux.bg = p->bg; ux.surf = p->surf; ux.text = p->text; ux.theme = p->theme;
     ux.accent = p->accent;
     for (k = 0; k < UI_NTRK; k++)
@@ -265,20 +227,8 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
         cv_px[i] = s;
 }
 
-/* (Skiff N3) THEME NEON's dialog: the page redrawn under it paused like a tape, every other screen row darker */
-static uint8_t cv_vhs;
-static void cv_vhs_rows(uint32_t y, uint32_t r0)
-{
-    uint32_t r, i;
-    for (r = r0; cv_vhs && r < cv_h; r++)
-        if ((y + r) & 1u)
-            for (i = 0; i < cv_w; i++)
-                cv_px[r * cv_w + i] = swap16(ux_mix(swap16(cv_px[r * cv_w + i]), ux.bg, 55));
-}
-
 static void cv_blit(uint32_t x, uint32_t y)
 {
-    cv_vhs_rows(y, 0);
     GFX_HOOK_BLIT(x, y, 0u);
     HI_BLIT(x, y, 0u);
     lcd_blit(x, y, cv_w, cv_h, cv_px);
@@ -287,7 +237,6 @@ static void cv_blit(uint32_t x, uint32_t y)
 /* canvas rows r0 .. cv_h-1 only, to screen row y + r0 */
 static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
 {
-    cv_vhs_rows(y, r0);
     GFX_HOOK_BLIT(x, y, r0);
     HI_BLIT(x, y, r0);
     if (r0 < cv_h)
@@ -358,20 +307,11 @@ static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
     HI_LINE_END();
 }
 
-/* a line `thick` px tall (the scope's trace: 2). (Skiff N4) THEME NEON: a curve (2 px and more) glows, a ring 1 px out
- * of it on the background only (a polyline's next segment never covers the last) */
+/* a line `thick` px tall (the scope's trace: 2) */
 static void cv_line_t(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t thick)
 {
-    int32_t t, d;
+    int32_t t;
     HI_STROKE(x0, y0, x1, y1, c, thick);
-    if (ux.neon && thick >= 2) {
-        uint16_t g = ux_mix(c, cv_bg, 62);
-        cv_glow = 1;
-        for (t = -1; t <= thick; t++)
-            for (d = -1; d <= 1; d++)
-                cv_line(x0 + d, y0 + t, x1 + d, y1 + t, g);
-        cv_glow = 0;
-    }
     for (t = 0; t < thick; t++)
         cv_line(x0, y0 + t, x1, y1 + t, c);
     HI_STROKE_END();
@@ -379,36 +319,12 @@ static void cv_line_t(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c
 
 /* a filled tile: the older looks' rounded rectangle, square in BLOCKS (U2: the only look). r and under are kept
  * for the callers (ponytail: no rounding left; a theme that wants corners brings them back) */
-/* (Skiff C3) THEME CRYPT's */
-/* a stone tile: base, a few lighter specks in a fixed pattern (in the canvas's coordinates) */
-static void cr_stone(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t base)
-{
-    uint16_t sp = ux_mix(base, T_TEXT, 7);
-    int32_t i, j;
-    cv_rect(x, y, w, h, base);
-    for (j = y; j < y + h; j++)
-        for (i = x; i < x + w; i++)
-            if ((i * 7 + j * 13) % 23 == 0 || (i * 11 + j * 5) % 31 == 0)
-                cv_pset(i, j, sp);
-}
-/* (Skiff N3) THEME NEON's glass: SURF, its top edge lit violet (under every SURF cell) */
-#define NE_VIOLET RGB(150, 70, 255)
-static void ne_glass(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t base)
-{
-    cv_rect(x, y, w, h, base);
-    cv_rect(x, y, w, 1, ux_mix(base, NE_VIOLET, 35));
-}
 static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
 {
     (void)r;
     (void)under;
     GFX_HOOK_CELL(x, y + cv_oy, x + w, y + h + cv_oy);   /* (the lint: what is drawn on it stays inside it) */
-    if (ux.crypt && c == ux.surf)                    /* ((Skiff) CRYPT: a SURF cell is stone) */
-        cr_stone(x, y, w, h, c);
-    else if (ux.neon && c == ux.surf)                /* ((Skiff N3) NEON: glass) */
-        ne_glass(x, y, w, h, c);
-    else
-        cv_rect(x, y, w, h, c);
+    cv_rect(x, y, w, h, c);
 }
 
 /* ------------------------------------------------- 4-bit alpha blit --- */
@@ -455,36 +371,6 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg)
     return v;
 }
 
-/* (Skiff N2) THEME NEON's text effect, cv_fx_on .. cv_fx_off around a text in a pixel face (cv_alpha_px): its rows
- * slanted, a px right every 3 rows above the baseline (an italic, cv_fx_w px wider), and with a ramp its colour down
- * the capitals' rows, white to sky blue, violet at the horizon, orange to gold below it (80s chrome) */
-#define FX_ROWS 32
-static struct { uint8_t on; int32_t top, base; uint16_t col[FX_ROWS]; } cv_fx;
-static const uint16_t FX_CHROME[7] = {RGB(255, 255, 255), RGB(196, 232, 255), RGB(130, 186, 255), RGB(176, 140, 255),
-                                      RGB(255, 128, 84), RGB(255, 184, 96), RGB(255, 236, 150)};
-static const uint8_t *fx_cap(const aafont_t *f)  /* f's capitals' rows (the theme's faces) */
-{
-    uint32_t k;
-    for (k = 0; k < 3u && uf.f[k] != f; k++)
-        ;
-    return uf.cap[k];
-}
-static int32_t cv_fx_w(const aafont_t *f) { return (fx_cap(f)[1] - 1) / 3; }
-static void cv_fx_on(int32_t y, const aafont_t *f, int chrome)   /* y: the text's (its line box's top) */
-{
-    const uint8_t *cap = fx_cap(f);
-    int32_t r, h = cap[1] > 1 ? cap[1] : 2;
-    cv_fx.on = 1;
-    cv_fx.top = y + cap[0] + cv_oy;
-    cv_fx.base = cv_fx.top + cap[1];
-    for (r = 0; r < FX_ROWS; r++) {
-        int32_t t = (r < h ? r : h - 1) * 600 / (h - 1);   /* 0 .. 600: the six steps between the stops */
-        cv_fx.col[r] = chrome ? swap16(ux_mix(FX_CHROME[t / 100 < 6 ? t / 100 : 5], FX_CHROME[t / 100 < 6 ? t / 100 + 1 : 6],
-                                              t / 100 < 6 ? t % 100 : 100)) : 0;
-    }
-}
-static void cv_fx_off(void) { cv_fx.on = 0; }
-
 /* w x h nibbles, rows back to back, at canvas (x, y) */
 static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint16_t *rv)
 {
@@ -504,37 +390,6 @@ static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t
             int32_t px = x + (int32_t)gx;
             if (v && (uint32_t)px < cv_w)
                 row[px] = rv[v];
-        }
-    }
-    HI_BITMAP_END();
-    GFX_HOOK_PIXELS(w * h);
-}
-
-/* (Skiff 2.0) a pixel face's glyph, its box w x h: S's 1x pixels (tools/gen_pixel_font.py) drawn sc & 3 times their
- * size and, PX_BOLD, each doubled to the right (a column wider); NEON's slant and chrome (cv_fx) */
-static uint32_t nib(const uint8_t *d, uint32_t k) { return (d[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u; }
-static void cv_alpha_px(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint16_t *rv, uint32_t sc)
-{
-    const uint32_t s = sc & 3u, b = sc >> 7, sw = (w - b) / s;
-    uint32_t gx, gy;
-    y += cv_oy;
-    HI_BITMAP(x, y, (int32_t)w + (cv_fx.on ? FX_ROWS : 0), (int32_t)h);   /* (NEON's slant: wider) */
-    for (gy = 0; gy < h; gy++) {
-        int32_t py = y + (int32_t)gy, sh = 0;
-        uint32_t k = gy / s * sw;
-        uint16_t *row, c = 0;
-        if (py < cv_cy0 || py >= cv_cy1)
-            continue;
-        row = cv_px + (uint32_t)py * cv_w;
-        if (cv_fx.on) {                              /* ((Skiff N2) NEON: slanted, chrome) */
-            sh = py < cv_fx.base ? (cv_fx.base - 1 - py) / 3 : 0;
-            c = cv_fx.col[py < cv_fx.top ? 0 : py - cv_fx.top < FX_ROWS ? py - cv_fx.top : FX_ROWS - 1];
-        }
-        for (gx = 0; gx < w; gx++) {
-            uint32_t i = gx / s, v = (i < sw ? nib(d, k + i) : 0u) | (b && gx ? nib(d, k + i - 1u) : 0u);
-            int32_t px = x + (int32_t)gx + sh;
-            if (v && (uint32_t)px < cv_w)
-                row[px] = c ? c : rv[v];
         }
     }
     HI_BITMAP_END();
@@ -709,8 +564,6 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
                 ;                                    /* (text_ink: measured only) */
             else if (f->hc)
                 cv_alpha_hc(gx, gy, g->bw, g->bh, f->data + g->off, f->hc, rv);
-            else if (f->sc)
-                cv_alpha_px(gx, gy, g->bw, g->bh, f->data + g->off, rv, f->sc);
             else
                 cv_alpha(gx, gy, g->bw, g->bh, f->data + g->off, rv);
             HI_GLYPH_END();
@@ -723,7 +576,7 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
         prev = c;
     }
     bb[0] = x0;
-    bb[2] = x1 + (cv_fx.on && x1 > x0 ? (cv_fx.base - cv_fx.top - 1) / 3 : 0);   /* ((Skiff N2) slanted: wider) */
+    bb[2] = x1;
     if (GFX_HOOKS) {
         bb[1] = y0;
         bb[3] = y1;

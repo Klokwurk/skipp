@@ -16,7 +16,7 @@ from PIL import Image
 SHOTS = ["step_tiles", "roll_chords", "drum", "chance_flam", "auto_list", "layer_seq_tools",
          "song_playing", "pool", "layer_perform_scenes", "layer_glo_active",
          "env", "mod_grid", "dly", "reverb_spring", "global_swing", "voice_glide", "edit_analog", "edit_fm6",
-         "dx_sound", "slices_break", "edit_phys", "chord", "fx_duck", "menu", "splash",
+         "slices_break", "edit_phys", "chord", "fx_duck", "menu", "splash",
          "fm_op_tone", "fm_op_env", "fm_op_keys", "fm_all_lfo",
          "presets_bass", "drive_fold", "env_2", "lanes_tune", "chorus_flanger", "six_fx", "perform_held",   # (phase 9)
          "insert_flanger", "lfo_2", "menu_midi", "learn_cc",   # (1.3)

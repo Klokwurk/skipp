@@ -214,7 +214,6 @@ static void ui_power_on(void)
     proj_name[0] = 0;
     proj_cur = PROJ_NO_SLOT;
     memset(undo_ring, 0, sizeof undo_ring);
-    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
     undo_clear();
     lists_clear();
     for (i = 0; i < G_COUNT; i++)

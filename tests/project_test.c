@@ -952,24 +952,14 @@ int main(void)
         ok = proj_pack2(&st, &a, &PROJ_SKF3) && proj_import(&c, &st, (int)PROJ_STORE3) &&
              c.t[k].engine == trk_def_engine(k) && c.t[k].preset == PROJ_DEF_SOUND && c.ent[k][15][0] == 64u;
         bad += check("  a crafted SKF3 with PHYS on T6: T6's power-on sound, its list kept", ok);
-        a.t[k].engine = ENGI_DRUMX; a.t[k].preset = 0;   /* (phase 7) the project's DRUM-X kit */
-        memcpy(a.dx, DX_KIT_DEF, sizeof a.dx);
-        a.dx[DV_SNARE].b[DXP_COLOR] = 9;
-        a.dx[DV_BELL].mode = (uint8_t)(DX_MODE(DXW_BELL, DXF_LP, 1) | DX_DRIVE | DXM_SINE << 5);
-        a.dx_on = 1;
-        ok = proj_pack2(&st, &a, &PROJ_SKF3) && st.raw[1175] == PROJ_DX_MARK && st.raw[1176] == a.dx[0].mode &&
-             proj_import(&c, &st, (int)PROJ_STORE3) && c.dx_on && !memcmp(c.dx, a.dx, sizeof a.dx) &&
-             c.t[k].engine == ENGI_DRUMX && proj_pack2(&st2, &c, &PROJ_SKF3) && !memcmp(&st, &st2, sizeof st);
-        bad += check("  (phase 7) the DRUM-X kit at 1175 (its mark, 88 bytes): round trip, byte for byte", ok);
-        st.raw[1176u + 3u] = 200u;                   /* (a value past 127: a damaged kit) */
+        a.t[k].engine = ENGI_DRUMX; a.t[k].preset = 5;   /* (Skipp) a track of Skiff's DRUM-X, its kit at 1175 */
+        a.t[k].p[P_E0] = 90; a.t[k].p[P_LN1] = 77;
+        ok = proj_pack2(&st, &a, &PROJ_SKF3) && !st.raw[1175];
+        st.raw[1175] = 0x58u; memset(st.raw + 1176, 9, PROJ_DX_KIT);
         sum = proj_hash(st.raw, PROJ_STORE3 - 4u); memcpy(st.raw + PROJ_STORE3 - 4u, &sum, 4);
-        ok = proj_import(&c, &st, (int)PROJ_STORE3) && !c.dx_on;
-        a.dx_on = 0;
-        ok &= proj_pack2(&st, &a, &PROJ_SKF3) && !st.raw[1175] && proj_import(&c, &st, (int)PROJ_STORE3) && !c.dx_on;
-        bad += check("  no kit (a record of before: 0 there; a damaged one): none, the factory's when loaded", ok);
-        a.dx_on = 1; memcpy(a.dx, DX_KIT_DEF, sizeof a.dx);
-        ok = proj_pack2(&st, &a, &PROJ_SKF2) && proj_import(&c, &st, (int)PROJ_STORE2) && !c.dx_on;
-        bad += check("  (phase 7) SKF2 holds no DRUM-X kit (SKF3 does)", ok);
+        ok &= proj_import(&c, &st, (int)PROJ_STORE3) && proj_ok(&c) && c.t[k].engine == ENGI_DRUM && !c.t[k].preset &&
+              c.t[k].p[P_E0] == 0 && c.t[k].p[P_E1] == 64 && c.t[k].p[P_LN1] == 77;
+        bad += check("  a DRUM-X track of Skiff's: DRUM with its default kit, the lane levels kept, its own kit passed over", ok);
     }
     {   /* (2.0, Tier B 5) SKF4: 2560 bytes, the parameters by stored id; the lists at 10, the counted parts after */
         static project_t a, c, d;
@@ -990,18 +980,18 @@ int main(void)
         a.scene[0] = 0x21; a.scene[PROJ_SCENES - 1u] = 0x80;
         memcpy(a.name, "SKF4 TEST", 9);
         a.fm6[k][5] = 77;
-        memcpy(a.dx, DX_KIT_DEF, sizeof a.dx); a.dx[DV_SNARE].b[DXP_COLOR] = 9; a.dx_on = 1;
+        a.snd[2][3][0] = ENGI_DRUM + 1u; a.snd[2][3][1] = 2;
         ok = proj_pack2(&st, &a, PROJ_SKF) && proj_import(&c, &st, (int)PROJ_STORE4);
         for (t = 0; t < NTRK; t++)
             ok &= c.t[t].engine == a.t[t].engine && c.t[t].preset == a.t[t].preset &&
                   !memcmp(c.t[t].p, a.t[t].p, sizeof a.t[t].p) && !c.t[t].step[0].n;
-        bad += check("(2.0) SKF4: sounds, globals, lists (REST, CHAIN), SONG ONCE, scenes, kit, FM6, name round trip",
+        bad += check("(2.0) SKF4: sounds, globals, lists (REST, CHAIN), SONG ONCE, scenes, entry sounds, FM6, name round trip",
                      ok && !memcmp(c.g, a.g, sizeof a.g) && !memcmp(c.ent, a.ent, sizeof a.ent) &&
                      !memcmp(c.cur, a.cur, sizeof a.cur) && c.song == SONG_ONCE && c.sel == k &&
                      !memcmp(c.scene, a.scene, sizeof a.scene) && !memcmp(c.name, a.name, sizeof a.name) &&
-                     c.dx_on && !memcmp(c.dx, a.dx, sizeof a.dx) && c.fm6[k][5] == 77u && c.parts == PROJ_PARTS &&
+                     !memcmp(c.snd, a.snd, sizeof a.snd) && c.fm6[k][5] == 77u && c.parts == PROJ_PARTS &&
                      c.phys == PROJ_PHYS);
-        g0 = PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + DV_NLANE * 11u + NTRK * FM6_PACKED;
+        g0 = PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + PROJ_DX_KIT + NTRK * FM6_PACKED;
         p0 = g0 + 1u + 2u * G_COUNT + 3u;                /* T1's parameters (its count first) */
         p1 = p0 + 1u + SID_COUNT + 3u;                   /* T2's */
         ok = ((const uint32_t *)st.raw)[0] == PROJ_MAGIC4 && ((const uint32_t *)st.raw)[1] == 2560u && st.raw[8] == 1u &&

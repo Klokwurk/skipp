@@ -907,11 +907,7 @@ static uint16_t lc_box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t fill
 {
     if (fill == T_RAISE)
         fill = T_SURF;
-    cv_rrect(x, y, w, h, ux.crypt ? 0 : 4, fill, cv_bg);
-    if (ux.crypt && fill == T_SURF) {                    /* (Skiff C3) CRYPT: an idle cell stone, framed */
-        cr_stone(x, y, w, h, fill);
-        cv_frame(x, y, w, h, T_LINE);
-    }
+    cv_rrect(x, y, w, h, 4, fill, cv_bg);
     return fill;
 }
 static void lcell(int32_t x, int32_t y, int32_t h, const char *note, uint32_t icon, const char *name, uint32_t st)
@@ -1099,17 +1095,10 @@ static void layer_perf(void)
         uint16_t tile = cb ? T_INK : muted ? T_DIM : col;   /* (on the band: the M says it) */
         uint32_t cur = bank_cur(k), nx = bank_next(k);
         char d[2] = {(char)('1' + k), 0};
-        if (cb && ux.neon) {                          /* (Skiff N3) NEON: the band its colour into violet; a muted row */
-            uint16_t st[2] = {col, ux_mix(col, NE_VIOLET, 70)};   /* in snow */
-            ne_hgrad(3, y, 234, PR_H, st, 2);
-        } else if (cb)
+        if (cb)
             cv_rect(3, y, 234, PR_H, col);
         else if (band)
             cv_rrect(3, y, 234, PR_H, 3, T_RAISE, g0);
-        if (ux.quark && muted)                        /* ((Skiff Q3) QUARK: a muted row dark matter, dotted) */
-            qk_dotframe(16, y, 221, PR_H, cb ? T_INK : T_DIM);
-        if (ux.neon && muted)                         /* ((Skiff N8) the band's too: dark snow on it) */
-            ne_snow(17, y, 220, PR_H, k * 7u + 11u, cb ? col : T_BG, cb ? T_INK : T_MID);
         GFX_HOOK_ALIGN(0, y, 0, y + PR_H, AL_V, "perform track number on its row's middle");
         cv_text_on(6, y + CAP_IN(M, PR_H), &AF_M, d, cb ? T_INK : col, g);
         for (p = 0; p < BANK_SLOTS; p++) {
@@ -1247,7 +1236,7 @@ static void layer_rec(void)
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
         cv_text_on(x + 5, y + CAP_IN(S, LR_H), &AF_S, n, fill == T_RAISE || fill == T_SURF ? T_MID : ink, fill);
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
-        if (text_w(&AF_S, r ? RL_LABEL[r - 1u] : "CLEAR") <= LR_KW - 5 - 30)   /* (CRYPT's wider letters: no room) */
+        if (text_w(&AF_S, r ? RL_LABEL[r - 1u] : "CLEAR") <= LR_KW - 5 - 30)
             cv_icon_in(x + 15, y, 0, LR_H, 12, r ? RL_ICON[r - 1u] : ICON_CLEAR, ink, fill);
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
         cv_text_r(x + LR_KW - 5, y + CAP_IN(S, LR_H), &AF_S, r ? RL_LABEL[r - 1u] : "CLEAR", ink, fill);
@@ -1495,11 +1484,7 @@ static void draw_shift(void)
     for (i = 0; i < 12u; i++) {
         int32_t x = 4 + 78 * (int32_t)(i % 3u), y = 2 + 34 * (int32_t)(i / 3u);
         uint16_t bg = m[i].kind == 2u ? T_TEXT : T_SURF;
-        if (ux.crypt && m[i].kind != 2u) {               /* (Skiff C3) CRYPT: stone, framed */
-            cr_stone(x, y, 74, 31, bg);
-            cv_frame(x, y, 74, 31, T_LINE);
-        } else
-            cv_rect(x, y, 74, 31, bg);
+        cv_rect(x, y, 74, 31, bg);
         cv_text_on(x + 5, y + 12 - AF_S.asc, &AF_S, m[i].key, m[i].kind == 2u ? T_INK : T_MID, bg);
         cv_text_fit(x + 5, y + 27 - AF_M.asc, &AF_M, m[i].job, m[i].kind == 2u ? T_INK : m[i].kind ? T_TEXT : T_MID, bg, 66);
     }

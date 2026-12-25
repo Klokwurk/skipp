@@ -58,10 +58,6 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"msfa: Apache-2.0, Dexed: GPL-3.0", MC_TEXT},
     {"https://github.com/asb2m10/dexed", MC_URL},
     {"", MC_TEXT},
-    {"JIANT FM", MC_TITLE},
-    {"juanjiant-bit: the DRUM-X engine / GPL-3.0", MC_TEXT},
-    {"https://github.com/juanjiant-bit/JIANT", MC_URL},
-    {"", MC_TEXT},
     {"RINGS", MC_TITLE},
     {"Emilie Gillet / MIT", MC_TEXT},
     {"https://github.com/pichenettes/eurorack", MC_URL},
@@ -285,18 +281,8 @@ static void menu_tabs(void)                            /* (in screen rows: cv_oy
     for (k = 0; k < MTAB_COUNT; k++) {
         int on = k == (uint32_t)((mt.pos + MT_ONE / 2) / MT_ONE);   /* (half way, the shown look moves over) */
         uint16_t bg = on ? T_ACCENT : T_SURF;
-        if (on && ux.neon) {                           /* ((Skiff N3) NEON: lit pink into violet) */
-            uint16_t st[2] = {T_THEME, NE_VIOLET};
-            ne_hgrad(x[k], MT_Y, w[k], MT_H, st, 2);
-        } else if (ux.quark) {                         /* ((Skiff Q2) QUARK: lit cyan; the others in corners) */
-            cv_rect(x[k], MT_Y, w[k], MT_H, on ? T_THEME : T_BG);
-            if (!on)
-                qk_corners(x[k], MT_Y, w[k], MT_H, T_DIM, 3);
-        } else
-        cv_rrect(x[k], MT_Y, w[k], MT_H, ux.crypt ? 0 : -8, bg, T_BG);   /* ((Skiff) CRYPT: square) */
+        cv_rrect(x[k], MT_Y, w[k], MT_H, -8, bg, T_BG);
         GFX_HOOK_ALIGN(x[k], MT_Y, x[k] + MT_IW, MT_Y + MT_H, AL_HV, "menu tab icon centred in its cushion");
-        if (ux.quark)
-            bg = on ? T_THEME : T_BG;
         cv_icon_in(x[k], MT_Y, MT_IW, MT_H, 16, MTAB_ICON[k], on ? T_INK : T_MID, bg);
         if (a[k] == MT_ONE) {                          /* (settled: its name) */
             GFX_HOOK_ALIGN(0, MT_Y, 0, MT_Y + MT_H, AL_V, "menu tab name centred up/down");
@@ -322,35 +308,14 @@ static void menu_row(uint32_t k, uint32_t row)
     int32_t y = mr_y(k), h = mr_h(), large = menu_large(), x0;
     int32_t ny = y + (large ? CAP_IN(M, h) : CAP_IN(S, h)), vy = y + CAP_IN(M, h);
     int sel = row == ui.menu_sel;
-    uint16_t bg = sel ? (ux.quark ? ux_mix(T_BG, T_THEME, 18) : T_THEME) : T_SURF;   /* ((Skiff Q2) QUARK: the row
-                                                       * a cyan tint in corners, its value gold) */
-    uint16_t fg = sel && !ux.quark ? T_INK : T_TEXT, val = sel ? (ux.quark ? T_ACCENT : T_INK) : ux.neon ? T_ACCENT : T_THEME;
-    uint16_t sk = sel && !ux.quark ? T_INK : T_MID;    /* (the chevron, a unit) */
-    int lead = ux.crypt || ux.neon ? !sel : ux.quark;  /* (the dotted leaders: QUARK's every row) */
+    uint16_t bg = sel ? T_THEME : T_SURF;
+    uint16_t fg = sel ? T_INK : T_TEXT, val = sel ? T_INK : T_THEME;
+    uint16_t sk = sel ? T_INK : T_MID;    /* (the chevron, a unit) */
     const char *v = row < MI_VALUES ? menu_vname(row, menu_get(row)) : "";   /* ((1.3) LEARN CLEAR: its count) */
-    int32_t nx, ly = y + h / 2 + 3;                    /* (Skiff) CRYPT: the leader's row, by the capitals' foot */
-    if (sel && ux.neon) {                              /* (Skiff N3) NEON: a sunset bar */
-        uint16_t st[3] = {T_THEME, NE_VIOLET, ux_mix(NE_VIOLET, T_ACCENT, 50)};
-        ne_hgrad(MR_X, y, MR_W, h, st, 3);
-    } else if (sel && ux.quark) {
-        cv_rect(MR_X, y, MR_W, h, bg);
-        qk_corners(MR_X, y, MR_W, h, T_THEME, 5);
-    } else if (sel)
-        cv_rrect(MR_X, y, MR_W, h, ux.crypt ? 0 : 6, T_THEME, T_SURF);   /* ((Skiff) no rules between the rows, as the mockup) */
-    if (ux.neon) {                                     /* (Skiff N3) NEON: an arcade's high score table: the rank, slanted,
-                                                        * in the tracks' colours, before the name */
-        static const char RANK[6][4] = {"1ST", "2ND", "3RD", "4TH", "5TH", "6TH"};
-        const aafont_t *f = large ? &AF_M : &AF_S;
-        GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
-        cv_fx_on(ny, f, 0);
-        cv_text_on(MR_LX, ny, f, RANK[k % 6u], sel ? T_INK : T_TRK(k), bg);
-        cv_fx_off();
-        GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
-        nx = cv_text_on(MR_LX + text_w(f, "6TH") + cv_fx_w(f) + 6, ny, f, MI_NAME[row], fg, bg) + 4;
-    } else {
+    if (sel)
+        cv_rrect(MR_X, y, MR_W, h, 6, T_THEME, T_SURF);   /* ((Skiff) no rules between the rows, as the mockup) */
     GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
-    nx = cv_text_on(MR_LX, ny, large ? &AF_M : &AF_S, MI_NAME[row], fg, bg) + 4;
-    }
+    cv_text_on(MR_LX, ny, large ? &AF_M : &AF_S, MI_NAME[row], fg, bg);
     if (menu_act(row)) {                               /* CALIBRATION, ABOUT: OCT+ opens them ((1.3) MIDI LEARN, LEARN
                                                         * CLEAR: does them, its value before the chevron) */
         x0 = MR_VR - 16;
@@ -360,8 +325,6 @@ static void menu_row(uint32_t k, uint32_t row)
             GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row value centred up/down");
             x0 = cv_text_r(x0 - 4, vy, &AF_M, v, str_eq(v, "NONE") && !sel ? T_DIM : val, bg) - 4;
         }
-        if (lead)
-            cr_leader(nx, x0, ly);
         return;
     }
     if (row == MI_HOLD) {                              /* "0.4" and its unit */
@@ -370,21 +333,12 @@ static void menu_row(uint32_t k, uint32_t row)
         GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row value centred up/down");
         GFX_HOOK_ALIGN(0, 0, 0, vy + AF_M.asc, AL_B, "menu row unit on its value's baseline");
         x0 = cv_text_r(cv_text_r(MR_VR, vy + AF_M.asc - AF_S.asc, &AF_S, "s", sk, bg) - 3, vy, &AF_M, b, val, bg);
-        if (lead)
-            cr_leader(nx, x0 - 4, ly);
         return;
     }
     GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row value centred up/down");
     if (row != MI_COLOR) {
         uint16_t vc = !sel && str_eq(v, "OFF") ? T_DIM : val;
-        if (ux.quark) {                                /* ((Skiff Q2) QUARK: a readout in brackets) */
-            x0 = cv_text_r(MR_VR, vy, &AF_M, "]", vc, bg);
-            x0 = cv_text_r(x0, vy, &AF_M, v, vc, bg);
-            x0 = cv_text_r(x0, vy, &AF_M, "[", vc, bg);
-        } else
-            x0 = cv_text_r(MR_VR, vy, &AF_M, v, vc, bg);   /* ((Skiff) ON / OFF as words: OFF dim) */
-        if (lead)
-            cr_leader(nx, x0 - 4, ly);
+        x0 = cv_text_r(MR_VR, vy, &AF_M, v, vc, bg);   /* ((Skiff) ON / OFF as words: OFF dim) */
         return;
     }
     {   /* COLOR: the palette's name and its five colours (BG SURF TEXT THEME ACCENT), live */
@@ -392,10 +346,7 @@ static void menu_row(uint32_t k, uint32_t row)
         const uint16_t *tok = &T_BG;
         int32_t sy = y + HALF_UP(h - 12);
         x0 = MR_VR - 74;
-        if (lead)
-            cr_leader(nx, cv_text_r(x0 - 6, vy, &AF_M, v, val, bg) - 4, ly);
-        else
-            cv_text_r(x0 - 6, vy, &AF_M, v, val, bg);
+        cv_text_r(x0 - 6, vy, &AF_M, v, val, bg);
         for (c = 0; c < 5u; c++) {
             cv_rrect(x0 + (int32_t)c * 15, sy, 12, 12, -3, T_RAISE, bg);       /* a rim for the dark ones */
             cv_rrect(x0 + 1 + (int32_t)c * 15, sy + 1, 10, 10, -2, tok[c], T_RAISE);
@@ -471,11 +422,7 @@ static void draw_menu(void)
         cv_oy = -top_y;                               /* drawn in screen rows */
         if (!pass)
             menu_tabs();
-        if (ux.crypt) {                               /* (Skiff) CRYPT: the rows' panel stone, a double frame */
-            cr_stone(4, MP_Y, 232, mr_y(n) - mr_gap() + MP_PAD - MP_Y, T_SURF);
-            cr_frame2(4, MP_Y, 232, mr_y(n) - mr_gap() + MP_PAD - MP_Y, T_LINE);
-        } else
-            cv_rrect(4, MP_Y, 232, mr_y(n) - mr_gap() + MP_PAD - MP_Y, 8, T_SURF, T_BG);   /* the rows' panel */
+        cv_rrect(4, MP_Y, 232, mr_y(n) - mr_gap() + MP_PAD - MP_Y, 8, T_SURF, T_BG);   /* the rows' panel */
         for (k = 0; k < n; k++)
             if (mr_y(k) + mr_h() > top_y && mr_y(k) - 1 < top_y + (int32_t)cv_h)
                 menu_row(k, first + k);

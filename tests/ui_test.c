@@ -154,7 +154,6 @@ static void ui_power_on(void)
     memset(&favorites, 0, sizeof favorites);
     layer_seen = 1u;                              /* ((2.5) the stopped capture's hint seen: test_free_hint's own) */
     memset(undo_ring, 0, sizeof undo_ring);   /* (Skiff: the undo ring, ui.c) */
-    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);   /* ((Skiff phase 9) the factory kit: a DRUM-X preset loads others) */
     memset(bk_ram, 0xFF, sizeof bk_ram);         /* (Skiff: the pattern bank erased, as from a new unit) */
     bank_boot();
     memset(launch_q, 0, sizeof launch_q);        /* (.. nothing staged: launch.c) */
@@ -1537,16 +1536,11 @@ static int test_display_preferences(void)
     bad += check("THEME OCT+ previews the next palette (PAPER, light) without closing the menu",
                  settings.palette == 2 && T_BG == UI_PALETTES[2].bg && ux.light && ui.menu == 1 && !song.octave &&
                  memcmp(before, host_screen, sizeof before) && !memcmp(sounds, trk, sizeof sounds));
-    bad += check("THEME KNOB 1 steps on to CRYPT, NEON (both the pixel faces), QUARK (Barlow), then wraps to SKIPP (R1: "
-                 "SKIPP HI-CON PAPER CRYPT NEON QUARK)",
-                 str_eq(MI_NAME[MI_COLOR], "THEME") && (turn(EN_K1, 1), settings.palette == UI_CRYPT_INDEX) && ux.crypt &&
-                 str_eq(UI_PALETTES[UI_CRYPT_INDEX].name, "CRYPT") && &AF_S == &AF_S_PX &&
-                 (turn(EN_K1, 1), settings.palette == UI_NEON_INDEX) && ux.neon && !ux.crypt && &AF_S == &AF_S_PX &&
-                 str_eq(UI_PALETTES[UI_NEON_INDEX].name, "NEON") &&
-                 (turn(EN_K1, 1), settings.palette == UI_QUARK_INDEX) && ux.quark && !ux.neon && &AF_S != &AF_S_PX &&
-                 str_eq(UI_PALETTES[UI_QUARK_INDEX].name, "QUARK") &&
-                 (turn(EN_K1, 1), settings.palette == UI_SKIPP_INDEX) && !ux.quark && !ux.crypt && !ux.neon && &AF_S != &AF_S_PX &&
-                 str_eq(UI_PALETTES[UI_SKIPP_INDEX].name, "SKIPP"));
+    int ok = str_eq(MI_NAME[MI_COLOR], "THEME");
+    for (uint32_t i = UI_PAPER_INDEX + 1u; i < NPALETTES; i++)
+        ok &= (turn(EN_K1, 1), settings.palette == i) && T_BG == UI_PALETTES[i].bg && ux.skipp;
+    ok &= (turn(EN_K1, 1), settings.palette == UI_SKIPP_INDEX) && ux.skipp;
+    bad += check("THEME KNOB 1 steps on through SAPPHIRE REEF PIRATE KELP DUSK, then wraps to SKIPP", ok);
     settings.lowcut = 2;
     ui.menu_sel = MI_LOWCUT;
     press(B_OCTUP);
@@ -1612,7 +1606,7 @@ static int test_menu_tabs(void)
     bad += check("MENU tabs: DISPLAY CONTROL AUDIO SYSTEM MIDI ((1.3) MIDI appended), rows in a run, 6 shown fit the page; "
                  "tab gaps constant (S, LARGE)",
                  ok && MTAB_COUNT == 5u && str_eq(MTAB_NAME[0], "DISPLAY") && str_eq(MTAB_NAME[MTAB_MIDI], "MIDI") &&
-                 mtab_rows(MTAB_DISPLAY) == 7u && mtab_rows(MTAB_CONTROL) == 7u && mtab_rows(MTAB_AUDIO) == 9u &&   /* (#27; (2.0) RETURN; (2.5) KEEP SENDS; AUDIO: SYNC OUT, PPQN, INVERT) */
+                 mtab_rows(MTAB_DISPLAY) == 6u && mtab_rows(MTAB_CONTROL) == 7u && mtab_rows(MTAB_AUDIO) == 9u &&   /* (#27; (2.0) RETURN; (2.5) KEEP SENDS; AUDIO: SYNC OUT, PPQN, INVERT) */
                  mtab_rows(MTAB_SYSTEM) == 6u + FELUCCA_CDC && mtab_rows(MTAB_MIDI) == 17u);   /* ((Skiff) SYSTEM: CPU
                                                          * CLOCK; (Skiff 2.0) USB SERIAL with the console only; (2.2)
                                                          * MIDI: CLOCK OUT, AUTO CHANNEL, NOTES OUT, CC OUT, THRU, REMOTE) */
@@ -1620,7 +1614,7 @@ static int test_menu_tabs(void)
     ui_power_on();
     hold(B_HOME);
     ok = ui.menu == 1 && ui.menu_sel == MI_COLOR && menu_tab() == MTAB_DISPLAY;
-    for (i = 0; i < 6u; i++) turn(EN_PRESET, 1);       /* ((Skiff #27) PLAYHEAD after COLOR: DISPLAY's seven scroll) */
+    for (i = 0; i < 5u; i++) turn(EN_PRESET, 1);
     ok &= ui.menu_sel == MI_HINTS;
     turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_COLOR;  /* (wraps within the tab) */
     turn(EN_PRESET, -1); ok &= ui.menu_sel == MI_HINTS;
@@ -3123,150 +3117,11 @@ static int test_edit_cycle(void)
         bad += check("LANES of a track no longer DRUM falls back to EDIT 1, and says so (U3: NO LANES ON ..)",
                      str_eq(cur_page()->title, "EDIT 1") && !memcmp(ui.msg, "NO LANES ON ", 12));
     }
-    {   /* (Skiff phase 7, 8) DRUM-X: its lane levels, and SOUND, the sheet of a sound of the project's kit (ui_dx.c) */
-        static const char *const CYC_X[] = {"EDIT 1", "EDIT 2", "SOUND", "LANE MIX", "EDIT 1"};   /* ((U3) LANES: the
-                                                                                                * sheet's LEVL) */
-        static dx_lane_t keep[DV_NLANE];
-        uint32_t pr;
-        int16_t lv;
-        memcpy(keep, dx_kit, sizeof keep);
-        set_engine_of(TSEL, ENGI_DRUMX);
-        go_title("EDIT 1"); ui.fam_last[FAM_EDIT] = ui.page;   /* (EDIT reopens its last page: from the first) */
-        bad += check("EDIT cycle (DRUM-X): EDIT 1 EDIT 2 SOUND (2.0) LANE MIX, EDIT 1", engine_cycle(CYC_X, NELEM(CYC_X)));
-        ui_prefs |= PREF_BPM_LOCK;                    /* (SELECT: the pages, the sheet's rows) */
-        dx_ui_lane = DV_KICK; dx_ui_win = 0;
-        go_title("SOUND"); frame();
-        pr = TSEL->preset;
-        turn(EN_PRESET, 1);                           /* the sound: SD (no sound load) */
-        turn(EN_K2, 2);                               /* PTCH B */
-        turn(EN_K3, -1);                              /* PMOD A */
-        ok = dx_ui_lane == DV_SNARE && TSEL->eng_req == ENGI_DRUMX && TSEL->preset == pr &&
-             dx_kit[DV_SNARE].b[DXP_PITCH] > keep[DV_SNARE].b[DXP_PITCH] && dx_kit[DV_SNARE].a[DXP_PITCH] == keep[DV_SNARE].a[DXP_PITCH] &&
-             dx_kit[DV_SNARE].a[DXP_PMOD] < keep[DV_SNARE].a[DXP_PMOD] && dx_kit[DV_SNARE].b[DXP_PMOD] == keep[DV_SNARE].b[DXP_PMOD] &&
-             ui.hot_col == 2u && str_eq(page_head(), "SOUND SD");
-        bad += check("SOUND: PRESETS picks SD (no load); K2 PTCH B, K3 PMOD A, the others stay; the header SOUND SD", ok);
-        turn(EN_SELECT, 1);                           /* DCAY A B, NOIS A B */
-        turn(EN_K1, 1);
-        ok = dx_ui_win == 1u && str_eq(cur_page()->title, "SOUND") && dx_kit[DV_SNARE].a[DXP_DECAY] > keep[DV_SNARE].a[DXP_DECAY];
-        turn(EN_SELECT, 1);                           /* COLR A B, LEVL, DRV */
-        lv = TSEL->p[P_LN0 + DV_SNARE];
-        turn(EN_K3, -3);
-        turn(EN_K4, 1);
-        ok &= dx_ui_win == 2u && TSEL->p[P_LN0 + DV_SNARE] < lv && TSEL->p[P_LN0 + DV_KICK] == 127 &&
-              (dx_kit[DV_SNARE].mode & DX_DRIVE);
-        turn(EN_SELECT, 1);                           /* WAVE FILT SNAP PSHP */
-        turn(EN_K1, 1); turn(EN_K2, 1); turn(EN_K3, 1); turn(EN_K4, 1);
-        ok &= dx_ui_win == 3u && (dx_kit[DV_SNARE].mode & 3u) == DXW_METAL && ((dx_kit[DV_SNARE].mode >> 2) & 3u) == DXF_HP &&
-              (dx_kit[DV_SNARE].mode & 0x10u) && ((dx_kit[DV_SNARE].mode >> 5) & 3u) == DXM_LONG;
-        bad += check("SELECT down the sheet: DCAY A; LEVL (the lane's, its own only), DRV ON; WAVE FILT SNAP PSHP the next", ok);
-        turn(EN_SELECT, 1);                           /* ((2.0, #36) past the sheet's foot: LANE MIX, the family's last */
-        ok = str_eq(cur_page()->title, "LANE MIX");   /* ((U3) no VOICE on the hits), its lane the sheet's */
-        ok &= page_lane() == DV_SNARE && lock_id(2) == P_LPAN0 + DV_SNARE;
-        turn(EN_SELECT, 1);
-        ok &= str_eq(cur_page()->title, "LANE MIX");
-        turn(EN_SELECT, -1);
-        ok &= str_eq(cur_page()->title, "SOUND") && dx_ui_win == 3u;
-        turn(EN_SELECT, -3);
-        ok &= str_eq(cur_page()->title, "SOUND") && dx_ui_win == 0u;
-        turn(EN_SELECT, -1);
-        ok &= str_eq(cur_page()->title, "EDIT 2");
-        turn(EN_SELECT, 1);
-        ok &= str_eq(cur_page()->title, "SOUND") && dx_ui_win == 0u;
-        bad += check("SELECT past the sheet's foot: (2.0) LANE MIX on the sheet's sound, nothing after it (U3); back: the "
-                     "sheet's foot; up past its top: EDIT 2; on: its top", ok);
-        key_down(13); frame(); key_up(13); frame();   /* (the first C is key 7: 13 is F#, HAT CL) */
-        bad += check("a key struck on the track picks the sound edited (HAT CL)", dx_ui_lane == DV_HATC && str_eq(page_head(), "SOUND CH"));
-        ui.fam_last[FAM_EDIT] = ui.page;
-        set_engine_of(TSEL, ENGI_DRUM); frame();
-        bad += check("SOUND of a track now DRUM falls back to EDIT 1 (SOUND is DRUM-X's)", str_eq(cur_page()->title, "EDIT 1"));
-        ui_prefs &= ~PREF_BPM_LOCK;
-        TSEL->p[P_LN0 + DV_SNARE] = 127;
-        {   /* INIT on DRUM-X: the factory kit too (the dialog says so), one undo; on DRUM the kit stays */
-            static dx_lane_t edited[DV_NLANE];
-            char a[24], b[40];
-            set_engine_of(TSEL, ENGI_DRUMX); go_home(); frame();
-            TSEL->p[P_E2] = 90;                       /* (a knob turned since the load: INIT takes its own copy) */
-            dx_kit[DV_KICK].a[DXP_DECAY] = 7;
-            memcpy(edited, dx_kit, sizeof edited);
-            confirm_open(CF_INIT_SOUND, song.sel); frame();
-            confirm_text(a, b);
-            ok = str_eq(a, "INITIALIZE SOUND?") && str_eq(b, "and the DRUM-X kit");
-            press(B_OCTUP);
-            ok &= !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit) && msg_is("SOUND INITIALIZED") && TSEL->p[P_E2] != 90;
-            hold(B_SAVE);
-            ok &= !memcmp(dx_kit, edited, sizeof edited) && TSEL->eng_req == ENGI_DRUMX && TSEL->p[P_E2] == 90;
-            press(B_OCTUP);                           /* (in the undo window: redo) */
-            ok &= !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-            bad += check("INIT on DRUM-X: the factory kit too (INITIALIZE SOUND? and the DRUM-X kit); SAVE held: the "
-                         "kit back; OCT+: again", ok);
-            set_engine_of(TSEL, ENGI_DRUM); go_home(); frame();
-            memcpy(dx_kit, edited, sizeof edited);
-            confirm_open(CF_INIT_SOUND, song.sel); frame();
-            confirm_text(a, b);
-            ok = !b[0];
-            press(B_OCTUP);
-            bad += check("INIT on DRUM: the DRUM-X kit stays, the dialog plain", ok && !memcmp(dx_kit, edited, sizeof edited));
-        }
-        {   /* (Skiff phase 9) a DRUM-X preset loads its kit as the project's (eng_drumx.c DRUMX_PKIT): a switch to DRUM-X
-             * (its first preset) and HADRON KIT keep the kit; one undo copy holds the kit across a browse; a kit edited
-             * between two loads gets a copy of its own (ui.c track_sig hashes it) */
-            static dx_lane_t edited[DV_NLANE];
-            uint32_t k;
-            set_engine_of(TSEL, ENGI_DRUM); go_home(); frame();
-            undo_clear();                             /* (no copy of the INIT tests before: this browse's own) */
-            dx_kit[DV_KICK].a[DXP_DECAY] = 9;
-            memcpy(edited, dx_kit, sizeof edited);
-            set_engine_of(TSEL, ENGI_DRUMX); frame();
-            ok = !memcmp(dx_kit, edited, sizeof edited) && TSEL->preset == 0u;
-            apply_preset(1u); frame();
-            bad += check("phase 9: a switch to DRUM-X (DRUM KIT) and HADRON KIT keep the project's kit",
-                         ok && !memcmp(dx_kit, edited, sizeof edited));
-            ok = DRUMX_PKIT[2] == 1u && !memcmp(DX_KITS[0], DX_KIT_DEF, sizeof dx_kit);
-            for (k = 2; k < ENGINES[ENGI_DRUMX]->npresets; k++) {
-                apply_preset(k); frame();
-                ok &= DRUMX_PKIT[k] && !memcmp(dx_kit, DX_KITS[DRUMX_PKIT[k] - 1u], sizeof dx_kit) && dx_kit_ok(dx_kit);
-            }
-            bad += check("phase 9: every kit preset loads its own kit, FACTORY KIT the factory's", ok);
-            hold(B_SAVE);
-            bad += check("phase 9: SAVE held after the browse: the kit (and DRUM) as before it, one undo copy",
-                         !memcmp(dx_kit, edited, sizeof edited) && TSEL->eng_req == ENGI_DRUM);
-            set_engine_of(TSEL, ENGI_DRUMX); frame();
-            apply_preset(3u); frame();                /* DEEP KIT */
-            dx_kit[DV_SNARE].a[DXP_PITCH] = 77;       /* (an edit on EDIT > SOUND) */
-            memcpy(edited, dx_kit, sizeof edited);
-            apply_preset(4u); frame();                /* CLICK KIT */
-            hold(B_SAVE);
-            bad += check("phase 9: a kit edited after a load: the next load takes a copy of its own (SAVE held: the edit)",
-                         !memcmp(dx_kit, edited, sizeof edited) && TSEL->eng_req == ENGI_DRUMX && TSEL->preset == 3u);
-            set_engine_of(TSEL, ENGI_DRUM); go_home(); frame();
-        }
-        {   /* (2.8, #172) one kit for the project: a kit preset on a DRUM-X track while another track plays DRUM-X says
-             * so (that track's number), then the way back; SAVE held: the kit back. Alone, or HADRON KIT (no kit of its
-             * own): nothing said */
-            uint32_t me = trk_index(TSEL), o = me ? 0u : 1u, k, others = 0, was = trk[o].eng_req;
-            char want[] = "T1 PLAYS THIS KIT TOO";
-            for (k = 0; k < NTRK; k++)
-                others += k != me && trk[k].eng_req % NENGINES == ENGI_DRUMX;
-            set_engine_of(TSEL, ENGI_DRUMX); frame();
-            ui.msg_t = 0;
-            apply_preset(3u); frame();                /* DEEP KIT, no other DRUM-X track */
-            ok = !others && !ui.msg_t && !memcmp(dx_kit, DX_KITS[DRUMX_PKIT[3] - 1u], sizeof dx_kit);
-            set_engine_of(&trk[o], ENGI_DRUMX); frame();
-            ui.msg_t = 0;
-            apply_preset(1u); frame();                /* HADRON KIT: the kit as it is */
-            ok &= !ui.msg_t;
-            apply_preset(4u); frame();                /* CLICK KIT */
-            want[1] = (char)('1' + o);
-            ok &= msg_is(want) && str_eq(ui.msg2, "HOLD SAVE: UNDO") &&
-                  !memcmp(dx_kit, DX_KITS[DRUMX_PKIT[4] - 1u], sizeof dx_kit);
-            hold(B_SAVE);
-            ok &= !memcmp(dx_kit, DX_KITS[DRUMX_PKIT[3] - 1u], sizeof dx_kit) && TSEL->preset == 3u;
-            bad += check("(2.8, #172) a kit preset while another track plays DRUM-X: T1 PLAYS THIS KIT TOO, then HOLD "
-                         "[SAVE]: UNDO; SAVE held: the kit back; alone or HADRON KIT: nothing said", ok);
-            set_engine_of(&trk[o], was);
-            set_engine_of(TSEL, ENGI_DRUM); go_home(); frame();
-        }
-        memcpy(dx_kit, keep, sizeof keep);
+    {   /* (Skipp) engine 14, Skiff's DRUM-X, retired: the editor's SET and PRESET of it play DRUM, its first kit */
+        set_engine_of(TSEL, ENGI_DRUMX); frame();
+        ok = TSEL->eng_req == ENGI_DRUM && TSEL->preset == 0u && !eng_ok(ENGI_DRUMX);
+        go_title("LANE MIX"); frame();
+        bad += check("DRUM-X, retired: DRUM in its place, LANE MIX its page", ok && str_eq(cur_page()->title, "LANE MIX"));
     }
     go_title("OP2 ENV"); ui.fam_last[FAM_EDIT] = ui.page;
     set_engine_of(TSEL, 0); frame();
@@ -3754,14 +3609,12 @@ static int test_quick_layers(void)
     key_up(white(eng_rank(2))); frame();
     key_down(white(1)); key_up(white(1)); frame();
     ok &= TSEL->eng_req == ENGI_FM6;                    /* (G3: FM6, second in ENGINE_ORDER) */
-    key_down(white(NENG_SHOWN - 2u)); key_up(white(NENG_SHOWN - 2u)); frame();
-    ok &= TSEL->eng_req == ENGI_DRUM;                   /* (the key before the last: DRUM) */
     key_down(white(NENG_SHOWN - 1u)); key_up(white(NENG_SHOWN - 1u)); frame();
-    ok &= TSEL->eng_req == ENGI_DRUMX;                  /* (the last key: (Skiff) DRUM-X) */
+    ok &= TSEL->eng_req == ENGI_DRUM;                   /* (the last key: DRUM) */
     ok &= !memcmp(TSEL->step, before.step, sizeof before.step) && TSEL->p[P_SLEN] == before.p[P_SLEN] &&
           TSEL->p[P_SLCR] == SL_STUT;
     btn_up(B_EDIT); frame();
-    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DRUM-X last), while playing; steps, LEN, SLICER stay", ok);
+    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM last), while playing; steps, LEN, SLICER stay", ok);
     hold(B_SAVE);
     bad += check("  SAVE held: UNDO back to before the layer's loads, the steps untouched",
                  TSEL->eng_req == 0u && TSEL->preset == before.preset && !memcmp(TSEL->step, before.step, sizeof before.step));
@@ -4547,7 +4400,7 @@ static int test_fm6_charts(void)
 static int test_fm4_retired(void)
 {
     int bad = 0, ok = 1;
-    uint32_t i, k, e, total, seen = 0, all = ((1u << NENGINES) - 1u) & ~(1u << ENGI_DIGITAL);
+    uint32_t i, k, e, total, seen = 0, all = ((1u << NENGINES) - 1u) & ~(1u << ENGI_DIGITAL | 1u << ENGI_DRUMX);
     int16_t p[P_COUNT];
     uint8_t v[FP_SIZE + 1u];
     ui_power_on();
@@ -4559,7 +4412,7 @@ static int test_fm4_retired(void)
         if (e < NENGINES)
             seen |= 1u << e;
     }
-    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u);
+    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 2u);
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
     for (i = 0, seen = 0; i < NENG_SHOWN; i++) {
@@ -4568,10 +4421,10 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_DRUMX && eng_step(ENGI_DRUMX, -1) == ENGI_DRUM);
+                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_DRUM && eng_step(ENGI_DRUM, -1) == ENGI_SLICE);
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
-                                            "PHYS", "NOISE", "SLICE", "DRUM", "DRUM-X"};
+                                            "PHYS", "NOISE", "SLICE", "DRUM"};
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
         for (i = 0; ok && i < NENG_SHOWN; i++)
@@ -4586,7 +4439,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DRUM-X (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
 #if FELUCCA_LEGACY                                     /* ((2.0) the converter's: fm4_convert.c) */
@@ -5482,7 +5335,7 @@ static int test_screen_off(void)
 
     ui_power_on();                                    /* in the MENU: OCT+ / a knob step it */
     hold(B_HOME);
-    for (i = 0; i < 5u; i++) turn(EN_PRESET, 1);       /* ((Skiff #27) past PLAYHEAD) */
+    for (i = 0; i < 4u; i++) turn(EN_PRESET, 1);
     ok = ui.menu == 1 && ui.menu_sel == MI_SCROFF;
     press(B_OCTUP); ok &= scr_get() == 4u;
     press(B_OCTUP); ok &= scr_get() == 4u;           /* (stops at the end) */
@@ -8479,27 +8332,13 @@ static int test_u1(void)
     bad += check("U1: PERFORM held, ALGORITHM picks the track", ok && song.sel == 1u);
 
     ui_power_on();
-    ui_prefs = 0;                                       /* BPM LOCK OFF: SELECT the tempo, but on the sheet its rows */
-    set_engine_of(TSEL, ENGI_DRUMX);
-    go_page(GR_DXSND);
-    dx_ui_win = 0;
-    {
-        int16_t b0 = song.g[G_BPM];
-        turn(EN_SELECT, 1);
-        ok = dx_ui_win == 1u && song.g[G_BPM] == b0;
-        go_title("ENV"); turn(EN_SELECT, 1);
-        ok &= song.g[G_BPM] != b0;
-    }
-    bad += check("U1: BPM LOCK OFF: the DRUM-X sheet's rows still on SELECT, the tempo elsewhere", ok);
-
-    d = param_desc_of(ENGI_DRUMX, P_E1);
+    d = param_desc_of(ENGI_DRUM, P_E1);
     param_format(d, 64, v, &u); ok = str_eq(v, "0.0") && str_eq(u, "st");
     param_format(d, 0, v, &u); ok &= str_eq(v, "-12.0");
     param_format(d, 127, v, &u); ok &= str_eq(v, "+11.8");
     param_format(d, 80, v, &u); ok &= str_eq(v, "+3.0");
     param_format(d, 63, v, &u); ok &= str_eq(v, "-0.2");
-    ok &= param_desc_of(ENGI_DRUM, P_E1)->fmt == F_ST16;
-    bad += check("U1: DRUM and DRUM-X TUNE in semitones (0.0 st, -12.0 .. +11.8)", ok);
+    bad += check("U1: DRUM TUNE in semitones (0.0 st, -12.0 .. +11.8)", ok);
     ui_power_on();
     return bad;
 }
@@ -8612,12 +8451,7 @@ static int test_u4(void)
         go_page(GR_FMALL); frame();
         page_pos(ti);
         ok &= str_eq(ti, "4/6");
-        set_engine_of(TSEL, ENGI_DRUMX);
-        TSEL->engine = TSEL->eng_req;
-        go_page(GR_DXSND); frame();
-        page_pos(ti);
-        bad += check("#7 the sheets show where they are: FM6 OPERATOR 3/6, ALL OPS 4/6, DRUM-X SOUND 3/4 ((2.0) LANE MIX "
-                     "after it)", ok && str_eq(ti, "3/4"));
+        bad += check("#7 the sheets show where they are: FM6 OPERATOR 3/6, ALL OPS 4/6", ok);
     }
     ui_power_on();                                      /* F7: no silent dead ends */
     ui_prefs |= PREF_BPM_LOCK;                          /* (SELECT: the pages) */
@@ -9070,7 +8904,7 @@ static int test_large(void)
     song.playing = 0;
     frame();
     ok = !(ui_prefs & PREF_LARGE) && large_kind() == LK_OFF && card_h() == CARD_H && graph_y() == Y_GRAPH;
-    ok &= MI_LARGE == MI_PHEAD + 1u && str_eq(MI_NAME[MI_LARGE], "LARGE") && menu_flag(MI_LARGE) &&   /* (#27) */
+    ok &= MI_LARGE == MI_COLOR + 1u && str_eq(MI_NAME[MI_LARGE], "LARGE") && menu_flag(MI_LARGE) &&   /* (#27) */
           str_eq(menu_flag(MI_LARGE)->name[0], "OFF") && str_eq(menu_flag(MI_LARGE)->name[1], "ON");
     ui.force = 1; frame();
     memcpy(off, host_screen, sizeof off);
@@ -9083,7 +8917,7 @@ static int test_large(void)
     press(B_OCTUP);
     ok &= ui_prefs == PREF_LARGE;                                  /* (no other setting moved) */
     press(B_HOME);
-    bad += check("#15 MENU > LARGE: OFF by default, under COLOR ((Skiff #27) and PLAYHEAD); KNOB 1 right / OCT+ ON, left / OCT- OFF", ok && !ui.menu);
+    bad += check("#15 MENU > LARGE: OFF by default, under COLOR; KNOB 1 right / OCT+ ON, left / OCT- OFF", ok && !ui.menu);
 
     /* HOME: tall cards (rows 28..132) and the strip (136..198): ((2.5, #97, the user's 8C) the six sounds named in it, the
      * selected one a band of its colour; HOME tapped: the scope); (#22) the footer names the sound, not the hint */
@@ -9248,7 +9082,7 @@ static int test_style(void)
     ui_power_on();
     for (i = 0; i < MI_COUNT; i++)
         ok &= !str_eq(MI_NAME[i], "STYLE");
-    ok &= mtab_rows(MTAB_DISPLAY) == 7u && MI_LARGE == MI_PHEAD + 1u;   /* ((U4) HINTS, (#27) PLAYHEAD) */
+    ok &= mtab_rows(MTAB_DISPLAY) == 6u && MI_LARGE == MI_COLOR + 1u;   /* ((U4) HINTS) */
     p.magic = SKS_MAGIC; p.panel = panel;
     settings_export(&p);
     for (i = 0; i < 4u; i++) {
@@ -10328,39 +10162,6 @@ static int test_six_tracks(void)
     return bad;
 }
 
-/* (Skiff #27, @tradiuz) MENU > DISPLAY > PLAYHEAD: THEME (the figure on HOME's selected lane at the playhead: CRYPT's
- * torch, NEON's car, QUARK's collision) or LINE (the playhead's line only); SKIPP, HI-CON and PAPER draw none either way */
-static int test_playhead_line(void)
-{
-    static uint16_t fig[240 * 240];
-    int bad = 0, ok;
-    uint32_t p, f0;
-    ui_power_on();
-    ok = str_eq(MI_NAME[MI_PHEAD], "PLAYHEAD") && MI_PHEAD == MI_COLOR + 1u && MI_TAB[MI_PHEAD] == MTAB_DISPLAY &&
-         menu_n(MI_PHEAD) == 2u && str_eq(menu_vname(MI_PHEAD, 0), "THEME") && str_eq(menu_vname(MI_PHEAD, 1), "LINE") &&
-         menu_get(MI_PHEAD) == 0u && !ui_ph_line && menu_step(MI_PHEAD, 1) == 1u && menu_step(MI_PHEAD, -1) == 0u;
-    bad += check("(#27) PLAYHEAD: a MENU > DISPLAY row after THEME, THEME (the default, stored 0) or LINE", ok);
-    ok = ui.home && !ui.home_scope;
-    song.playing = 1;
-    TSEL->seq_idx = 6;
-    for (p = 0; p < NPALETTES; p++) {
-        int figure = p == UI_CRYPT_INDEX || p == UI_NEON_INDEX || p == UI_QUARK_INDEX;
-        menu_put(MI_COLOR, p);
-        f0 = ui.frame;
-        menu_put(MI_PHEAD, 0); ui.force = 1; ui_draw();
-        memcpy(fig, host_screen, sizeof fig);
-        ui.frame = f0;
-        menu_put(MI_PHEAD, 1); ui.force = 1; ui_draw();
-        ok &= !memcmp(fig, host_screen, sizeof fig) == !figure;
-        if (!ok) { printf("  PLAYHEAD LINE on %s: %s\n", UI_PALETTES[p].name, figure ? "the same" : "changed"); break; }
-    }
-    menu_put(MI_PHEAD, 0);
-    menu_put(MI_COLOR, UI_SKIPP_INDEX);
-    song.playing = 0;
-    bad += check("(#27) PLAYHEAD LINE: HOME without the torch, the car, the collision; SKIPP, HI-CON, PAPER as they were", ok);
-    return bad;
-}
-
 /* ((2.7.1, #126) ui.c cpu_boot_byte: 2 CORES at 320 MHZ, the one-time move and the crash fallback, every case) */
 static int test_cpu_boot_byte(void)
 {
@@ -10389,6 +10190,77 @@ static int test_cpu_boot_byte(void)
     return bad;
 }
 
+/* (Skipp) the header's note, chord or lane (ui_play.c), from the voices the real note input starts */
+static int play_is(const char *want)
+{
+    const char *got;
+    events_block(CTL);
+    got = play_now();
+    if (!str_eq(got, want))
+        printf("    play_now \"%s\", not \"%s\"\n", got, want);
+    return str_eq(got, want);
+}
+static int test_play_now(void)
+{
+    static const struct { uint8_t n[5]; const char *s; } C[] = {
+        {{60}, "C4"}, {{61}, "C#4"}, {{21}, "A0"}, {{60, 72}, "C4"}, {{60, 67}, "C G"}, {{60, 61}, "C C#"},
+        {{60, 64, 67}, "C"}, {{60, 63, 67}, "Cm"}, {{64, 67, 72}, "C/E"}, {{60, 63, 67, 70}, "Cm7"},
+        {{57, 60, 64, 67}, "Am7"}, {{60, 64, 67, 69}, "C6"}, {{60, 65, 67}, "Csus4"}, {{60, 62, 67}, "Csus2"},
+        {{60, 64, 68}, "Caug"}, {{59, 62, 65, 69}, "Bm7b5"}, {{60, 63, 66, 69}, "Cdim7"}, {{55, 59, 65}, "G7"},
+        {{60, 64, 67, 71}, "Cmaj7"}, {{60, 61, 62}, "C C# D"}, {{60, 61, 62, 63, 64}, "C C# D D#"},
+        {{63, 67, 72, 80}, "G#maj7/D#"}};
+    uint32_t i, j;
+    int bad = 0, ok = 1;
+    int32_t w = 0;
+    ui_power_on();
+    sel_set(0);
+    trk[0].p[P_VOICE] = V_POLY;
+    song.g[G_ROUTE] = 1;
+    memset(&play, 0, sizeof play);
+    for (i = 0; i < NVOICE; i++) memset(&trk[0].v[i], 0, sizeof trk[0].v[i]);
+    bad += check("PLAY: nothing before the first note", play_is(""));
+    for (i = 0; i < NELEM(C); i++) {
+        for (j = 0; j < 5u && C[i].n[j]; j++) midi_event(0x90, 0, C[i].n[j], 100);
+        ok &= play_is(C[i].s);
+        if (C[i].n[1]) {                               /* the keys come up one by one: the name stays */
+            midi_event(0x80, 0, C[i].n[0], 0);
+            ok &= play_is(C[i].s);
+        }
+        for (j = 0; j < 5u && C[i].n[j]; j++) midi_event(0x80, 0, C[i].n[j], 0);
+        ok &= play_is(C[i].s);
+        w = text_w(&AF_S, C[i].s) > w ? text_w(&AF_S, C[i].s) : w;
+    }
+    bad += check("PLAY: notes, chords, chords over another bass, notes that are no chord", ok);
+    bad += check("PLAY: the longest name fits the header", w <= HEAD_BAT_X - 4 - (HB_MSG_X + 2));
+    fm1_ms += PLAY_HOLD_MS - 100u;
+    ok = play_is("G#maj7/D#");
+    fm1_ms += 200u;
+    bad += check("PLAY: stays 2 s after the last note, then goes", ok && play_is(""));
+    midi_event(0x90, 0, 60, 100); events_block(CTL); midi_event(0x80, 0, 60, 0);
+    bad += check("PLAY: a note over before the header looked is still said", play_is("C4"));
+    midi_event(0x90, 0, 64, 100); ok = play_is("E4");
+    fm1_ms += 5000u;
+    bad += check("PLAY: a held note stays however long", ok && play_is("E4"));
+    sel_set(1);
+    ok = play_is("");
+    midi_event(0x80, 0, 64, 0); events_block(CTL);
+    sel_set(0);
+    bad += check("PLAY: another track starts from its next note", ok && play_is(""));
+    trk[0].p[P_VOICE] = V_LEGATO;
+    midi_event(0x90, 0, 60, 100); ok = play_is("C4");
+    midi_event(0x90, 0, 72, 100); ok &= play_is("C5");
+    midi_event(0x80, 0, 72, 0); ok &= play_is("C4");
+    midi_event(0x80, 0, 60, 0); events_block(CTL);
+    bad += check("PLAY: LEGATO up an octave and back", ok);
+    set_engine_of(&trk[0], ENGI_DRUM);
+    trk[0].engine = ENGI_DRUM;                         /* (track_block's, not run here) */
+    midi_event(0x90, 0, 36, 100); ok = play_is("KICK");
+    midi_event(0x90, 0, 42, 100); ok &= play_is("CL HAT");
+    midi_event(0x90, 0, 38, 100); midi_event(0x90, 0, 46, 100); ok &= play_is("SNARE +1");
+    bad += check("PLAY: a kit's lanes, two at once", ok);
+    ui_power_on();
+    return bad;
+}
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10488,6 +10360,7 @@ int main(void)
     bad += test_bughunt_ui();
     bad += test_bughunt_ui2();
     bad += test_piano_roll();
+    bad += test_play_now();
     bad += test_play_leds();
     bad += test_cursor_step_leds();
     bad += test_midi_leds();
@@ -10497,7 +10370,7 @@ int main(void)
     bad += test_step_leds();
     bad += test_scale_leds();
     bad += test_screen_off();
-    bad += test_playhead_line();
+
     bad += test_fm6_charts();
 #if FELUCCA_FM4
     bad += test_fm_charts();                        /* (DIGITAL's charts: built with FELUCCA_FM4=1 only) */

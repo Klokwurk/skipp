@@ -268,6 +268,27 @@ static int drumkit_test(void)
     check("(#35) KIT USR3: KICK and SNARE their samples to their ends, BELL (none) silent",
           kick + 2u >= 4000u / CTL && kick <= 4000u / CTL + 2u && snare + 2u >= 400u / CTL && snare <= 400u / CTL + 2u && !bell,
           "%u %u %u blocks", kick, snare, bell);
+#if FELUCCA_SAMPLER
+    {   /* (Skipp) a bank of pads as a kit: pad 1 the KICK, pad 8 the BELL, pads 2..7 silent (none recorded) */
+        uint8_t *b = (uint8_t *)host_slots + 2u * SMP_USER_SIZE;
+        smp_pad_bank_t *h = (smp_pad_bank_t *)b;
+        h->fsmp.nz = 2;
+        h->fsmp.rsv = SMP_PADS_META;
+        h->fsmp.zone[0].lo = h->fsmp.zone[0].hi = 53u + SMP_PAD_KEYS[0];
+        h->fsmp.zone[1].lo = h->fsmp.zone[1].hi = 53u + SMP_PAD_KEYS[7];
+        h->gain[0] = h->gain[1] = 256;
+        smp_user_scan(2);
+        kick = kit_blocks(kit_track(DK_USR3), 36, 400, 0, 0);
+        snare = kit_blocks(kit_track(DK_USR3), 38, 400, 0, 0);
+        bell = kit_blocks(kit_track(DK_USR3), 56, 400, 0, 0);
+        check("(Skipp) a bank of pads as KIT USR3: pad 1 on KICK, pad 8 on BELL, an empty pad's lane silent",
+              usr_pads[2] && kick + 2u >= 4000u / CTL && bell && !snare && drum_lane_has(kit_track(DK_USR3), 7) &&
+              !drum_lane_has(kit_track(DK_USR3), 1), "%u %u %u blocks", kick, snare, bell);
+        kit_put(2);
+        smp_user_scan(2);
+        kick = kit_blocks(kit_track(DK_USR3), 36, 400, 0, 0);
+    }
+#endif
     t = kit_track(DK_USR3);
     t->p[P_LTUNE0] = 127;                                /* (KICK's TUNE: +11.8 semitones, about twice as fast) */
     kick_up = kit_blocks(t, 36, 400, 0, 0);

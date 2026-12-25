@@ -121,17 +121,20 @@ static uint32_t drum_lane(uint32_t note)
 static uint32_t drum_swaps(const track_t *t)
 {
     uint32_t kit = drum_kit_plays(t->p[P_E0]);
-    if (t->eng_req % NENGINES != ENGI_DRUM)          /* ((Skiff) DRUM-X: its E0 is MRPH, its lanes their own names) */
-        return 0u;
     return kit >= DK_80 && kit < DK_USR1 ? DK_SWAP[kit - DK_80] : 0u;
 }
 
 /* (2.0, #35) user kit slot k's sample for lane l: the narrowest zone holding the lane's note (DRUM_LANE_NOTE, as
- * SAMPLE picks one), as a voice keeps it (0x8000 | k << 5 | zone); 0 none: the lane silent */
+ * SAMPLE picks one), as a voice keeps it (0x8000 | k << 5 | zone); 0 none: the lane silent. (Skipp) A bank recorded on the unit or loaded off a drive has pads,
+ * not a kit's keys: pads 1..8 play lanes 1..8 */
 static uint32_t drum_user_zone(uint32_t k, uint32_t l)
 {
     uint32_t i, zi = 0, w = 128u, note = DRUM_LANE_NOTE[l & (NLANE - 1u)];
     k %= SMP_USER_SLOTS;
+#if FELUCCA_SAMPLER
+    if (usr_pads[k])                                 /* (Skipp) a bank of pads: pads 1..8 on lanes 1..8 */
+        note = 53u + SMP_PAD_KEYS[l & (NLANE - 1u)];
+#endif
     for (i = 0; i < usr_nz[k]; i++) {
         const smp_zone_t *z = &usr_zone[k][i];
         if (note >= z->lo && note <= z->hi && (uint32_t)(z->hi - z->lo) <= w) {
@@ -149,7 +152,7 @@ static int drum_lane_has(const track_t *t, uint32_t l)
 }
 
 /* the lane's name as the track's KIT plays it (5 characters at most) */
-/* (Skiff 1.3, from Felucca 1.4.1) the lanes' mutes, a bit each a track (KICK .. BELL), DRUM's and DRUM-X's: the EDIT
+/* (Skiff 1.3, from Felucca 1.4.1) the lanes' mutes, a bit each a track (KICK .. BELL), DRUM's: the EDIT
  * layer's black keys 1..8 (ui_layer.c). Performance state: not saved; a sound load clears the track's, a project load
  * every track's. A muted lane's voice rings on unheard (its hits still take a voice: un-muting is seamless) */
 static uint8_t drum_mute[NTRK];

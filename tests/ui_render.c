@@ -651,6 +651,8 @@ static void state(void)                          /* a playing song with steps on
 {
     uint32_t i;
     ui_power_on();
+    memset(&play, 0, sizeof play);                /* (Skipp: the header's note of the scene before; its voices) */
+    for (i = 0; i < NTRK * NVOICE; i++) trk[i / NVOICE].v[i % NVOICE].gate = trk[i / NVOICE].v[i % NVOICE].active = 0;
     if (large_on) ui_prefs |= PREF_LARGE;
     song.playing = 1;
     song.g[G_BPM] = 124;
@@ -790,8 +792,6 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_TAKE_BOX, S_TAKE_PARTIAL, S_CONFIRM_INIT, S_UNDO_BOX, S_CHANCE_FLAM,
        S_PLAY_DIR, S_POOL, S_CONFIRM_POOL, S_PERF_LAYER, S_DUCK, S_DUCK_OFF, S_PLAY_GATE, S_PERF_SCENES, S_TILES, S_TILES_BAR2, S_TILES_DRUM,
        S_SONG, S_SONG_PLAYING, S_SONG_COPY, S_SONG_CLEAR, S_CONFIRM_ENTRY, S_CONFIRM_ENTRY_LAST, S_STEP_MARK,
-       S_DX_SOUND, S_DX_SOUND2, S_DX_SOUND3, S_CONFIRM_INIT_DX,   /* (Skiff;
-                                                                                              * before the mock scenes: setup) */
        S_SIX_HOME, S_SIX_SONG, S_SIX_PERF, S_SIX_MIXER, S_SIX_GLO, S_SIX_FX,                  /* (Skiff phase 6) */
        S_SIX_EDIT, S_SIX_EDIT_SAID,
        S_MOD_GRID, S_VOICE2, S_VOICE2_UNI, S_ARP_ON, S_ARP2, S_EDIT_FLT, S_GLOBAL_SWING, S_VOICE_GLIDE,   /* (Skiff U5) */
@@ -805,7 +805,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_POOL_EMPTY, S_POOL_UNUSED, S_CONFIRM_EMPTY, S_SONG_ONCE,                            /* (2.0, #46, #47) */
        S_SONG_NEW, S_SONG_COPYP,                                                              /* (2.0, #32, #33) */
        S_SONG_CHAIN, S_SONG_CHAIN3, S_NOTES_CHAIN,                                            /* (2.0, #44) */
-       S_LANE_MIX, S_LANE_MIX_DX, S_SONG_SOUND, S_SONG_SOUNDS,                               /* (2.0, #36, #30) */
+       S_LANE_MIX, S_SONG_SOUND, S_SONG_SOUNDS,                               /* (2.0, #36, #30) */
        S_SONG_CHAINS, S_SONG_CHAIN_COPY,                                                      /* (2.0, #44's box) */
        S_DRUM_KIT_USR, S_LANES_USR,                                                           /* (2.0, #35) */
        S_FOLLOW, S_FOLLOW_SCALE, S_FOLLOW_FIT, S_FOLLOW_OFF, S_FOLLOW_WAIT,                   /* (2.1) */
@@ -815,8 +815,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
-       S_KIT_TOO,                                                                             /* (2.8, #172) */
-       S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -838,7 +837,6 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "confirm_pool", "layer_perform", "fx_duck", "fx_duck_off", "play_gate", "layer_perform_scenes",
     "step_tiles", "step_tiles_bar2", "step_tiles_drum",
     "song", "song_playing", "song_copy", "song_clear", "confirm_entry", "confirm_entry_last", "step_mark",
-    "dx_sound", "dx_sound_2", "dx_sound_3", "confirm_init_dx",
     "six_home", "six_song", "six_perform", "six_mixer", "six_glo", "six_fx", "six_edit", "six_edit_said",
     "mod_grid", "voice_2", "voice_2_uni", "arp_on", "arp_2", "edit_flt", "global_swing", "voice_glide",
     "shift_env", "shift_step", "shift_home", "lfo_run", "home_scope", "home_scope_play",
@@ -847,11 +845,11 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "menu_midi", "menu_midi_scroll", "learn", "learn_cc", "lfo_2", "env_2", "lanes_tune", "reverb_hall", "chorus_feedback",
     "chorus_flanger", "chorus_phaser", "presets_bass", "song_rest", "song_rest_pick",
     "notes_range", "notes_pick", "feel_range", "notes_overlap", "momentary", "pool_empty", "pool_unused", "confirm_empty",
-    "song_once", "song_new", "song_copyplus", "song_chain", "song_chain3", "notes_chain", "lane_mix", "lane_mix_dx",
+    "song_once", "song_new", "song_copyplus", "song_chain", "song_chain3", "notes_chain", "lane_mix",
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "kit_too", "notes_part", "sample_part", "variations", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "sample_part", "variations", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1198,9 +1196,7 @@ static void setup(int s)
         ui.home = 1;
         ui.home_scope = 1;
         break;
-    case S_HOME_SCOPE_PLAY: {                        /* (2.5) .. the tracks playing, loud to silent (T5 muted): QUARK's
-                                                      * notes (T1's flying out, T3's chord held, T2's released and
-                                                      * fading), CRYPT's creatures, SKIFF's sea */
+    case S_HOME_SCOPE_PLAY: {                        /* (2.5) .. the tracks playing, loud to silent (T5 muted): the sea */
         static const int32_t PK[NTRK] = {30000, 12000, 6000, 1500, 20000, 0};
         static const struct { uint8_t k, i, stage; int32_t env; uint16_t ms; } V[] = {
             {0, 0, 2, 1 << 24, 60}, {2, 0, 2, 1 << 24, 900}, {2, 1, 2, 1 << 24, 900}, {2, 2, 2, 1 << 24, 900},
@@ -1212,8 +1208,6 @@ static void setup(int s)
             voice_t *v = &trk[V[n].k].v[V[n].i];
             v->active = 1; v->gate = V[n].stage < 3u; v->stage = V[n].stage; v->env = V[n].env; v->note = 57;
             v->age = 100u + n;
-            scd.id[V[n].k][V[n].i] = (uint16_t)v->age;
-            scd.t0[V[n].k][V[n].i] = (uint16_t)(fm1_ms - V[n].ms);
         }
         scd.last = fm1_ms;
         ui.home = 1;
@@ -1231,14 +1225,6 @@ static void setup(int s)
         ui.shift = 1;
         break;
     case S_HINT_FREE: go_home(); ui_message("SHIFT + SAVE: FREE TAKE"); ui.msg_t = 130; break;   /* ((2.5) once, free_hint) */
-    case S_KIT_TOO: {                               /* (2.8, #172) DEEP KIT browsed on T2 while T1 plays DRUM-X: */
-        static dx_lane_t keep[DV_NLANE];            /* said (the project's kit put back after: the screens after) */
-        memcpy(keep, dx_kit, sizeof keep);
-        sel_set(0); eng(ENGI_DRUMX); sel_set(1); eng(ENGI_DRUMX); go_page(GR_BROWSE);
-        apply_preset(3u);
-        memcpy(dx_kit, keep, sizeof keep);
-        break;
-    }
     case S_VOICE: go_title("VOICE"); break;
     case S_GLOBAL: go_title("GLOBAL"); break;
     case S_CHORUS: go_title("CHORUS"); break;   /* ((U3, N4) GLO's; SYSTEM gone, R2) */
@@ -1260,6 +1246,21 @@ static void setup(int s)
         (void)len64_set(TSEL, 4, 0, 16, 0);
         (void)len64_set(TSEL, 8, 0, 224, 0);
         ui.hot_col = 2; ui.hot_t = 30; ui.msg_t = 0;
+        break;
+    }
+    case S_PLAY_CHORD: case S_PLAY_LANES: case S_PLAY_PAGE: case S_PLAY_WIDE: {   /* (Skipp) the header says what the */
+        static const uint8_t N[4][4] = {{60, 63, 67, 70}, {36, 42, 0, 0}, {61, 0, 0, 0}, {63, 67, 72, 80}};   /* track */
+        uint32_t i, k = s - S_PLAY_CHORD;                                         /* plays: Cm7; KICK +1; C#4; G#maj7/D# */
+        if (s == S_PLAY_LANES) eng(ENGI_DRUM);
+        if (s == S_PLAY_PAGE || s == S_PLAY_WIDE) go_title("ENV"); else ui.home = 1;
+        ui.home_scope = s == S_PLAY_CHORD;
+        song.playing = 1;
+        if (s == S_PLAY_WIDE) song.octave = 2;
+        for (i = 0; i < 4u && N[k][i]; i++) {
+            voice_t *v = &TSEL->v[i];
+            v->active = v->gate = v->stage = 1; v->note = N[k][i]; v->age = 200u + i;
+        }
+        TSEL->peak = 20000; ui.msg_t = 0;
         break;
     }
     case S_VARIATIONS:                              /* .. VARIATIONS, no song on: SWITCH; an empty one picked */
@@ -1304,8 +1305,6 @@ static void setup(int s)
     case S_CONFIRM_MOTION: ui.confirm = CF_CLEAR_MOTION; ui.confirm_trk = 3; break;
     case S_CONFIRM_ERASE: song.playing = 0; up_store(6, "A VERY LONG SOUND NAME"); ui.confirm = CF_ERASE_USER; ui.confirm_trk = 6; break;
     case S_CONFIRM_INIT: ui.confirm = CF_INIT_SOUND; ui.confirm_trk = 0; break;     /* (the longest action: INITIALIZE) */
-    case S_CONFIRM_INIT_DX:                         /* (Skiff phase 7) on DRUM-X: and the DRUM-X kit */
-        sel_set(3); eng(ENGI_DRUMX); ui.confirm = CF_INIT_SOUND; ui.confirm_trk = 3; break;
     case S_TAKE_BOX:                                /* Skiff BLOCKS: the TAKE box over HOME (ui_take.c) */
         take_box.trk = 1; take_box.gen++; take_box.kind = 0; ui.take_t = TB_FRAMES;   /* ((U2) kind: not an undo box left over) */
         str_cpy(take_box.title, "TAKE KEPT", sizeof take_box.title);
@@ -1424,20 +1423,14 @@ static void setup(int s)
         trk_pid[0] = 2;
         break;
     }
-    case S_LANE_MIX:                                /* ((2.0, #36, 1A) LANE MIX as the mockup's (design/mock_v2_feats.py): */
-    case S_LANE_MIX_DX: {                           /* the kit spread out, SD picked, its PAN turned; DRUM-X on T6 */
+    case S_LANE_MIX: {                              /* ((2.0, #36, 1A) LANE MIX as the mockup's (design/mock_v2_feats.py):
+                                                     * the kit spread out, SD picked, its PAN turned */
         static const int8_t PANS[8] = {0, -20, 12, -36, -48, 40, 24, 0};
         uint32_t i;
-        if (s == S_LANE_MIX) {
-            drum(0);
-            ui.lane = 1;
-        } else {
-            sel_set(NTRK - 1u);
-            eng(ENGI_DRUMX);
-            dx_ui_lane = DV_SNARE;
-        }
-        dx_ui_seen = last_note;                     /* (no key struck since: the lane stays) */
-        dx_ui_hits = last_hits;
+        drum(0);
+        ui.lane = 1;
+        lane_seen = last_note;                     /* (no key struck since: the lane stays) */
+        lane_hits = last_hits;
         for (i = 0; i < 8u; i++)
             TSEL->p[P_LPAN0 + i] = PANS[i];
         TSEL->p[P_LN0 + 4] = 90;                    /* (OP HAT lower) */
@@ -1590,22 +1583,6 @@ static void setup(int s)
         ui.hot_col = HOT[i] & 3u; ui.hot_t = HOT[i] == 0xFFu ? 0 : 30;
         break;
     }
-    case S_DX_SOUND:                                /* (Skiff phase 8) EDIT > SOUND, DRUM-X's sheet on track 6 as the */
-    case S_DX_SOUND2:                               /* mockup's (design/mock_p8.py): the snare, its PTCH B turned; its */
-    case S_DX_SOUND3:                               /* switches, WAVE turned; the kick's COLR LEVL DRV (DRV ON, PMOD LONG) */
-        sel_set(NTRK - 1u);
-        eng(ENGI_DRUMX);
-        TSEL->p[P_E0] = 40;
-        dx_ui_seen = last_note;
-        dx_ui_hits = last_hits;
-        dx_ui_lane = s == S_DX_SOUND3 ? DV_KICK : DV_SNARE;
-        dx_ui_win = s == S_DX_SOUND ? 0u : s == S_DX_SOUND2 ? 3u : 2u;
-        memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-        if (s == S_DX_SOUND3)
-            dx_kit[DV_KICK].mode = (uint8_t)((dx_kit[DV_KICK].mode & ~0x60u) | DXM_LONG << 5 | DX_DRIVE);
-        go_title("SOUND");
-        ui.hot_col = s == S_DX_SOUND ? 1 : s == S_DX_SOUND2 ? 0 : 3; ui.hot_t = 30;
-        break;
     case S_PERF_SCENES:                             /* (Skiff) PERFORM, KEYS SCENE: 1 3 5 kept, 3 recalled with its */
         song.playing = 0;                           /* patterns still to come (NEXT); the entries: A C on T1 */
         keep_as(0, 0); keep_as(0, 2);
@@ -2155,7 +2132,7 @@ static void roll_frames(const char *dir)
             }
             for (k = 0; k < 8u; k++) ui_draw();
         }
-        if (p == UI_SKIPP_INDEX || p == UI_CRYPT_INDEX || p == UI_NEON_INDEX || p == UI_QUARK_INDEX) {
+        if (p != UI_HICON_INDEX && p != UI_PAPER_INDEX) {
             ug_add(UI_PALETTES[p].name, "bpm_roll", bimg, sizeof bimg);
             ug_add(UI_PALETTES[p].name, "card_roll", cimg, sizeof cimg);
             if (dir) {
@@ -2380,7 +2357,7 @@ int main(int argc, char **argv)
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     char path[600];
     uint32_t p, s;
-    static const char *const SHOW[] = {"SKIPP", "HI-CON", "PAPER", "CRYPT", "NEON", "QUARK"};   /* ((Skiff, R1) THEME's) */
+    static const char *const SHOW[] = {"SKIPP", "HI-CON", "PAPER", "SAPPHIRE", "REEF", "PIRATE", "KELP", "DUSK"};   /* ((Skiff, R1) THEME's) */
     snprintf(path, sizeof path, "%s/report.txt", out);
     rep = fopen(path, "w");
     if (!rep) { fprintf(stderr, "cannot write %s\n", path); return 1; }
@@ -2444,14 +2421,13 @@ int main(int argc, char **argv)
         }
     {   /* (Skiff #27) THEME CUSTOM: every screen in a set of the user's (a dusk: slate, warm white, orange, mint; the six
          * tracks' own), stored and in use as the editor's COLORS leaves it, in each look's faces and widgets, linted;
-         * OUTDIR/ppm/CUSTOM_<look>_<screen>.ppm. MENU > PLAYHEAD LINE: HOME without CRYPT's torch, NEON's car, QUARK's
-         * collision, PHLINE_<palette>_<screen>.ppm (design/mock_c27.py) */
+         * OUTDIR/ppm/CUSTOM_<look>_<screen>.ppm. */
         static const uint16_t CC[11] = {RGB(16, 24, 32), RGB(28, 40, 54), RGB(242, 232, 216), RGB(255, 154, 60),
                                         RGB(127, 224, 200), RGB(255, 107, 107), RGB(255, 209, 102), RGB(6, 214, 160),
                                         RGB(76, 201, 240), RGB(199, 125, 255), RGB(244, 162, 97)};
-        static const uint8_t LOOKS[4] = {UI_SKIPP_INDEX, UI_CRYPT_INDEX, UI_NEON_INDEX, UI_QUARK_INDEX};
+        static const uint8_t LOOKS[2] = {UI_SKIPP_INDEX, UI_HICON_INDEX};
         uint32_t n0 = nfind, k, l;
-        for (l = 0; l < 4u; l++)
+        for (l = 0; l < 2u; l++)
             for (s = 0; s < S_COUNT; s++) {
                 char name[64], tag[24];
                 if (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
@@ -2473,23 +2449,7 @@ int main(int argc, char **argv)
             }
         CPAL_BYTE = 0;
         ux_cpal = 0;
-        for (p = UI_CRYPT_INDEX; p <= UI_QUARK_INDEX; p++) {
-            static const int HOMES[2] = {S_HOME, S_SIX_HOME};
-            for (k = 0; k < 2u; k++) {
-                char name[64], tag[24];
-                snprintf(tag, sizeof tag, "PHLINE_%s", UI_PALETTES[p].name);
-                snprintf(name, sizeof name, "%s/%s", tag, S_NAME[HOMES[k]]);
-                cur_name = name;
-                setup(HOMES[k]);
-                ui_ph_line = 1;
-                pal(p);
-                draw(HOMES[k]);
-                lint();
-                write_ppm(out, tag, S_NAME[HOMES[k]]);
-            }
-        }
-        ui_ph_line = 0;
-        fprintf(rep, "(#27) THEME CUSTOM (every screen, four looks) and PLAYHEAD LINE (HOME): %u lint findings\n", nfind - n0);
+        fprintf(rep, "(#27) THEME CUSTOM (every screen, two looks): %u lint findings\n", nfind - n0);
     }
     {   /* MENU > LARGE (ui.c large_kind): every screen in every palette, linted (GREY: gray, MONO: neutral); GREY MONO
          * SKIFF as OUTDIR/ppm/LARGE_<PALETTE>_<screen>.ppm (ui_render.py: sheet_LARGE_<PALETTE>.png); the tall cards'
@@ -2511,7 +2471,7 @@ int main(int argc, char **argv)
                     draw((int)s);
                     ntall += !ui.menu && !ui.confirm && !name_on() && large_kind() == LK_TALL;
                     lint();
-                    if (p == UI_SKIPP_INDEX || p == UI_CRYPT_INDEX || p == UI_NEON_INDEX || p == UI_QUARK_INDEX)
+                    if (p != UI_HICON_INDEX && p != UI_PAPER_INDEX)
                         write_ppm(out, tag, S_NAME[s]);
                 }
         }

@@ -57,7 +57,7 @@ static uint32_t run(track_t *t, uint32_t blocks, uint32_t *at, uint32_t nat, uin
 /* blocks in `passes` passes of a one-step loop, the last block before the next pass left out */
 static uint32_t passes(const track_t *t, uint32_t n) { return n * step_len(t, 0) / CTL - 1u; }
 
-static int play(void)
+static int fl_play(void)
 {
     int bad = 0, ok = 1;
     uint32_t h, n, at[8], rel, len;
@@ -571,7 +571,7 @@ static int nudge(void)
 
 int main(void)
 {
-    int bad = play() + projects() + presets() + screens() + flam() + nudge();
+    int bad = fl_play() + projects() + presets() + screens() + flam() + nudge();
     printf("%s\n", bad ? "RATCHET TEST FAILED" : "ratchet tests passed");
     return bad != 0;
 }
