@@ -49,7 +49,7 @@
       for (let k = 5; k >= 0; k--) {
         const near = 1 - k / 6, y0 = hz + LEVEL[k] * d + d * 0.06 * near, len = 16 + 52 * near * near;
         const a = ago(k, step), hit = Math.min(1, a * 2) * Math.exp(-Math.max(0, a - 0.5) / 3.5);   // (a note: up fast, down slowly)
-        const amp = (0.6 + d * 0.075 * near) * (0.8 + 0.15 * Math.sin(t * 0.5 + k * 1.7) + 0.3 * hit), roll = t * (2 + 16 * near * near);
+        const amp = (0.6 + d * 0.075 * near) * (0.8 + 0.15 * Math.sin(t * 0.5 + k * 1.7) + 0.3 * hit), roll = t * (3 + 27 * near * near);
         const fill = mix(SEA, TRACKS[k], BODY[k]), crest = mix(TRACKS[k], FOAM, 0.12), wash = mix(TRACKS[k], FOAM, 0.55);
         const cap = hit * (2 + 9 * near), deep = 1 + Math.round(3 * near * hit);
         for (let x = 0; x < W; x++) {
