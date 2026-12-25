@@ -9,6 +9,7 @@ const LEARN = {"chapters": {"first-beat":{"dur":146.5,"poster":true},"find-your-
   "song/switch": {"ctrl":{"ARP":"hold","KEY0":"press"}},
   "song/page": {"ctrl":{"SEQ":"press","SELECT":"turn","KNOB1":"turn","OCT+":"press"}},
   "song/new": {"ctrl":{"HOME":"hold","OCT+":"press"}},
+  "song/delete": {"ctrl":{"KNOB1":"turn","HOME":"hold","EDIT":"press"}},
   "song/launch": {"ctrl":{"KNOB4":"turn"}},
   "song/join": {"ctrl":{"KNOB3":"turn"}},
   "song/kept": {"ctrl":{"PLAY":"press","SAVE":"press","SELECT":"turn","KNOB1":"turn","KNOB4":"turn"}},

@@ -665,8 +665,12 @@ const PAL_BUILTIN = [
   ["SAPPHIRE", 0x0049, 0x00af, 0xffdf, 0xfde0, 0xff60, 0xe3e0, 0x365b, 0xfde0, 0x14ba, 0xff60, 0x879e],
   ["REEF", 0x3005, 0x5806, 0xff77, 0xf612, 0xf792, 0xcbcb, 0x5e76, 0xf792, 0xf49e, 0xb66b, 0xfdfd],
   ["PIRATE", 0x0000, 0x2187, 0xffdf, 0xf70e, 0xec87, 0xec87, 0x3d3e, 0xf70e, 0xa666, 0xdbd2, 0xb6dd],
-  ["KELP", 0x1863, 0x21c7, 0xe7f9, 0xb66f, 0xcd8f, 0xcd8f, 0x4cc7, 0xe7f9, 0xa519, 0x9c47, 0xb66f],
+  ["KELP", 0x00a1, 0x09c6, 0xf7fc, 0xbf6b, 0xfe09, 0xfe09, 0x3e8f, 0xf7fc, 0xad3f, 0xfc6d, 0xbf6b],
   ["DUSK", 0x1883, 0x3948, 0xd75e, 0x9d1c, 0xf62d, 0xb429, 0x7d9c, 0xf62d, 0x8419, 0x9dec, 0xae9d],
+  ["HORIZON", 0x0003, 0x2028, 0xdece, 0xcd29, 0xd3c7, 0xd3c7, 0xd66b, 0xdb09, 0xcd29, 0xd2cf, 0xabda],
+  ["ATARDECER", 0x08e5, 0x3147, 0xfed3, 0xf5c5, 0xfbc5, 0xfbc5, 0xf5c5, 0xeb4b, 0xa54a, 0xd391, 0xb458],
+  ["SUNSET", 0x10a5, 0x2949, 0xffef, 0xfd46, 0xfc4d, 0xfc4d, 0xfea8, 0xe3b2, 0x8c7b, 0xfd46, 0xbc36],
+  ["CALM", 0x18a4, 0x3928, 0xfffe, 0xfed4, 0xec77, 0xcbf4, 0xfed4, 0xe574, 0xac37, 0xff76, 0xc413],
 ].map(([name, ...c]) => ({ name, c }));
 const rgb8 = (c) => [(c >> 11) * 255 / 31 | 0, ((c >> 5) & 63) * 255 / 63 | 0, (c & 31) * 255 / 31 | 0];   /* (as the generator's) */
 const hex565 = (c) => "#" + rgb8(c).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -6963,14 +6967,15 @@ function renderMenu() {
 const ced = { key: "", c: [], look: 0, live: true, last: 0, timer: 0 };
 function colorsBlock(d, p) {
   const C = p.colors, inUse = p.palettes[p.state.palette] === "CUSTOM";
-  const from = inUse ? C.look : Math.min(p.state.palette, PAL_BUILTIN.length - 1);
+  const named = PAL_BUILTIN.findIndex((x) => x.name === p.palettes[inUse ? C.look : p.state.palette]);   /* (an older unit's list differs) */
+  const from = inUse ? C.look : p.state.palette;
   const key = JSON.stringify([C.stored, C.look, C.c, from]);
   if (ced.key !== key) {                             /* (the device's set; none: the THEME in use's to start from) */
     ced.key = key;
-    ced.c = (C.stored ? C.c : PAL_BUILTIN[from].c).slice();
+    ced.c = (C.stored ? C.c : PAL_BUILTIN[Math.max(0, named)].c).slice();
     ced.look = C.stored ? C.look : from;
   }
-  const names = PAL_BUILTIN.map((x, i) => el("option", { value: i, text: x.name }));
+  const names = p.palettes.filter((x) => x !== "CUSTOM").map((x, i) => el("option", { value: i, text: x }));   /* (the unit's own list) */
   const look = el("select", { "aria-label": t("customLook") }, ...names);
   const start = el("select", { "aria-label": t("customFrom") }, el("option", { value: "", text: t("customFrom") }),
     ...PAL_BUILTIN.map((x, i) => el("option", { value: i, text: x.name })));
@@ -6998,7 +7003,7 @@ function colorsBlock(d, p) {
   look.addEventListener("change", () => { ced.look = +look.value; changed(); });
   start.addEventListener("change", () => {
     if (start.value === "") return;
-    ced.c = PAL_BUILTIN[+start.value].c.slice(); ced.look = +start.value; start.value = "";
+    ced.c = PAL_BUILTIN[+start.value].c.slice(); if (names[start.value]) ced.look = +start.value; start.value = "";
     changed();
   });
   live.addEventListener("change", () => { ced.live = live.checked; if (ced.live) changed(); else colorsOp(d, 3, true); });

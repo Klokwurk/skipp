@@ -88,6 +88,7 @@ const chapters = {
     d.turn("K4", 1); d.wait(250); d.shot("song/launch"); d.turn("K4", -1);
     d.turn("K1", -1); settle(d); d.turn("K3", 1); d.wait(250); d.shot("song/join");
     d.turn("K3", -1); settle(d);
+    d.turn("K1", 1); d.wait(300); d.hold("HOME"); d.wait(500); d.tap("EDIT"); d.free("HOME"); d.wait(200); d.shot("song/delete"); settle(d);
     d.tap("PLAY"); d.wait(3500); d.tap("SAVE"); d.turn("SELECT", 1); settle(d); d.shot("song/kept");
   },
   async sampling() {
