@@ -133,6 +133,21 @@ static void up_migrate(up_rec_t *r)
 }
 #endif
 
+/* (Skipp) a sound of Skiff's DRUM-X -> DRUM with its default kit (core.h drum_from_drumx), whatever its version */
+static void up_drumx(up_rec_t *r)
+{
+    int16_t e[8];
+    uint32_t k;
+    if (!drum_from_drumx(r->engine, e))
+        return;
+    r->engine = ENGI_DRUM;
+    if (r->ver < UP_VER_SID)
+        for (k = 0; k < 8u; k++) up_set_value(r, r->np - 8u + k, e[k]);
+    else
+        for (k = 0; k < r->np && k < SID_COUNT; k++)
+            if (sid_p(k) >= P_E0 && sid_p(k) < P_E0 + 8u) up_set_value(r, k, e[sid_p(k) - P_E0]);
+}
+
 static void up_pat_norm(uint8_t *note, uint8_t *flags);
 /* after loading bank b (len bytes, -1 = none): wrong shape -> empty; each record's pattern inside its fields, as
  * UP_PUT and SAVE store it (flash or a restored backup may hold anything there) */
@@ -145,6 +160,8 @@ static void up_bank_check(uint32_t b, int len)
         memset(bk, 0, sizeof *bk);
     for (i = 0; i < UP_PER_BANK; i++) {
         up_rec_t *r = &bk->r[i];
+        if (up_valid(r))
+            up_drumx(r);
         if (!up_valid(r) || !up_pat(r))                 /* ((2.0) v6: no pattern, its bytes values) */
             continue;
 #if FELUCCA_LEGACY
@@ -237,6 +254,8 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
     if (drum_from_phys(engine, &v[P_E0]) || drum_from_perc(engine, &v[P_E0]))
         engine = ENGI_DRUM;                      /* (an editor of before the DRUM engine) */
 #endif
+    if (drum_from_drumx(engine, &v[P_E0]))
+        engine = ENGI_DRUM;                      /* (Skiff's editor's library) */
     memset(r, 0, sizeof *r);
     r->used = UP_USED;
     r->engine = (uint8_t)engine;

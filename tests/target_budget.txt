@@ -14,8 +14,6 @@ grain_render 1731
 grain_block 139
 phys_render 61
 drum_render 89
-drumx_render 72
-dx_run 368
 noise_render 259
 fm6_render 372
 fm6_op_run 72

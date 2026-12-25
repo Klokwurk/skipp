@@ -792,8 +792,6 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_TAKE_BOX, S_TAKE_PARTIAL, S_CONFIRM_INIT, S_UNDO_BOX, S_CHANCE_FLAM,
        S_PLAY_DIR, S_POOL, S_CONFIRM_POOL, S_PERF_LAYER, S_DUCK, S_DUCK_OFF, S_PLAY_GATE, S_PERF_SCENES, S_TILES, S_TILES_BAR2, S_TILES_DRUM,
        S_SONG, S_SONG_PLAYING, S_SONG_COPY, S_SONG_CLEAR, S_CONFIRM_ENTRY, S_CONFIRM_ENTRY_LAST, S_STEP_MARK,
-       S_DX_SOUND, S_DX_SOUND2, S_DX_SOUND3, S_CONFIRM_INIT_DX,   /* (Skiff;
-                                                                                              * before the mock scenes: setup) */
        S_SIX_HOME, S_SIX_SONG, S_SIX_PERF, S_SIX_MIXER, S_SIX_GLO, S_SIX_FX,                  /* (Skiff phase 6) */
        S_SIX_EDIT, S_SIX_EDIT_SAID,
        S_MOD_GRID, S_VOICE2, S_VOICE2_UNI, S_ARP_ON, S_ARP2, S_EDIT_FLT, S_GLOBAL_SWING, S_VOICE_GLIDE,   /* (Skiff U5) */
@@ -807,7 +805,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_POOL_EMPTY, S_POOL_UNUSED, S_CONFIRM_EMPTY, S_SONG_ONCE,                            /* (2.0, #46, #47) */
        S_SONG_NEW, S_SONG_COPYP,                                                              /* (2.0, #32, #33) */
        S_SONG_CHAIN, S_SONG_CHAIN3, S_NOTES_CHAIN,                                            /* (2.0, #44) */
-       S_LANE_MIX, S_LANE_MIX_DX, S_SONG_SOUND, S_SONG_SOUNDS,                               /* (2.0, #36, #30) */
+       S_LANE_MIX, S_SONG_SOUND, S_SONG_SOUNDS,                               /* (2.0, #36, #30) */
        S_SONG_CHAINS, S_SONG_CHAIN_COPY,                                                      /* (2.0, #44's box) */
        S_DRUM_KIT_USR, S_LANES_USR,                                                           /* (2.0, #35) */
        S_FOLLOW, S_FOLLOW_SCALE, S_FOLLOW_FIT, S_FOLLOW_OFF, S_FOLLOW_WAIT,                   /* (2.1) */
@@ -817,7 +815,6 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
-       S_KIT_TOO,                                                                             /* (2.8, #172) */
        S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
@@ -840,7 +837,6 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "confirm_pool", "layer_perform", "fx_duck", "fx_duck_off", "play_gate", "layer_perform_scenes",
     "step_tiles", "step_tiles_bar2", "step_tiles_drum",
     "song", "song_playing", "song_copy", "song_clear", "confirm_entry", "confirm_entry_last", "step_mark",
-    "dx_sound", "dx_sound_2", "dx_sound_3", "confirm_init_dx",
     "six_home", "six_song", "six_perform", "six_mixer", "six_glo", "six_fx", "six_edit", "six_edit_said",
     "mod_grid", "voice_2", "voice_2_uni", "arp_on", "arp_2", "edit_flt", "global_swing", "voice_glide",
     "shift_env", "shift_step", "shift_home", "lfo_run", "home_scope", "home_scope_play",
@@ -849,11 +845,11 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "menu_midi", "menu_midi_scroll", "learn", "learn_cc", "lfo_2", "env_2", "lanes_tune", "reverb_hall", "chorus_feedback",
     "chorus_flanger", "chorus_phaser", "presets_bass", "song_rest", "song_rest_pick",
     "notes_range", "notes_pick", "feel_range", "notes_overlap", "momentary", "pool_empty", "pool_unused", "confirm_empty",
-    "song_once", "song_new", "song_copyplus", "song_chain", "song_chain3", "notes_chain", "lane_mix", "lane_mix_dx",
+    "song_once", "song_new", "song_copyplus", "song_chain", "song_chain3", "notes_chain", "lane_mix",
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "kit_too", "notes_part", "sample_part", "variations", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "sample_part", "variations", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1229,14 +1225,6 @@ static void setup(int s)
         ui.shift = 1;
         break;
     case S_HINT_FREE: go_home(); ui_message("SHIFT + SAVE: FREE TAKE"); ui.msg_t = 130; break;   /* ((2.5) once, free_hint) */
-    case S_KIT_TOO: {                               /* (2.8, #172) DEEP KIT browsed on T2 while T1 plays DRUM-X: */
-        static dx_lane_t keep[DV_NLANE];            /* said (the project's kit put back after: the screens after) */
-        memcpy(keep, dx_kit, sizeof keep);
-        sel_set(0); eng(ENGI_DRUMX); sel_set(1); eng(ENGI_DRUMX); go_page(GR_BROWSE);
-        apply_preset(3u);
-        memcpy(dx_kit, keep, sizeof keep);
-        break;
-    }
     case S_VOICE: go_title("VOICE"); break;
     case S_GLOBAL: go_title("GLOBAL"); break;
     case S_CHORUS: go_title("CHORUS"); break;   /* ((U3, N4) GLO's; SYSTEM gone, R2) */
@@ -1317,8 +1305,6 @@ static void setup(int s)
     case S_CONFIRM_MOTION: ui.confirm = CF_CLEAR_MOTION; ui.confirm_trk = 3; break;
     case S_CONFIRM_ERASE: song.playing = 0; up_store(6, "A VERY LONG SOUND NAME"); ui.confirm = CF_ERASE_USER; ui.confirm_trk = 6; break;
     case S_CONFIRM_INIT: ui.confirm = CF_INIT_SOUND; ui.confirm_trk = 0; break;     /* (the longest action: INITIALIZE) */
-    case S_CONFIRM_INIT_DX:                         /* (Skiff phase 7) on DRUM-X: and the DRUM-X kit */
-        sel_set(3); eng(ENGI_DRUMX); ui.confirm = CF_INIT_SOUND; ui.confirm_trk = 3; break;
     case S_TAKE_BOX:                                /* Skiff BLOCKS: the TAKE box over HOME (ui_take.c) */
         take_box.trk = 1; take_box.gen++; take_box.kind = 0; ui.take_t = TB_FRAMES;   /* ((U2) kind: not an undo box left over) */
         str_cpy(take_box.title, "TAKE KEPT", sizeof take_box.title);
@@ -1437,20 +1423,14 @@ static void setup(int s)
         trk_pid[0] = 2;
         break;
     }
-    case S_LANE_MIX:                                /* ((2.0, #36, 1A) LANE MIX as the mockup's (design/mock_v2_feats.py): */
-    case S_LANE_MIX_DX: {                           /* the kit spread out, SD picked, its PAN turned; DRUM-X on T6 */
+    case S_LANE_MIX: {                              /* ((2.0, #36, 1A) LANE MIX as the mockup's (design/mock_v2_feats.py):
+                                                     * the kit spread out, SD picked, its PAN turned */
         static const int8_t PANS[8] = {0, -20, 12, -36, -48, 40, 24, 0};
         uint32_t i;
-        if (s == S_LANE_MIX) {
-            drum(0);
-            ui.lane = 1;
-        } else {
-            sel_set(NTRK - 1u);
-            eng(ENGI_DRUMX);
-            dx_ui_lane = DV_SNARE;
-        }
-        dx_ui_seen = last_note;                     /* (no key struck since: the lane stays) */
-        dx_ui_hits = last_hits;
+        drum(0);
+        ui.lane = 1;
+        lane_seen = last_note;                     /* (no key struck since: the lane stays) */
+        lane_hits = last_hits;
         for (i = 0; i < 8u; i++)
             TSEL->p[P_LPAN0 + i] = PANS[i];
         TSEL->p[P_LN0 + 4] = 90;                    /* (OP HAT lower) */
@@ -1603,22 +1583,6 @@ static void setup(int s)
         ui.hot_col = HOT[i] & 3u; ui.hot_t = HOT[i] == 0xFFu ? 0 : 30;
         break;
     }
-    case S_DX_SOUND:                                /* (Skiff phase 8) EDIT > SOUND, DRUM-X's sheet on track 6 as the */
-    case S_DX_SOUND2:                               /* mockup's (design/mock_p8.py): the snare, its PTCH B turned; its */
-    case S_DX_SOUND3:                               /* switches, WAVE turned; the kick's COLR LEVL DRV (DRV ON, PMOD LONG) */
-        sel_set(NTRK - 1u);
-        eng(ENGI_DRUMX);
-        TSEL->p[P_E0] = 40;
-        dx_ui_seen = last_note;
-        dx_ui_hits = last_hits;
-        dx_ui_lane = s == S_DX_SOUND3 ? DV_KICK : DV_SNARE;
-        dx_ui_win = s == S_DX_SOUND ? 0u : s == S_DX_SOUND2 ? 3u : 2u;
-        memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-        if (s == S_DX_SOUND3)
-            dx_kit[DV_KICK].mode = (uint8_t)((dx_kit[DV_KICK].mode & ~0x60u) | DXM_LONG << 5 | DX_DRIVE);
-        go_title("SOUND");
-        ui.hot_col = s == S_DX_SOUND ? 1 : s == S_DX_SOUND2 ? 0 : 3; ui.hot_t = 30;
-        break;
     case S_PERF_SCENES:                             /* (Skiff) PERFORM, KEYS SCENE: 1 3 5 kept, 3 recalled with its */
         song.playing = 0;                           /* patterns still to come (NEXT); the entries: A C on T1 */
         keep_as(0, 0); keep_as(0, 2);

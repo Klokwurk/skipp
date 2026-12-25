@@ -1411,10 +1411,10 @@ static int migrate(void)
     ok &= proj_migrate(1) == 0;                   /* (again: all SKF2 (SKF3 with six tracks), nothing to do) */
     bad += check("  slots A C and the autosave: SKF2 (SKF3), each track's entry A its pattern (T1 T2 one, shared), T3 none",
                  ok);
-    favorite_set(ENGI_DRUMX, 0, 1);               /* ((Skiff phase 7) row 14 is DRUM-X's favourites) */
+    favorite_set(ENGI_DRUMX, 0, 1);               /* ((Skiff phase 7) row 14 is engine 14's favourites: THEME CUSTOM's room) */
     ok = proj_migrate(1) == 0 && favorite_has(ENGI_DRUMX, 0);
     favorite_set(ENGI_DRUMX, 0, 0);
-    bad += check("  a DRUM-X favourite (row 14) stays", ok);
+    bad += check("  row 14 (THEME CUSTOM's room) stays", ok);
     for (k = 0; k < NTRK; k++)
         detach(k);
     project_load(0);
@@ -1461,30 +1461,6 @@ static int migrate(void)
     bad += check("  the pool full: the projects as they were (SKF1), loading with their own steps", ok);
     return bad;
 #endif
-}
-
-/* ---- (Skiff phase 7) the DRUM-X kit is the project's: saved with it (SKF3), back when loaded, the factory's for a project
- * without one; an edit of it is something an autosave keeps ---- */
-static int dx_kit_project(void)
-{
-    int bad = 0, ok;
-    uint32_t sig;
-    fresh();
-    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-    sig = autosave_sig();
-    dx_kit[DV_KICK].a[DXP_DECAY] = 5;
-    ok = autosave_sig() != sig && project_save_as(1, "KIT") == 0;
-    dx_kit[DV_KICK].a[DXP_DECAY] = 99;
-    project_load(1);
-    if (NTRK > PROJ_NT) {
-        ok &= dx_kit[DV_KICK].a[DXP_DECAY] == 5;
-        bad += check("(phase 7) the DRUM-X kit: saved with the project (SKF3), back when it loads; an edit an autosave keeps", ok);
-    } else {
-        ok &= !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-        bad += check("(phase 7) the DRUM-X kit with four tracks (SKF2 holds none): the factory's when a project loads", ok);
-    }
-    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-    return bad;
 }
 
 /* ---- (2.0, #47) SONG ONCE (bank.c song_poll): each track its list once, its last entry's REPS too, then silent; the
@@ -1648,7 +1624,7 @@ int main(void)
 {
     int bad = layout() + fidelity() + keep() + entries() + staged_all() + last_track() + torn() + wear_and_wrap() +
               playing() + live() + scenes() + scenes_six() + song_test() + song_six() + song_rest() + song_once() +
-              song_chain() + song_sound() + song_same() + song_next_edit() + migrate() + dx_kit_project();
+              song_chain() + song_sound() + song_same() + song_next_edit() + migrate();
     printf("%s\n", bad ? "BANK TEST FAILED" : "pattern bank tests passed");
     return bad != 0;
 }

@@ -1635,7 +1635,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if ((pg->graph == GR_LANES || pg->graph == GR_LMIX) && slot == 0u) {   /* (Skiff U3, R6) LANES: KNOB 1 the lane (the
                                                          * grid's too), KNOB 2 its level (params.c page_desc); ((2.0, #36)
-                                                         * LANE MIX the same, DRUM-X's: the sound sheet's) */
+                                                         * LANE MIX the same) */
         uint8_t *l = page_lane_p();
         *l = (uint8_t)clamp((int32_t)(*l % 8u) + steps, 0, 7);
         return;
@@ -2092,7 +2092,7 @@ static void presets_turn(int32_t s)
         t->p[P_IMIX] = (int16_t)param_turn(track_desc(t, P_IMIX), t->p[P_IMIX], accel(EN_PRESET, s, 127));
         motion_capture(t, P_IMIX, t->p[P_IMIX]);
         ml_knob(t, P_IMIX);
-    } else if (sheet_of(g)) {                             /* (Skiff phase 8; FM6 LAB) a sheet's pick: DRUM-X's sound */
+    } else if (sheet_of(g)) {                             /* (Skiff phase 8; FM6 LAB) a sheet's pick: */
         sheet_of(g)->pick(s);                             /* (BD .. CB), FM6's operator */
     } else if (g == GR_SLICES) {                          /* ((Skiff U4, F7) SLICES: KNOB 1's, the slice; was nothing) */
 #if FELUCCA_SLICE
@@ -2104,7 +2104,7 @@ static void presets_turn(int32_t s)
     }
 }
 
-/* (Skiff phase 8, DESIGN.md rule 3) SELECT turned s on a page: a detent a step, either way. A sheet (DRUM-X's, FM6's)
+/* (Skiff phase 8, DESIGN.md rule 3) SELECT turned s on a page: a detent a step, either way. A sheet (FM6's)
  * moves its knobs' window first, then the page beside it; any other page steps to the page before or after in its
  * family (ui.c page_step: the ends where they are). A sheet entered from the page after it: its foot, as SELECT left
  * it */
@@ -2583,7 +2583,7 @@ static void ui_input(void)
                 track_t *t = &trk[ui.confirm_trk % NTRK];
                 undo_label = "AUTOMATION"; load_begin(t, UNDO_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED");
             } else if (kind == CF_INIT_SOUND) {
-                undo_label = "INIT"; sound_init();   /* ((Skiff phase 7) DRUM-X: the factory kit too) */
+                undo_label = "INIT"; sound_init();
             } else if (kind == CF_LOAD_PROJ) {
                 project_load(ui.confirm_trk & 3u);
             } else if (kind == CF_ERASE_PROJ) {         /* ((1.2.1, #6) SAVE > PROJECT's DELETE, NEW) */
@@ -2903,13 +2903,11 @@ timeout:
     ui_message("SETUP CANCELLED");
 }
 
-#include "ui_dx.c"                                      /* (Skiff phase 7, 8) EDIT > SOUND: the DRUM-X sound sheet */
 #include "ui_fm6.c"                                     /* (FM6 LAB) EDIT > OPERATOR, ALL OPS: FM6's patch */
 
 /* (FM6 LAB) the sheets (ui.c sheet_t): their pages' every hook (the knobs, cards, panel, header, PRESETS, SELECT,
  * SHIFT's map) goes through here */
 static const sheet_t SHEETS[] = {
-    {GR_DXSND, ENGI_DRUMX, DX_NWIN, &dx_ui_win, dx_knob, dx_cards, dx_sig, graph_dx, dx_title, dx_lane_turn, "DRUM"},
     {GR_FMOP, ENGI_FM6, FM_NWIN, &fm_ui[1], fm_op_knob, fm_op_cards, fm_sig, graph_fm_op, fm_op_title, fm_op_turn,
      "OPERATOR"},
     {GR_FMALL, ENGI_FM6, FM_NWIN, &fm_ui[2], fm_all_knob, fm_all_cards, fm_sig, graph_fm_all, fm_all_title, fm_op_turn,

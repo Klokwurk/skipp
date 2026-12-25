@@ -71,10 +71,10 @@ _Static_assert(NTRK <= 8 && NPART < VOICES_1CORE && VOICES_2CORE <= NVOICE * NPA
                                   * sounds (fm4_convert.c), settings PER1..PER3, 1.0's FM6 bank. Only the converter
                                   * (web/conv) and its tests build them; 2.0 keeps such a record's bytes (OLD FORMAT) */
 #endif
-#define NENGINES 15u             /* (Skiff) DRUM-X (14) after SLICE (13): the other engines keep their numbers */
+#define NENGINES 15u             /* (Skipp) 14, DRUM-X in Skiff, is reserved: the stores name engines by index */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define ENGI_SLICE 13u           /* reserved without FELUCCA_SLICE, as DIGITAL is without FELUCCA_FM4 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE)   /* the engines one can pick: PRESETS, the EDIT layer,
+#define NENG_SHOWN (NENGINES - 1u - !FELUCCA_FM4 - !FELUCCA_SLICE)   /* the engines one can pick: PRESETS, the EDIT layer,
                                                 * the editor, in the display order of engines.c ENGINE_ORDER */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
@@ -256,7 +256,7 @@ static uint32_t gsid_get(int16_t *g, const uint8_t *b, uint32_t max)
 #define ENGI_GRAIN 8u
 #define ENGI_PHYS 9u
 #define ENGI_DRUM 10u
-#define ENGI_DRUMX 14u           /* (Skiff) DRUM-X (eng_drumx.c): a drum track as DRUM's (seq.c drum_track) */
+#define ENGI_DRUMX 14u           /* reserved: Skiff's DRUM-X, never selectable (eng_ok); its sounds load as DRUM */
 #define NHEAVY 4u                /* (Skiff phase 6) the tracks that play every engine; the ones after them are light: no
                                   * PHYS, no GRAIN (engines.c eng_allowed: their state is the big one) */
 _Static_assert(NTRK >= NHEAVY, "the light tracks come after the four");
@@ -287,6 +287,20 @@ static int drum_from_perc(uint32_t engine, int16_t *e)
     static const int16_t KIT[8] = DRUM_KIT_E;
     uint32_t i;
     if (engine != ENGI_SAMPLE || e[0] != (int16_t)SMP_SET_PERC)
+        return 0;
+    for (i = 0; i < 8u; i++)
+        e[i] = KIT[i];
+    return 1;
+}
+
+/* (Skipp) a sound of Skiff's DRUM-X (engine 14) -> DRUM with its default kit: the same eight lanes on the same keys, so
+ * its patterns play, and its lane levels, pans, mix and sends stay; the kit of its own does not. 1 = it was one.
+ * Projects (project.c proj_perc), user presets (upreset.c) */
+static int drum_from_drumx(uint32_t engine, int16_t *e)
+{
+    static const int16_t KIT[8] = DRUM_KIT_E;
+    uint32_t i;
+    if (engine != ENGI_DRUMX)
         return 0;
     for (i = 0; i < 8u; i++)
         e[i] = KIT[i];

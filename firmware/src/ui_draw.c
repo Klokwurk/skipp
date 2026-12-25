@@ -536,7 +536,7 @@ static void draw_act_column(uint32_t c, const char *label, uint32_t vr, uint32_t
 }
 
 /* (Skiff U3, N5) a card of a page that is there but does nothing on the track's engine: dimmed. On the hits (DRUM,
- * DRUM-X) (#9) LFO's PHASE and FADE (no retrigger: it runs free across the hits; (2.0) LFO DEST's PIT FLT SHP: MOD's
+ * the hits) (#9) LFO's PHASE and FADE (no retrigger: it runs free across the hits; (2.0) LFO DEST's PIT FLT SHP: MOD's
  * grid, mod_dead); DRUM's KICK on a model kit (80 10 66 55 77: every lane its kit's own) */
 static int card_dead(const page_t *pg, uint32_t c)
 {
@@ -925,7 +925,7 @@ static void draw_columns(void)
         return;
     }
     if (cur_page()->graph == GR_LMIX)                  /* ((2.0, #36) LANE MIX: a key struck picks its lane, as the grid's */
-        lane_follow(page_lane_p());                    /* keys and DRUM-X's sheet do (ui_dx.c) */
+        lane_follow(page_lane_p());                    /* keys do */
     if (cur_page()->graph == GR_LANES || cur_page()->graph == GR_LMIX)   /* ((Skiff U3, R6) LANES: KNOB 1 the lane, by its
                                                                          * name; (2.0) LANE MIX's) */
         draw_column(0, "LANE", drum_lane_name(TSEL, page_lane()), "", VR_LIVE, (int32_t)page_lane() * 1000 / 7, ICON_AUTO);
@@ -1368,8 +1368,6 @@ static void confirm_text(char *a, char *b)
         break;
     case CF_INIT_SOUND:
         str_cpy(a, "INITIALIZE SOUND?", 24);
-        if (TSEL->eng_req % NENGINES == ENGI_DRUMX)    /* ((Skiff phase 7) the project's kit, every DRUM-X track's) */
-            str_cpy(b, "and the DRUM-X kit", 40);
         break;
     case CF_CLEAR_MOTION:
         str_cpy(a, "CLEAR T1 AUTOMATION?", 24); a[7] = (char)('1' + k % NTRK);

@@ -221,7 +221,7 @@ int main(void)
             p.favorites.factory[14][8u + i] = (uint8_t)(0x40u + i);
         for (i = 0; i < 30u; i++)
             p.favorites.factory[ENGI_DIGITAL][2u + i] = (uint8_t)(0x80u + i);
-        p.favorites.factory[14][0] = 0x0F;              /* (DRUM-X's stars) */
+        p.favorites.factory[14][0] = 0x0F;              /* (engine 14's row) */
         assert(settings_import(&p, sizeof p) == 1 && !memcmp(favorites.factory[15], p.favorites.factory[15], 32) &&
                favorites.factory[14][8] == 0x40u && favorites.factory[ENGI_DIGITAL][2] == 0x80u &&
                favorites.factory[14][0] == 0x0Fu);

@@ -164,7 +164,7 @@ static __attribute__((noinline)) int mo_note(track_t *t, uint32_t note, uint32_t
     return (int)ext;
 }
 
-static int drum_track(const track_t *t) { return drum_engine(eng_idx(t->eng_req)); }   /* ((Skiff) DRUM or DRUM-X) */
+static int drum_track(const track_t *t) { return t->eng_req == ENGI_DRUM; }
 
 static int sample_grid_track(const track_t *t)
 {

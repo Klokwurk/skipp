@@ -135,8 +135,6 @@ typedef struct {
     uint8_t cur[NTRK];                         /* (SKF2) the entry each track is on */
     uint8_t song;                              /* (SKF2) SONG on */
     uint8_t scene[PROJ_SCENES];                /* (SKF2) the scenes (bank.c) */
-    uint8_t dx_on;                             /* (Skiff phase 7) 1: dx is the project's DRUM-X kit; 0 none (the factory's) */
-    dx_lane_t dx[DV_NLANE];                    /* (SKF3) the DRUM-X kit (drumx_voice.c dx_kit), one for every DRUM-X track */
     uint32_t sum;
 } project_t;
 #if FELUCCA_LEGACY
@@ -177,8 +175,8 @@ _Static_assert(sizeof(project_v5_t) == 3352u && sizeof(project_v6_t) == 3388u, "
 _Static_assert(PROJ_SCENES >= PROJ_SC2, "SKF2's scenes are the first bytes of today's");
 /* (Skiff phase 6) "SKF3": SKF2 for six tracks and their scenes, 2048 bytes, the same codec (proj_fmt_t: a format's
  * magic, size, tracks, scene bytes): 68..697 the six tracks' parameters (np 103), engines and presets, 698..889 the
- * lists, 890..895 the entries, 896..977 the scenes; (phase 7) the DRUM-X kit at 1175 (PROJ_DX_AT: PROJ_DX_MARK, then
- * its 8 lanes, 11 bytes each, drumx_voice.c dx_lane_t; a record of before, 0 there: the factory kit), the FM6 patches
+ * lists, 890..895 the entries, 896..977 the scenes; (phase 7) the DRUM-X kit at 1175 (PROJ_DX_AT: a mark, then
+ * its 8 lanes, 11 bytes each; Skipp has no DRUM-X: passed over), the FM6 patches
  * at 1264, the name at 2032, the hash. SKF2 holds no kit.
  * (Skiff phase 9) Every format stores PROJ_NP parameters a track, the layout before phase 9 (P_COUNT 103), by count:
  * the first PROJ_NP - 8 ids in order, then P_E0..P_E7 (proj_np_put; params_by_count reads them), so firmware before,
@@ -189,29 +187,29 @@ _Static_assert(PROJ_SCENES >= PROJ_SC2, "SKF2's scenes are the first bytes of to
  * and SKF2 hold none: only old records are written as them again (proj_fetch, a rename, a backup), their defaults */
 #define PROJ_MAGIC3 0x534B4633u
 #define PROJ_STORE3 2048u
-typedef struct { uint32_t magic, size, nt, sc, dx; } proj_fmt_t;   /* (dx: 1 = it holds the DRUM-X kit) */
+typedef struct { uint32_t magic, size, nt, sc, dx; } proj_fmt_t;   /* (dx: 1 = it has room for the DRUM-X kit) */
 static const proj_fmt_t PROJ_SKF2 = {PROJ_MAGIC2, PROJ_STORE2, PROJ_NT, PROJ_SC2, 0u};
 static const proj_fmt_t PROJ_SKF3 = {PROJ_MAGIC3, PROJ_STORE3, 6u, PROJ_SCENES, 1u};
 /* (Skiff 2.0, Tier B: design/TIER_B.md 5) "SKF4": 2560 bytes, the parameters by stored id (core.h sid_put): one added
  * or moved never shifts the others. 8 the layout (PROJ_LAYOUT4; another is not one this firmware reads), 9 flags (0);
  * from 10 (PROJ_ENT4) the lists, 4 bytes an entry (pattern id + 1 or PAT_REST, the REPS byte, the entry's sound: #30's,
  * 0 0 none, engine + 1 and its preset, 0x80 + a user slot and 0), the entry each track is on, the scenes, sel, SONG,
- * the DRUM-X kit (PROJ_DX_MARK
- * and its lanes; 0: the factory's), the FM6 patches; then the globals by GSID and each track's engine, preset, user
+ * Skiff's DRUM-X kit (PROJ_DX_KIT;
+ * Skipp writes 0 and passes over one), the FM6 patches; then the globals by GSID and each track's engine, preset, user
  * slot + 1 (#20's, 0 none) and parameters by SID, the counts the record's (a newer one's past ours passed over, an
  * older one's missing at their defaults); the name, the hash last. Room for about 50 more parameters a track */
 #define PROJ_MAGIC4 0x534B4634u
 #define PROJ_STORE4 2560u
 #define PROJ_LAYOUT4 1u
 #define PROJ_ENT4 10u
+#define PROJ_DX_KIT 88u                       /* Skiff's DRUM-X kit: 8 lanes of 11 bytes after a mark ('X'); 0 here */
 static const proj_fmt_t PROJ_SKF4 = {PROJ_MAGIC4, PROJ_STORE4, 6u, PROJ_SCENES, 1u};
-_Static_assert(PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + DV_NLANE * 11u + NTRK * FM6_PACKED +
+_Static_assert(PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + PROJ_DX_KIT + NTRK * FM6_PACKED +
                1u + 2u * GSID_COUNT + NTRK * (4u + SID_COUNT) + PROJ_NAME_LEN + 4u <= PROJ_STORE4, "SKF4 holds it all");
 #define PROJ_SKF (&PROJ_SKF4)                  /* the format a save writes */
 #define PROJ_NAME_AT(f) ((f)->size - 4u - PROJ_NAME_LEN)
 #define PROJ_FM6_AT(f) (PROJ_NAME_AT(f) - (f)->nt * FM6_PACKED)
-#define PROJ_DX_MARK 0x58u                    /* ('X') the kit follows */
-#define PROJ_DX_AT(f) (PROJ_FM6_AT(f) - 1u - DV_NLANE * sizeof(dx_lane_t))   /* (a dx format's) */
+#define PROJ_DX_AT(f) (PROJ_FM6_AT(f) - 1u - PROJ_DX_KIT)   /* (a dx format's) */
 #define PROJ_NP 103u                          /* (phase 9) the parameters a track a store holds (see above) */
 #define PROJ_NX 32u                           /* .. the ones after them, in the PX block: P_DTYPE .. P_ESYNC ((2.0, #36)
                                                * frozen: the lane pans after them are SKF4's alone) */
@@ -220,11 +218,10 @@ _Static_assert(PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + DV_
 #define PROJ_PX_MARK 0x50u                    /* ('P') the PX block follows */
 #define PROJ_PX_AT(f) (PROJ_DX_AT(f) - 2u - (f)->nt * PROJ_PX_MAX)   /* (a dx format's) */
 #define PROJ_HEAD_END(f) ((f)->dx ? PROJ_PX_AT(f) : PROJ_FM6_AT(f))      /* where the tracks, lists and scenes end */
-_Static_assert(sizeof(dx_lane_t) == 11u, "a DRUM-X lane is 11 bytes in SKF3");
 _Static_assert(NTRK == 6u, "SKF3: six tracks");
 _Static_assert(P_COUNT >= PROJ_NP && PROJ_NX <= PROJ_PX_MAX, "the parameters past PROJ_NP fit the PX block");
 _Static_assert(68u + 6u * (PROJ_NP + 2u + NENT * 2u + 1u) + PROJ_SCENES <=
-               PROJ_STORE3 - 4u - PROJ_NAME_LEN - 6u * FM6_PACKED - 1u - DV_NLANE * 11u - 2u - 6u * PROJ_PX_MAX,
+               PROJ_STORE3 - 4u - PROJ_NAME_LEN - 6u * FM6_PACKED - 1u - PROJ_DX_KIT - 2u - 6u * PROJ_PX_MAX,
                "SKF3's tracks, lists and scenes end before its PX block");
 typedef union { uint32_t align; uint8_t raw[FELUCCA_LEGACY ? PROJ_STORE_SIZE : PROJ_STORE4]; } project_store_t;   /* ((2.0)
                                                 * SKF4's, the largest record it reads; the converter's SKF1) */
@@ -488,15 +485,27 @@ static void proj_fm4(project_t *q)
 #endif
 }
 
-/* SAMPLE tracks of the retired PERC set (SET 4) -> DRUM with its default kit (see the top; core.h drum_from_perc,
+#endif
+
+/* SAMPLE tracks of the retired PERC set (SET 4; core.h drum_from_perc), (Skipp) tracks of Skiff's DRUM-X
+ * (drum_from_drumx), and lists' entries with a sound of it -> DRUM with its default kit (see the top:
  * whatever format the project is: on every load, the stored record keeps what it holds until it is saved again).
  * Their motion events on the EDIT values go. Idempotent */
 static void proj_perc(project_t *q)
 {
-    uint32_t k, i, n, hit = 0;
+    uint32_t k, i, hit = 0;
+#if FELUCCA_LEGACY
+    uint32_t n;
+#endif
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
-        if (!drum_from_perc(d->engine, &d->p[P_E0]))
+        for (i = 0; i < NENT; i++)
+            if (q->snd[k][i][0] == ENGI_DRUMX + 1u) {
+                q->snd[k][i][0] = ENGI_DRUM + 1u;
+                q->snd[k][i][1] = 0;
+                hit |= 1u << 31;                       /* (the sum again) */
+            }
+        if (!drum_from_perc(d->engine, &d->p[P_E0]) && !drum_from_drumx(d->engine, &d->p[P_E0]))
             continue;
         d->engine = ENGI_DRUM;
         if (d->preset < PROJ_DEF_KEEP)
@@ -505,6 +514,7 @@ static void proj_perc(project_t *q)
     }
     if (!hit)
         return;
+#if FELUCCA_LEGACY
     for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
         const motion_event_t *e = &q->motion.event[i];
         if (((hit >> (e->place >> 6)) & 1u) && MOTION_ID(e) >= P_E0)
@@ -514,9 +524,11 @@ static void proj_perc(project_t *q)
     for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
         memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
     q->motion.count = (uint8_t)n;
+#endif
     q->sum = proj_sum(q);
 }
 
+#if FELUCCA_LEGACY
 /* a format 4 project (n bytes in *v4) -> slot q as format 6 */
 static int proj_from_v4(project_t *q, const project_v4_t *v4, int n)
 {
@@ -635,8 +647,8 @@ static int proj_import(project_t *q, const void *b, int n)
         q->sum = proj_sum(q);                       /* and reverb send, read above: as at power-on) */
     }
     proj_fm4(q);
-    proj_perc(q);
 #endif
+    proj_perc(q);
     for (k = NHEAVY; k < NTRK; k++)                /* (Skiff phase 6) a light track holding PHYS or GRAIN (no firmware */
         if (!eng_allowed(k, q->t[k].engine)) {     /* writes one): as at power-on, its list kept */
             proj_power_on_trk(q, k);
@@ -1020,11 +1032,7 @@ static int proj_pack4(project_store_t *out, const project_t *q)
     memcpy(b + pos, q->cur, NTRK); pos += NTRK;
     memcpy(b + pos, q->scene, PROJ_SCENES); pos += PROJ_SCENES;
     b[pos++] = q->sel; b[pos++] = q->song;
-    if (q->dx_on && dx_kit_ok(q->dx)) {
-        b[pos] = PROJ_DX_MARK;
-        memcpy(b + pos + 1u, q->dx, sizeof q->dx);
-    }
-    pos += 1u + sizeof q->dx;
+    pos += 1u + PROJ_DX_KIT;                 /* (none: 0) */
     memcpy(b + pos, q->fm6, sizeof q->fm6); pos += sizeof q->fm6;
     pos += gsid_put(b + pos, q->g);
     for (t = 0; t < NTRK; t++) {
@@ -1058,11 +1066,7 @@ static int proj_unpack4(project_t *q, const uint8_t *b)
     memcpy(q->scene, b + pos, PROJ_SCENES); pos += PROJ_SCENES;
     q->sel = b[pos++]; q->song = b[pos++];
     if (!proj_ent_ok(q)) return 0;
-    if (b[pos] == PROJ_DX_MARK && dx_kit_ok((const dx_lane_t *)(b + pos + 1u))) {
-        memcpy(q->dx, b + pos + 1u, sizeof q->dx);
-        q->dx_on = 1;
-    }
-    pos += 1u + sizeof q->dx;
+    pos += 1u + PROJ_DX_KIT;                 /* (a kit of Skiff's DRUM-X there: gone with it) */
     for (t = 0; t < NTRK; t++)
         for (e = 0; e < FM6_PACKED; e++)
             q->fm6[t][e] = b[pos++] & 0x7Fu;
@@ -1139,10 +1143,6 @@ static int proj_pack2(project_store_t *out, const project_t *q, const proj_fmt_t
                     x[2u + t * PROJ_NX + j] = (uint8_t)(q->t[t].p[PROJ_NP - 8u + j] + 64);
         }
     }
-    if (f->dx && q->dx_on && dx_kit_ok(q->dx)) {     /* (phase 7) the DRUM-X kit (none: 0, the factory's) */
-        b[PROJ_DX_AT(f)] = PROJ_DX_MARK;
-        memcpy(b + PROJ_DX_AT(f) + 1u, q->dx, sizeof q->dx);
-    }
     memcpy(b + PROJ_FM6_AT(f), q->fm6, f->nt * FM6_PACKED);
     {
         char n[PROJ_NAME_LEN + 1u];
@@ -1182,10 +1182,6 @@ static int proj_unpack2(project_t *q, const uint8_t *b, const proj_fmt_t *f)
         68u + f->nt * (np + 2u + NENT * 2u + 1u) + f->sc > PROJ_HEAD_END(f))
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
-    if (f->dx && b[PROJ_DX_AT(f)] == PROJ_DX_MARK && dx_kit_ok((const dx_lane_t *)(b + PROJ_DX_AT(f) + 1u))) {
-        memcpy(q->dx, b + PROJ_DX_AT(f) + 1u, sizeof q->dx);   /* (phase 7) its DRUM-X kit (bytes: dx_lane_t's are) */
-        q->dx_on = 1;
-    }
     proj_g_read27(q->g, b + 8); q->sel = b[62]; q->parts = b[63]; q->phys = b[64]; q->song = b[65];
     for (t = 0; t < f->nt; t++) {
         int16_t values[P_COUNT], def[P_COUNT];
@@ -1374,10 +1370,6 @@ static void project_capture(project_t *p)
     memcpy(p->cur, lists.cur, sizeof p->cur);
     p->song = lists.song;
     memcpy(p->scene, lists.scene, sizeof p->scene);  /* (the scenes too: the project's) */
-    if (memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit)) {   /* (phase 7) the DRUM-X kit, when not the factory's (none: */
-        p->dx_on = 1;                              /* the factory's when loaded; a project of before as it was) */
-        memcpy(p->dx, dx_kit, sizeof p->dx);
-    }
     p->sum = proj_sum(p);
 }
 
@@ -1497,8 +1489,8 @@ static int project_restore_runtime(const project_t *input)
     proj_drums_to_part(p);                              /* a RAM slot of firmware before 1.0 */
     proj_phys(p);                                       /* .. before PHYS lost DUST and DRUM */
     proj_fm4(p);                                        /* .. that had DIGITAL tracks */
-    proj_perc(p);                                       /* .. or SAMPLE PERC tracks */
 #endif
+    proj_perc(p);                                       /* .. or SAMPLE PERC, DRUM-X tracks */
     transport_req = 2;
     panic_req = (1u << NTRK) - 1u;
     fm1_irq_off();                                      /* the audio ISR must not see half a project */
@@ -1552,7 +1544,6 @@ static int project_restore_runtime(const project_t *input)
         }
     }
     sel_set((uint8_t)(p->sel < NTRK ? p->sel : 0u));
-    memcpy(dx_kit, p->dx_on && dx_kit_ok(p->dx) ? p->dx : DX_KIT_DEF, sizeof dx_kit);   /* (phase 7) its DRUM-X kit */
     fm1_irq_on();
     proj_name_get(proj_name, (const uint8_t *)p->name);
     proj_cur = PROJ_NO_SLOT;                            /* (project_load: its slot) */
@@ -1784,7 +1775,6 @@ static uint32_t autosave_sig(void)
         h = as_mix(h, t->step, sizeof t->step);
         h = as_mix(h, fm6_patch[i], sizeof fm6_patch[i]);
     }
-    h = as_mix(h, dx_kit, sizeof dx_kit);             /* (phase 7) the DRUM-X kit */
     for (i = 0; i < G_COUNT; i++)                       /* ((Skiff U3) not the unit's CLOCK MIDI IN TUNE, ui.c) */
         if (i != G_SLOT && i != G_NAME && i != G_LOAD && i != G_SAVE && !unit_g_id(i))
             h = as_mix(h, &song.g[i], sizeof song.g[i]);
@@ -1884,7 +1874,7 @@ static int project_erase(uint32_t slot)
 }
 
 /* (1.2.1, #6) SAVE > PROJECT's NEW (KNOB 3 on an empty slot): the power-on project (felucca_init: the tracks' default
- * sounds, no steps, no lists, no motion, no scenes, the default DRUM-X kit), the way a load puts one in (stopped, the
+ * sounds, no steps, no lists, no motion, no scenes), the way a load puts one in (stopped, the
  * tracks' patterns kept first, the ISR kept out while the sequencer's state changes). The unit's CLOCK MIDI IN TUNE and
  * SAVE's slot stay; unnamed and on no slot until SAVE writes one, with nothing to lose (clean) */
 static void project_new(void)
@@ -1913,7 +1903,6 @@ static void project_new(void)
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_LOAD && i != G_SAVE && !unit_g_id(i))
             song.g[i] = GP[i].def;
-    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
     sel_set(0);
     fm1_irq_on();
     undo_clear();

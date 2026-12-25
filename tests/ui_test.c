@@ -154,7 +154,6 @@ static void ui_power_on(void)
     memset(&favorites, 0, sizeof favorites);
     layer_seen = 1u;                              /* ((2.5) the stopped capture's hint seen: test_free_hint's own) */
     memset(undo_ring, 0, sizeof undo_ring);   /* (Skiff: the undo ring, ui.c) */
-    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);   /* ((Skiff phase 9) the factory kit: a DRUM-X preset loads others) */
     memset(bk_ram, 0xFF, sizeof bk_ram);         /* (Skiff: the pattern bank erased, as from a new unit) */
     bank_boot();
     memset(launch_q, 0, sizeof launch_q);        /* (.. nothing staged: launch.c) */
@@ -3118,150 +3117,11 @@ static int test_edit_cycle(void)
         bad += check("LANES of a track no longer DRUM falls back to EDIT 1, and says so (U3: NO LANES ON ..)",
                      str_eq(cur_page()->title, "EDIT 1") && !memcmp(ui.msg, "NO LANES ON ", 12));
     }
-    {   /* (Skiff phase 7, 8) DRUM-X: its lane levels, and SOUND, the sheet of a sound of the project's kit (ui_dx.c) */
-        static const char *const CYC_X[] = {"EDIT 1", "EDIT 2", "SOUND", "LANE MIX", "EDIT 1"};   /* ((U3) LANES: the
-                                                                                                * sheet's LEVL) */
-        static dx_lane_t keep[DV_NLANE];
-        uint32_t pr;
-        int16_t lv;
-        memcpy(keep, dx_kit, sizeof keep);
-        set_engine_of(TSEL, ENGI_DRUMX);
-        go_title("EDIT 1"); ui.fam_last[FAM_EDIT] = ui.page;   /* (EDIT reopens its last page: from the first) */
-        bad += check("EDIT cycle (DRUM-X): EDIT 1 EDIT 2 SOUND (2.0) LANE MIX, EDIT 1", engine_cycle(CYC_X, NELEM(CYC_X)));
-        ui_prefs |= PREF_BPM_LOCK;                    /* (SELECT: the pages, the sheet's rows) */
-        dx_ui_lane = DV_KICK; dx_ui_win = 0;
-        go_title("SOUND"); frame();
-        pr = TSEL->preset;
-        turn(EN_PRESET, 1);                           /* the sound: SD (no sound load) */
-        turn(EN_K2, 2);                               /* PTCH B */
-        turn(EN_K3, -1);                              /* PMOD A */
-        ok = dx_ui_lane == DV_SNARE && TSEL->eng_req == ENGI_DRUMX && TSEL->preset == pr &&
-             dx_kit[DV_SNARE].b[DXP_PITCH] > keep[DV_SNARE].b[DXP_PITCH] && dx_kit[DV_SNARE].a[DXP_PITCH] == keep[DV_SNARE].a[DXP_PITCH] &&
-             dx_kit[DV_SNARE].a[DXP_PMOD] < keep[DV_SNARE].a[DXP_PMOD] && dx_kit[DV_SNARE].b[DXP_PMOD] == keep[DV_SNARE].b[DXP_PMOD] &&
-             ui.hot_col == 2u && str_eq(page_head(), "SOUND SD");
-        bad += check("SOUND: PRESETS picks SD (no load); K2 PTCH B, K3 PMOD A, the others stay; the header SOUND SD", ok);
-        turn(EN_SELECT, 1);                           /* DCAY A B, NOIS A B */
-        turn(EN_K1, 1);
-        ok = dx_ui_win == 1u && str_eq(cur_page()->title, "SOUND") && dx_kit[DV_SNARE].a[DXP_DECAY] > keep[DV_SNARE].a[DXP_DECAY];
-        turn(EN_SELECT, 1);                           /* COLR A B, LEVL, DRV */
-        lv = TSEL->p[P_LN0 + DV_SNARE];
-        turn(EN_K3, -3);
-        turn(EN_K4, 1);
-        ok &= dx_ui_win == 2u && TSEL->p[P_LN0 + DV_SNARE] < lv && TSEL->p[P_LN0 + DV_KICK] == 127 &&
-              (dx_kit[DV_SNARE].mode & DX_DRIVE);
-        turn(EN_SELECT, 1);                           /* WAVE FILT SNAP PSHP */
-        turn(EN_K1, 1); turn(EN_K2, 1); turn(EN_K3, 1); turn(EN_K4, 1);
-        ok &= dx_ui_win == 3u && (dx_kit[DV_SNARE].mode & 3u) == DXW_METAL && ((dx_kit[DV_SNARE].mode >> 2) & 3u) == DXF_HP &&
-              (dx_kit[DV_SNARE].mode & 0x10u) && ((dx_kit[DV_SNARE].mode >> 5) & 3u) == DXM_LONG;
-        bad += check("SELECT down the sheet: DCAY A; LEVL (the lane's, its own only), DRV ON; WAVE FILT SNAP PSHP the next", ok);
-        turn(EN_SELECT, 1);                           /* ((2.0, #36) past the sheet's foot: LANE MIX, the family's last */
-        ok = str_eq(cur_page()->title, "LANE MIX");   /* ((U3) no VOICE on the hits), its lane the sheet's */
-        ok &= page_lane() == DV_SNARE && lock_id(2) == P_LPAN0 + DV_SNARE;
-        turn(EN_SELECT, 1);
-        ok &= str_eq(cur_page()->title, "LANE MIX");
-        turn(EN_SELECT, -1);
-        ok &= str_eq(cur_page()->title, "SOUND") && dx_ui_win == 3u;
-        turn(EN_SELECT, -3);
-        ok &= str_eq(cur_page()->title, "SOUND") && dx_ui_win == 0u;
-        turn(EN_SELECT, -1);
-        ok &= str_eq(cur_page()->title, "EDIT 2");
-        turn(EN_SELECT, 1);
-        ok &= str_eq(cur_page()->title, "SOUND") && dx_ui_win == 0u;
-        bad += check("SELECT past the sheet's foot: (2.0) LANE MIX on the sheet's sound, nothing after it (U3); back: the "
-                     "sheet's foot; up past its top: EDIT 2; on: its top", ok);
-        key_down(13); frame(); key_up(13); frame();   /* (the first C is key 7: 13 is F#, HAT CL) */
-        bad += check("a key struck on the track picks the sound edited (HAT CL)", dx_ui_lane == DV_HATC && str_eq(page_head(), "SOUND CH"));
-        ui.fam_last[FAM_EDIT] = ui.page;
-        set_engine_of(TSEL, ENGI_DRUM); frame();
-        bad += check("SOUND of a track now DRUM falls back to EDIT 1 (SOUND is DRUM-X's)", str_eq(cur_page()->title, "EDIT 1"));
-        ui_prefs &= ~PREF_BPM_LOCK;
-        TSEL->p[P_LN0 + DV_SNARE] = 127;
-        {   /* INIT on DRUM-X: the factory kit too (the dialog says so), one undo; on DRUM the kit stays */
-            static dx_lane_t edited[DV_NLANE];
-            char a[24], b[40];
-            set_engine_of(TSEL, ENGI_DRUMX); go_home(); frame();
-            TSEL->p[P_E2] = 90;                       /* (a knob turned since the load: INIT takes its own copy) */
-            dx_kit[DV_KICK].a[DXP_DECAY] = 7;
-            memcpy(edited, dx_kit, sizeof edited);
-            confirm_open(CF_INIT_SOUND, song.sel); frame();
-            confirm_text(a, b);
-            ok = str_eq(a, "INITIALIZE SOUND?") && str_eq(b, "and the DRUM-X kit");
-            press(B_OCTUP);
-            ok &= !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit) && msg_is("SOUND INITIALIZED") && TSEL->p[P_E2] != 90;
-            hold(B_SAVE);
-            ok &= !memcmp(dx_kit, edited, sizeof edited) && TSEL->eng_req == ENGI_DRUMX && TSEL->p[P_E2] == 90;
-            press(B_OCTUP);                           /* (in the undo window: redo) */
-            ok &= !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-            bad += check("INIT on DRUM-X: the factory kit too (INITIALIZE SOUND? and the DRUM-X kit); SAVE held: the "
-                         "kit back; OCT+: again", ok);
-            set_engine_of(TSEL, ENGI_DRUM); go_home(); frame();
-            memcpy(dx_kit, edited, sizeof edited);
-            confirm_open(CF_INIT_SOUND, song.sel); frame();
-            confirm_text(a, b);
-            ok = !b[0];
-            press(B_OCTUP);
-            bad += check("INIT on DRUM: the DRUM-X kit stays, the dialog plain", ok && !memcmp(dx_kit, edited, sizeof edited));
-        }
-        {   /* (Skiff phase 9) a DRUM-X preset loads its kit as the project's (eng_drumx.c DRUMX_PKIT): a switch to DRUM-X
-             * (its first preset) and HADRON KIT keep the kit; one undo copy holds the kit across a browse; a kit edited
-             * between two loads gets a copy of its own (ui.c track_sig hashes it) */
-            static dx_lane_t edited[DV_NLANE];
-            uint32_t k;
-            set_engine_of(TSEL, ENGI_DRUM); go_home(); frame();
-            undo_clear();                             /* (no copy of the INIT tests before: this browse's own) */
-            dx_kit[DV_KICK].a[DXP_DECAY] = 9;
-            memcpy(edited, dx_kit, sizeof edited);
-            set_engine_of(TSEL, ENGI_DRUMX); frame();
-            ok = !memcmp(dx_kit, edited, sizeof edited) && TSEL->preset == 0u;
-            apply_preset(1u); frame();
-            bad += check("phase 9: a switch to DRUM-X (DRUM KIT) and HADRON KIT keep the project's kit",
-                         ok && !memcmp(dx_kit, edited, sizeof edited));
-            ok = DRUMX_PKIT[2] == 1u && !memcmp(DX_KITS[0], DX_KIT_DEF, sizeof dx_kit);
-            for (k = 2; k < ENGINES[ENGI_DRUMX]->npresets; k++) {
-                apply_preset(k); frame();
-                ok &= DRUMX_PKIT[k] && !memcmp(dx_kit, DX_KITS[DRUMX_PKIT[k] - 1u], sizeof dx_kit) && dx_kit_ok(dx_kit);
-            }
-            bad += check("phase 9: every kit preset loads its own kit, FACTORY KIT the factory's", ok);
-            hold(B_SAVE);
-            bad += check("phase 9: SAVE held after the browse: the kit (and DRUM) as before it, one undo copy",
-                         !memcmp(dx_kit, edited, sizeof edited) && TSEL->eng_req == ENGI_DRUM);
-            set_engine_of(TSEL, ENGI_DRUMX); frame();
-            apply_preset(3u); frame();                /* DEEP KIT */
-            dx_kit[DV_SNARE].a[DXP_PITCH] = 77;       /* (an edit on EDIT > SOUND) */
-            memcpy(edited, dx_kit, sizeof edited);
-            apply_preset(4u); frame();                /* CLICK KIT */
-            hold(B_SAVE);
-            bad += check("phase 9: a kit edited after a load: the next load takes a copy of its own (SAVE held: the edit)",
-                         !memcmp(dx_kit, edited, sizeof edited) && TSEL->eng_req == ENGI_DRUMX && TSEL->preset == 3u);
-            set_engine_of(TSEL, ENGI_DRUM); go_home(); frame();
-        }
-        {   /* (2.8, #172) one kit for the project: a kit preset on a DRUM-X track while another track plays DRUM-X says
-             * so (that track's number), then the way back; SAVE held: the kit back. Alone, or HADRON KIT (no kit of its
-             * own): nothing said */
-            uint32_t me = trk_index(TSEL), o = me ? 0u : 1u, k, others = 0, was = trk[o].eng_req;
-            char want[] = "T1 PLAYS THIS KIT TOO";
-            for (k = 0; k < NTRK; k++)
-                others += k != me && trk[k].eng_req % NENGINES == ENGI_DRUMX;
-            set_engine_of(TSEL, ENGI_DRUMX); frame();
-            ui.msg_t = 0;
-            apply_preset(3u); frame();                /* DEEP KIT, no other DRUM-X track */
-            ok = !others && !ui.msg_t && !memcmp(dx_kit, DX_KITS[DRUMX_PKIT[3] - 1u], sizeof dx_kit);
-            set_engine_of(&trk[o], ENGI_DRUMX); frame();
-            ui.msg_t = 0;
-            apply_preset(1u); frame();                /* HADRON KIT: the kit as it is */
-            ok &= !ui.msg_t;
-            apply_preset(4u); frame();                /* CLICK KIT */
-            want[1] = (char)('1' + o);
-            ok &= msg_is(want) && str_eq(ui.msg2, "HOLD SAVE: UNDO") &&
-                  !memcmp(dx_kit, DX_KITS[DRUMX_PKIT[4] - 1u], sizeof dx_kit);
-            hold(B_SAVE);
-            ok &= !memcmp(dx_kit, DX_KITS[DRUMX_PKIT[3] - 1u], sizeof dx_kit) && TSEL->preset == 3u;
-            bad += check("(2.8, #172) a kit preset while another track plays DRUM-X: T1 PLAYS THIS KIT TOO, then HOLD "
-                         "[SAVE]: UNDO; SAVE held: the kit back; alone or HADRON KIT: nothing said", ok);
-            set_engine_of(&trk[o], was);
-            set_engine_of(TSEL, ENGI_DRUM); go_home(); frame();
-        }
-        memcpy(dx_kit, keep, sizeof keep);
+    {   /* (Skipp) engine 14, Skiff's DRUM-X, retired: the editor's SET and PRESET of it play DRUM, its first kit */
+        set_engine_of(TSEL, ENGI_DRUMX); frame();
+        ok = TSEL->eng_req == ENGI_DRUM && TSEL->preset == 0u && !eng_ok(ENGI_DRUMX);
+        go_title("LANE MIX"); frame();
+        bad += check("DRUM-X, retired: DRUM in its place, LANE MIX its page", ok && str_eq(cur_page()->title, "LANE MIX"));
     }
     go_title("OP2 ENV"); ui.fam_last[FAM_EDIT] = ui.page;
     set_engine_of(TSEL, 0); frame();
@@ -3749,14 +3609,12 @@ static int test_quick_layers(void)
     key_up(white(eng_rank(2))); frame();
     key_down(white(1)); key_up(white(1)); frame();
     ok &= TSEL->eng_req == ENGI_FM6;                    /* (G3: FM6, second in ENGINE_ORDER) */
-    key_down(white(NENG_SHOWN - 2u)); key_up(white(NENG_SHOWN - 2u)); frame();
-    ok &= TSEL->eng_req == ENGI_DRUM;                   /* (the key before the last: DRUM) */
     key_down(white(NENG_SHOWN - 1u)); key_up(white(NENG_SHOWN - 1u)); frame();
-    ok &= TSEL->eng_req == ENGI_DRUMX;                  /* (the last key: (Skiff) DRUM-X) */
+    ok &= TSEL->eng_req == ENGI_DRUM;                   /* (the last key: DRUM) */
     ok &= !memcmp(TSEL->step, before.step, sizeof before.step) && TSEL->p[P_SLEN] == before.p[P_SLEN] &&
           TSEL->p[P_SLCR] == SL_STUT;
     btn_up(B_EDIT); frame();
-    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DRUM-X last), while playing; steps, LEN, SLICER stay", ok);
+    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM last), while playing; steps, LEN, SLICER stay", ok);
     hold(B_SAVE);
     bad += check("  SAVE held: UNDO back to before the layer's loads, the steps untouched",
                  TSEL->eng_req == 0u && TSEL->preset == before.preset && !memcmp(TSEL->step, before.step, sizeof before.step));
@@ -4554,7 +4412,7 @@ static int test_fm4_retired(void)
         if (e < NENGINES)
             seen |= 1u << e;
     }
-    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u);
+    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 2u);
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
     for (i = 0, seen = 0; i < NENG_SHOWN; i++) {
@@ -4563,10 +4421,10 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_DRUMX && eng_step(ENGI_DRUMX, -1) == ENGI_DRUM);
+                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_DRUM && eng_step(ENGI_DRUM, -1) == ENGI_SLICE);
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
-                                            "PHYS", "NOISE", "SLICE", "DRUM", "DRUM-X"};
+                                            "PHYS", "NOISE", "SLICE", "DRUM"};
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
         for (i = 0; ok && i < NENG_SHOWN; i++)
@@ -4581,7 +4439,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DRUM-X (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
 #if FELUCCA_LEGACY                                     /* ((2.0) the converter's: fm4_convert.c) */
@@ -8474,27 +8332,13 @@ static int test_u1(void)
     bad += check("U1: PERFORM held, ALGORITHM picks the track", ok && song.sel == 1u);
 
     ui_power_on();
-    ui_prefs = 0;                                       /* BPM LOCK OFF: SELECT the tempo, but on the sheet its rows */
-    set_engine_of(TSEL, ENGI_DRUMX);
-    go_page(GR_DXSND);
-    dx_ui_win = 0;
-    {
-        int16_t b0 = song.g[G_BPM];
-        turn(EN_SELECT, 1);
-        ok = dx_ui_win == 1u && song.g[G_BPM] == b0;
-        go_title("ENV"); turn(EN_SELECT, 1);
-        ok &= song.g[G_BPM] != b0;
-    }
-    bad += check("U1: BPM LOCK OFF: the DRUM-X sheet's rows still on SELECT, the tempo elsewhere", ok);
-
-    d = param_desc_of(ENGI_DRUMX, P_E1);
+    d = param_desc_of(ENGI_DRUM, P_E1);
     param_format(d, 64, v, &u); ok = str_eq(v, "0.0") && str_eq(u, "st");
     param_format(d, 0, v, &u); ok &= str_eq(v, "-12.0");
     param_format(d, 127, v, &u); ok &= str_eq(v, "+11.8");
     param_format(d, 80, v, &u); ok &= str_eq(v, "+3.0");
     param_format(d, 63, v, &u); ok &= str_eq(v, "-0.2");
-    ok &= param_desc_of(ENGI_DRUM, P_E1)->fmt == F_ST16;
-    bad += check("U1: DRUM and DRUM-X TUNE in semitones (0.0 st, -12.0 .. +11.8)", ok);
+    bad += check("U1: DRUM TUNE in semitones (0.0 st, -12.0 .. +11.8)", ok);
     ui_power_on();
     return bad;
 }
@@ -8607,12 +8451,7 @@ static int test_u4(void)
         go_page(GR_FMALL); frame();
         page_pos(ti);
         ok &= str_eq(ti, "4/6");
-        set_engine_of(TSEL, ENGI_DRUMX);
-        TSEL->engine = TSEL->eng_req;
-        go_page(GR_DXSND); frame();
-        page_pos(ti);
-        bad += check("#7 the sheets show where they are: FM6 OPERATOR 3/6, ALL OPS 4/6, DRUM-X SOUND 3/4 ((2.0) LANE MIX "
-                     "after it)", ok && str_eq(ti, "3/4"));
+        bad += check("#7 the sheets show where they are: FM6 OPERATOR 3/6, ALL OPS 4/6", ok);
     }
     ui_power_on();                                      /* F7: no silent dead ends */
     ui_prefs |= PREF_BPM_LOCK;                          /* (SELECT: the pages) */

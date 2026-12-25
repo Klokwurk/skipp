@@ -898,7 +898,7 @@ static int pat_load(track_t *t, uint32_t id)
 static int esnd_make(uint32_t k, const uint8_t *b, esnd_t *s)
 {
     uint32_t eng = b[0] - 1u, u = b[0] & 127u, pi;
-    s->kit = s->fm6 = 0;
+    s->fm6 = 0;
     if (b[0] & 128u) {
         if (u >= UP_SLOTS || !up_used(u) || !eng_allowed(k, up_engine(u)))
             return 0;
@@ -920,8 +920,6 @@ static int esnd_make(uint32_t k, const uint8_t *b, esnd_t *s)
     s->eng = (uint8_t)eng;
     s->preset = (uint8_t)pi;
     s->user = 0;
-    if (eng == ENGI_DRUMX)
-        s->kit = DRUMX_PKIT[pi % NELEM(DRUMX_PKIT)];
     if (eng == ENGI_FM6 && s->p[P_E7] >= 0 && s->p[P_E7] < (int32_t)FM6_NFACTORY) {
         fm6_unpack(FM6_FACTORY[s->p[P_E7]], s->f6);
         s->fm6 = 1;
@@ -929,7 +927,7 @@ static int esnd_make(uint32_t k, const uint8_t *b, esnd_t *s)
     return 1;
 }
 /* .. (the user's pick 2A) the track's sound as an entry's (b): its user sound or factory preset, as it was loaded (its
- * values, an FM6 patch, a DRUM-X preset's kit as they came); 0: none such (edited since: SAVE > USER keeps it as a user
+ * values, an FM6 patch as they came); 0: none such (edited since: SAVE > USER keeps it as a user
  * sound; an FM6 patch of its own, a sample set of the user's: the same) */
 static int snd_of(uint32_t k, uint8_t *b)
 {
@@ -945,7 +943,7 @@ static int snd_of(uint32_t k, uint8_t *b)
             return 0;
     if (s.fm6 && memcmp(fm6_patch[k % NTRK], s.f6, FP_SIZE))
         return 0;
-    return !s.kit || !memcmp(dx_kit, DX_KITS[s.kit - 1u], sizeof dx_kit);
+    return 1;
 }
 /* .. stopped: track k onto entry e brings its sound now. No undo step (the song's, as the pattern) */
 static void esnd_go(uint32_t k, uint32_t e)

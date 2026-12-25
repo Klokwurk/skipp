@@ -125,7 +125,7 @@ static uint32_t up_gen;                      /* bumped on every user bank change
 #define ui_hints_off (favorites.factory[15][22])
 /* (Skiff #27, @tradiuz) MENU > DISPLAY > THEME CUSTOM: the user's colours from the web editor (editor_preferences.c
  * COLORS, after Felucca 1.6's CUSTOM palette, Leo Kuroshita), eleven: BG SURF TEXT THEME ACCENT and the six tracks',
- * RGB565 low byte first, in DRUM-X's favourites row past its presets ([14][8..29]); CPAL_BYTE bit 0 a set stored, bit 1
+ * RGB565 low byte first, in the favourites row of engine 14 (reserved: Skiff's DRUM-X; [14][8..29]); CPAL_BYTE bit 0 a set stored, bit 1
  * in use, bits 2..4 its look (the THEME whose drawing it wears). In use, settings.palette is the look. ((2.0)
  * SKS1's cpal and cpal_cols: settings_persist.c; another firmware's bytes there never read as a set) */
 #define CPAL_BYTE (favorites.factory[15][14])
@@ -526,7 +526,7 @@ static const page_t *page_over;   /* a quick layer's own four knobs (ui_layer.c)
 static const page_t *cur_page(void) { return page_over ? page_over : &PAGES[ui.page]; }
 
 /* (FM6 LAB) a sheet: a page whose four knobs are a window over a table, SELECT moving it before the pages beside it
- * (DRUM-X's SOUND, FM6's OPERATOR and ALL OPS: ui_input.c SHEETS). sheet_of: the page's, or 0 */
+ * (FM6's OPERATOR and ALL OPS: ui_input.c SHEETS). sheet_of: the page's, or 0 */
 typedef struct {
     uint8_t graph, eng, nwin, *win;              /* the page (GR_*), the engine it is for, its windows, the one shown */
     void (*knob)(uint32_t k, int32_t s);
@@ -609,19 +609,15 @@ static int layer_locked(void);
 static uint32_t layer_leds(uint32_t *br);
 static uint32_t layer_btn(void);
 
-/* (Skiff phase 7, 8) EDIT > SOUND, the DRUM-X sound sheet (ui_dx.c, included by ui_input.c): the sound edited, the
- * sheet's window the knobs are on (0..3) */
-static uint8_t dx_ui_lane, dx_ui_win;
-static uint8_t dx_ui_seen = 0xFFu, dx_ui_hits;     /* the last key note followed, the strikes counted then */
-/* a key struck on the track (seq.c last_note) picks the lane it plays: *lane (the sheet's, ui_dx.c; (2.0, #36) LANE
- * MIX's); ((2.0) the same key struck again too: last_hits) */
+static uint8_t lane_seen = 0xFFu, lane_hits;     /* the last key note followed, the strikes counted then */
+/* a key struck on the track (seq.c last_note) picks the lane it plays: *lane ((2.0, #36) LANE MIX's); ((2.0) the same key struck again too: last_hits) */
 static void lane_follow(uint8_t *lane)
 {
-    if (last_note != dx_ui_seen || last_hits != dx_ui_hits) {
-        if (dx_ui_seen != 0xFFu)                     /* (the first look only takes note of it) */
+    if (last_note != lane_seen || last_hits != lane_hits) {
+        if (lane_seen != 0xFFu)                     /* (the first look only takes note of it) */
             *lane = (uint8_t)drum_lane(last_note);
-        dx_ui_seen = last_note;
-        dx_ui_hits = last_hits;
+        lane_seen = last_note;
+        lane_hits = last_hits;
     }
 }
 /* (FM6 LAB) EDIT > OPERATOR and ALL OPS (ui_fm6.c): the operator picked (0..5: OP1..OP6), OPERATOR's window, ALL
@@ -629,9 +625,8 @@ static void lane_follow(uint8_t *lane)
 static uint8_t fm_ui[3] __attribute__((section(".pool")));
 
 /* FM operator pages belong to DIGITAL; they never appear on other instruments (without FELUCCA_FM4: never). SLICES:
- * a SLICE track's (ui_slice.c); (Skiff U3, R6) LANES a DRUM track's (its lane levels; DRUM-X's sheet has them);
- * (phase 7, 8) SOUND, the sheet, a DRUM-X track's (ui_dx.c). (Skiff U3, N5) a page that changes nothing on the track's
- * engine is not there: on the hits (engine_t.oneshot, DRUM and DRUM-X) ENV, ENV DEST, VOICE, VOICE 2 and SCL (its scale
+ * a SLICE track's (ui_slice.c); (Skiff U3, R6) LANES a DRUM track's (its lane levels). (Skiff U3, N5) a page that changes nothing on the track's
+ * engine is not there: on the hits (engine_t.oneshot, DRUM) ENV, ENV DEST, VOICE, VOICE 2 and SCL (its scale
  * and chords); where the operators are the envelope (ownenv, FM6) ENV and ENV DEST. (N2) ROLL is a melodic track's: on
  * a drum track STEP is its grid */
 /* (#21) EDIT > SAMPLES: of the USR set the selected SAMPLE track plays (else 0xFF: a built-in set, an empty slot, another
@@ -667,10 +662,8 @@ static int page_visible(uint32_t i)
         return sample_grid_track(TSEL);
     if (sh)
         return TSEL->eng_req % NENGINES == sh->eng;
-    if (PAGES[i].graph == GR_LANES)
-        return TSEL->eng_req % NENGINES == ENGI_DRUM;
-    if (PAGES[i].graph == GR_LMIX)                      /* ((2.0, #36) a kit's: DRUM, DRUM-X) */
-        return drum_engine(TSEL->eng_req % NENGINES);
+    if (PAGES[i].graph == GR_LANES || PAGES[i].graph == GR_LMIX)
+        return TSEL->eng_req == ENGI_DRUM;
     if (PAGES[i].graph == GR_SMIX)                     /* ((#21) a SAMPLE track's on a USR set with samples) */
         return smx_zone(&id) != 0xFFu;
     if (e->oneshot && (PAGES[i].fam == FAM_SCL || id == P_ATK || id == P_EG2_ATK || id == P_VOICE ||
@@ -783,8 +776,8 @@ static uint32_t page_vis_first(uint32_t fam)
             return i;
     return NPAGES;
 }
-/* (params.c page_desc: LANES' LEVEL; (2.0, #36) LANE MIX's: on DRUM-X the sound sheet's lane, ui_dx.c) */
-static uint8_t *page_lane_p(void) { return TSEL->eng_req % NENGINES == ENGI_DRUMX ? &dx_ui_lane : &ui.lane; }
+/* (params.c page_desc: LANES' LEVEL; (2.0, #36) LANE MIX's) */
+static uint8_t *page_lane_p(void) { return &ui.lane; }
 static uint32_t page_lane(void) { return *page_lane_p() % 8u; }
 
 /* transient message in the top bar, right of the transport and the BPM: a + b, for MSG_T frames (a second one,
@@ -849,7 +842,7 @@ static void transport_stop_now(void)
 /* parameter locks: a page whose KNOB 1..4 can lock (a track's sound: one of its parameters can be motion; not MOD's
  * slots), the parameter KNOB k locks (ui.plk_src's page, HOME's four), 0xFF = none */
 /* (2.0, D 1A) a fixed MOD route doing nothing on the track's engine (dimmed): the LFO to PITCH CUT SHAPE on the hits
- * (DRUM, DRUM-X: AMP does), the ENV's on the hits and where the operators are the envelope (FM6): LFO DEST's dimmed
+ * (DRUM: AMP does), the ENV's on the hits and where the operators are the envelope (FM6): LFO DEST's dimmed
  * cards and ENV DEST's hidden page of before */
 static int mod_dead(const track_t *t, uint32_t r)
 {
@@ -1432,7 +1425,7 @@ static int page_step(int32_t dir)
     page_entered();
     return 1;
 }
-/* the header's title (BLOCKS): the page's, (phase 8) DRUM-X's sheet with the sound ("SOUND SD"), (2.0) NOTES' and FEEL's
+/* the header's title (BLOCKS): the page's, (2.0) NOTES' and FEEL's
  * with the cursor's step or the selection's range ("NOTES 5", "NOTES 5-8") */
 /* (2.0, #44) NOTES, FEEL: the steps before the pattern the selected track is on in its chain (0 in none) and (*all)
  * the chain's (its LEN in none): the steps counted on through it; u 16: the grid's pages */
@@ -1498,10 +1491,8 @@ static int seq_is_empty(const track_t *t)
  * takes the copy too (UNDO_MOT: SAVE held puts the track's motion back, the sound and the steps stay; motion_undo_take).
  * A sound load keeps the track's motion on the parameters every engine has (load_end, motion.c motion_sound_loaded);
  * a pattern load drops it all (the steps it was on are gone) */
-enum { UNDO_SOUND = 1, UNDO_PAT = 2, UNDO_MOT = 4, UNDO_KIT = 8, UNDO_LISTS = 16 };   /* ((2.5, 3A) UNDO_LISTS: CLEAR
-                                                                     * SONG's, the song's lists in the copy's steps;
-                                                                     * UNDO_KIT, Skiff phase 7: INIT on DRUM-X,
-                                                                     * the project's kit: sound_init) */
+enum { UNDO_SOUND = 1, UNDO_PAT = 2, UNDO_MOT = 4, UNDO_LISTS = 16 };   /* ((2.5, 3A) UNDO_LISTS: CLEAR
+                                                                     * SONG's, the song's lists in the copy's steps) */
 typedef struct {
     uint8_t trk;                 /* track + 1, 0 = nothing to undo */
     uint8_t keep;                /* the track is as the last load left it (undo.after): a next load keeps the copy */
@@ -1510,7 +1501,6 @@ typedef struct {
     uint8_t pid;                 /* (Skiff phase 5) the pattern the track was on (trk_pid): only there does it undo */
     uint8_t fm6_slot;            /* the track's FM6 patch and its SLOT (eng_fm6.c): an edited or a project's */
     uint8_t fm6[FP_SIZE + 1u];   /* patch is the track's own, not a factory one */
-    dx_lane_t dx[DV_NLANE];      /* (Skiff phase 7, UNDO_KIT) the DRUM-X kit as it was */
     int16_t p[P_COUNT];
     step_t step[NSTEP];
     motion_store_t motion_backup; /* one track only, swaps with the shared event pool on undo */
@@ -1630,13 +1620,11 @@ static uint32_t fnv(uint32_t h, const void *p, uint32_t n)
     return h;
 }
 static uint32_t steps_sig(const track_t *t) { return fnv(2166136261u, t->step, sizeof t->step); }
-static uint32_t track_sig(const track_t *t)      /* the sound (an FM6 track's patch, a DRUM-X track's kit), the steps */
+static uint32_t track_sig(const track_t *t)      /* the sound (an FM6 track's patch), the steps */
 {
     uint8_t id[3] = {t->eng_req, t->preset, t->user};
     uint32_t h = fnv(fnv(steps_sig(t), t->p, sizeof t->p), id, 3), k = trk_index(t);
     h = fnv(h, fm6_patch[k], sizeof fm6_patch[k]); /* (a patch the editor sent between two loads) */
-    if (t->eng_req % NENGINES == ENGI_DRUMX)     /* ((Skiff phase 9) a kit edited between two preset loads) */
-        h = fnv(h, dx_kit, sizeof dx_kit);
     for (uint32_t j = 0; j < motion.count; j++)
         if ((motion.event[j].place >> 6) == k) h = fnv(h, &motion.event[j], sizeof motion.event[j]);
     return h ^ ((motion.on >> k) & 1u);
@@ -1786,8 +1774,6 @@ static void load_begin(track_t *t, uint32_t what)
     motion_restore(t);
     if (undo_n && !undo_back && undo.keep && undo.trk == i + 1u && !(undo.what & UNDO_MOT) &&
         track_sig(t) == undo.after) {
-        if ((what & UNDO_KIT) && !(undo.what & UNDO_KIT))
-            memcpy(undo.dx, dx_kit, sizeof undo.dx);   /* ((phase 7) the kit as it was, if not held already) */
         undo.what |= (uint8_t)what;               /* browsing on: the copy from before the first load stays */
         undo_label = 0;
         load_motion_hold(t, what);
@@ -1803,8 +1789,6 @@ static void load_begin(track_t *t, uint32_t what)
     memcpy(undo.step, t->step, sizeof undo.step);
     memcpy(undo.fm6, fm6_patch[i], FP_SIZE);
     undo.fm6_slot = fm6_slot[i];
-    if (what & UNDO_KIT)
-        memcpy(undo.dx, dx_kit, sizeof undo.dx);
     undo.pid = trk_pid[i];
     motion_snapshot_track(t, &undo.motion_backup);
     load_motion_hold(t, what);
@@ -1942,12 +1926,6 @@ static int undo_swap(undo_t *c)
             t->step[i] = c->step[i];
             c->step[i] = s;
         }
-    }
-    if (c->what & UNDO_KIT) {                     /* (phase 7) INIT on DRUM-X: the project's kit as it was */
-        dx_lane_t k[DV_NLANE];
-        memcpy(k, dx_kit, sizeof k);
-        memcpy(dx_kit, c->dx, sizeof k);
-        memcpy(c->dx, k, sizeof k);
     }
     fm1_irq_on();
     if (c->what & UNDO_SOUND) {                   /* FM6: the track's patch as it was (edited, a project's, a
@@ -2155,7 +2133,6 @@ static void preset_fill(int16_t *p, const engine_t *e, uint32_t pi)
 static void apply_preset_to(track_t *t, uint32_t pi)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
-    uint32_t kit;
 #if !FELUCCA_FM4 && FELUCCA_LEGACY
     if (t->eng_req % NENGINES == ENGI_DIGITAL) {
         fm4_load_preset(t, pi);
@@ -2168,8 +2145,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         return;                                       /* (core.h drum_from_perc; (2.0) PIANO's alias: PIANO) */
     }
 #endif
-    kit = t->eng_req % NENGINES == ENGI_DRUMX ? DRUMX_PKIT[pi % NELEM(DRUMX_PKIT)] : 0u;   /* ((phase 9) the kit + 1) */
-    load_begin(t, UNDO_SOUND | (kit ? UNDO_KIT : 0u));
+    load_begin(t, UNDO_SOUND);
     panic_req |= (uint8_t)(1u << trk_index(t));       /* MONO/POLY may change: release what sounds */
     t->user = 0;
     if (t == TSEL)
@@ -2181,17 +2157,6 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     pi = preset_orig(e, pi % e->npresets);
     t->preset = (uint8_t)pi;
     preset_fill(t->p, e, pi);
-    if (kit) {                                        /* ((Skiff phase 9) DRUM-X: the preset's kit, the project's: */
-        uint32_t k;                                   /* one undo copy holds it, as INIT's: sound_init) */
-        memcpy(dx_kit, DX_KITS[kit - 1u], sizeof dx_kit);
-        for (k = 0; k < NTRK; k++)                    /* (2.8, #172) another DRUM-X track plays that one kit too: */
-            if (&trk[k] != t && trk[k].eng_req % NENGINES == ENGI_DRUMX) {   /* said, and the way back */
-                char m[] = "T1 PLAYS THIS KIT TOO";
-                m[1] = (char)('1' + k);
-                ui_way(m, "HOLD [SAVE]: UNDO");
-                break;
-            }
-    }
     fm6_track_loaded(t);                              /* FM6: the preset's patch (its SLOT) */
     load_end(t);
 }
@@ -2210,6 +2175,8 @@ static int set_engine_of(track_t *t, uint32_t ei)
     if (ei % NENGINES == ENGI_DIGITAL)               /* ((2.0) DIGITAL (retired; the editor's SET, PRESET): FM6 */
         ei = ENGI_FM6;
 #endif
+    if (ei % NENGINES == ENGI_DRUMX)                 /* (Skipp) DRUM-X (retired): DRUM */
+        ei = ENGI_DRUM;
     e = ENGINES[ei % NENGINES];
     if (!eng_allowed(trk_index(t), ei)) {
         eng_refused(ei);
@@ -2262,16 +2229,12 @@ static void midi_bank_load(track_t *t, uint32_t bank, uint32_t n)
 static void apply_preset(uint32_t pi) { apply_preset_to(TSEL, pi); }
 static int set_engine(uint32_t ei) { return set_engine_of(TSEL, ei); }
 /* INIT (TOOLS, the EDIT layer): the selected track's engine from its defaults and first preset, the steps kept;
- * (Skiff phase 7) on a DRUM-X track the project's kit back to the factory's too. One undo copy holds both (UNDO_KIT).
  * (FM6 LAB) on FM6 the bare sine to build a sound from (FM6_INIT: OP1 alone, ALG 1; SLOT OWN; the macros at 0) */
 static void sound_init(void)
 {
     track_t *t = TSEL;
-    int kit = t->eng_req % NENGINES == ENGI_DRUMX;
-    load_begin(t, UNDO_SOUND | (kit ? UNDO_KIT : 0u));   /* (set_engine's load nests in it) */
+    load_begin(t, UNDO_SOUND);                      /* (set_engine's load nests in it) */
     set_engine(t->eng_req);
-    if (kit)
-        memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
     if (t->eng_req % NENGINES == ENGI_FM6) {
         uint8_t v[FP_SIZE + 1u];
         fm6_unpack(FM6_INIT, v);

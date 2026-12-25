@@ -31,7 +31,7 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
 
 /* the S&H value of a new LFO cycle. Parts 1..3 draw it from the shared generator (rng); part 4 has its
  * own xorshift, so the shared sequence, which also seeds the engines' noise (PHYS, VOICE, ..), does not
- * depend on part 4's LFO (the golden renders rely on it). (#9) The hits (DRUM, DRUM-X) too: their LFO runs free
+ * depend on part 4's LFO (the golden renders rely on it). (#9) The hits (DRUM) too: their LFO runs free
  * across them, and its cycles must not move the shared sequence the hits' own noise draws from */
 #define LFO_SHARED_RNG 3u
 static __attribute__((noinline)) uint32_t lfo_rand(track_t *t)   /* ((#9) noinline: a cycle's start only, and kept out of
@@ -236,8 +236,8 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
     uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
     int32_t bd = 0x7FFFFFFF;
-    if (t->engine == ENGI_DRUM || t->engine == ENGI_DRUMX) {
-        voice_t *v = t->engine == ENGI_DRUM ? drum_reuse(t, note) : drumx_reuse(t, note);
+    if (t->engine == ENGI_DRUM) {
+        voice_t *v = drum_reuse(t, note);
         if (v)
             return voice_reuse(t, v);
     }
@@ -423,7 +423,7 @@ static void mono_remove(track_t *t, uint32_t note)
 }
 
 static void duck_note(const track_t *t, uint32_t note);   /* (Skiff) duck.c (fx.c) */
-/* a fresh phrase restarts the LFO and its fade; (#9) not on the hits (DRUM, DRUM-X): every hit restarted it, so each
+/* a fresh phrase restarts the LFO and its fade; (#9) not on the hits (DRUM): every hit restarted it, so each
  * heard the same LFO value; it runs free across them (noinline: off the ISR's loops, as lfo_rand). (#16) LFO 2's TRIG
  * FREE: the phase runs on (FADE still starts again); NOTE: from PHASE, as before */
 static __attribute__((noinline)) void lfo_restart(track_t *t)
@@ -828,7 +828,7 @@ static __attribute__((noinline)) AUDIO_RAM void spread_sum(int32_t *out, const i
     for (i = 0; i < n; i++)
         out[i] += sb[i];
 }
-/* (2.0, #36) DRUM's and DRUM-X's lane pans (fx.c mix_spread), while t->lpan_on (a lane of the kit off C): a panned
+/* (2.0, #36) DRUM's lane pans (fx.c mix_spread), while t->lpan_on (a lane of the kit off C): a panned
  * lane's voice (its lane in s[0], both engines) is rendered into a block of its own, added to out (every lane: the mono
  * kit, as before) and, |PAN| / 64 of it, to the sum its channel's far side loses: a lane panned right to spread_buf
  * (taken off the left), one panned left to lpan_buf (taken off the right). That is the track's PAN law lane by lane:
@@ -876,7 +876,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
     int32_t bend, bend16, bend_fine;
     uint32_t ti = (uint32_t)(t - trk);
-    if (drum_engine(eng_idx(t->eng_req))) {          /* ((Skiff) DRUM-X too) */
+    if (t->eng_req == ENGI_DRUM) {
         midi_bend_q8[ti] = midi_bend_target[ti] = 0;
     } else {
         int32_t d = midi_bend_target[ti] - midi_bend_q8[ti];

@@ -9,7 +9,7 @@
  *                the cursor's by a cursor move or an edit, again after 3 s (from Felucca 1.6's tests)
  *   MOMENTARY    LFO held: KNOB 1..4 on HOME, the sound / FX pages and MIXER change their values, LFO let go puts them
  *                back; OCT+ keeps; no automation; a load puts them back first; STEP and a layer as ever; 8 at most
- *   LANE MUTES   DRUM and DRUM-X: the EDIT layer's black keys 1..8 mute the lanes (the hit unheard, the others as
+ *   LANE MUTES   DRUM: the EDIT layer's black keys 1..8 mute the lanes (the hit unheard, the others as
  *                ever); OCT- puts them back as the layer opened; (2.0.1, #54) OCT+ every lane on at once; a sound or
  *                project load clears them
  *   PREVIEW      MENU > CONTROL > STEP PREVIEW ON: KNOB 1 on ROLL, stopped, sounds the step the cursor lands on; OFF,
@@ -27,7 +27,7 @@
  *                a ratcheted step on time); none of them: as before
  *   SPREAD       VOICE 2's KNOB 3: a POLY part's voices left and right of PAN in turn (127: the first hard left, the
  *                next hard right); 0, or MONO: every voice on PAN, as before
- *   LANE PANS    (2.0, #36) DRUM and DRUM-X: a lane panned hard left silent on the right (and the other way), half way
+ *   LANE PANS    (2.0, #36) DRUM: a lane panned hard left silent on the right (and the other way), half way
  *                at half; the lanes at C as before, the track's PAN over them; all at C: mix_part's own loop
  *   ENV SYNC     ENV DEST's KNOB 4: ATK DEC REL as note values (1/4 at 120 BPM: an attack of 22050 samples, a release
  *                99 % down after it), a knob step a note value; OFF: the tables, bit for bit
@@ -568,14 +568,14 @@ static int32_t hit_level(track_t *t, uint32_t lane)    /* a hit on lane's note: 
 }
 static int lane_mutes(void)
 {
-    int bad = 0, ok, e;
-    for (e = 0; e < 2; e++) {
+    int bad = 0, ok;
+    {
         track_t *t;
         int32_t k0, s0;
         ui_power_on();
         sel_set(3);
         t = TSEL;
-        set_engine_of(t, e ? ENGI_DRUMX : ENGI_DRUM);
+        set_engine_of(t, ENGI_DRUM);
         t->engine = t->eng_req;
         k0 = hit_level(t, 0);
         s0 = hit_level(t, 1);
@@ -583,7 +583,7 @@ static int lane_mutes(void)
         btn_down(B_EDIT); frames(500);
         key_down(black(0)); frame(); key_up(black(0)); frame();   /* black key 1: the kick */
         ok = drum_mute[3] == 1u && ui.layer == LAYER_EDIT && k0 > 0 && hit_level(t, 0) == 0 &&
-             hit_level(t, 1) > s0 / 2;                  /* (DRUM-X's noise runs on: the snare near, not equal) */
+             hit_level(t, 1) > s0 / 2;                  /* (its noise runs on: near, not equal) */
         key_down(black(0)); frame(); key_up(black(0)); frame();
         ok &= !drum_mute[3] && hit_level(t, 0) > 0;
         key_down(black(1)); frame(); key_up(black(1)); frame();
@@ -601,7 +601,7 @@ static int lane_mutes(void)
         ok &= !drum_mute[3] && hit_level(t, 0) > 0 && ui.layer == LAYER_EDIT;
         btn_up(B_EDIT); frame();
         ok &= !drum_mute[3];
-        bad += check(e ? "  DRUM-X the same" : "LANE MUTES: DRUM, EDIT layer black key 1: the kick unheard, the snare as ever; "
+        bad += check("LANE MUTES: DRUM, EDIT layer black key 1: the kick unheard, the snare as ever; "
                      "again: back; OCT- as the layer opened; kept when let go; OCT+ every lane on", ok);
     }
     apply_preset_to(TSEL, 0);                          /* (the engine's first preset: a sound load) */
@@ -871,9 +871,7 @@ static int lane_pans(void)
     ok &= r > 0 && l < r / 60;
     lp_hit(ENGI_DRUM, 0, 0, 63, -64, &l, &r);           /* (the kick at C, the snare right, the track's PAN hard left) */
     ok &= l > 0 && r == 0 && trk[0].lpan_on;
-    lp_hit(ENGI_DRUMX, 0, -64, 0, 0, &l, &r);           /* (DRUM-X: its voices' lane in s[0] as DRUM's) */
-    ok &= l > 0 && r == 0 && trk[0].lpan_on;
-    bad += check("  a lane at C beside them: both sides the same; the track's PAN over the lanes; DRUM-X the same", ok);
+    bad += check("  a lane at C beside them: both sides the same; the track's PAN over the lanes", ok);
     return bad;
 }
 

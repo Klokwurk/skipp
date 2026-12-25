@@ -121,8 +121,6 @@ static uint32_t drum_lane(uint32_t note)
 static uint32_t drum_swaps(const track_t *t)
 {
     uint32_t kit = drum_kit_plays(t->p[P_E0]);
-    if (t->eng_req % NENGINES != ENGI_DRUM)          /* ((Skiff) DRUM-X: its E0 is MRPH, its lanes their own names) */
-        return 0u;
     return kit >= DK_80 && kit < DK_USR1 ? DK_SWAP[kit - DK_80] : 0u;
 }
 
@@ -149,7 +147,7 @@ static int drum_lane_has(const track_t *t, uint32_t l)
 }
 
 /* the lane's name as the track's KIT plays it (5 characters at most) */
-/* (Skiff 1.3, from Felucca 1.4.1) the lanes' mutes, a bit each a track (KICK .. BELL), DRUM's and DRUM-X's: the EDIT
+/* (Skiff 1.3, from Felucca 1.4.1) the lanes' mutes, a bit each a track (KICK .. BELL), DRUM's: the EDIT
  * layer's black keys 1..8 (ui_layer.c). Performance state: not saved; a sound load clears the track's, a project load
  * every track's. A muted lane's voice rings on unheard (its hits still take a voice: un-muting is seamless) */
 static uint8_t drum_mute[NTRK];
