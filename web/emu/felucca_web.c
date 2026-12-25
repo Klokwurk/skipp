@@ -374,7 +374,12 @@ static void web_power_on(void)
 {
     persist_boot();
     bank_boot();                          /* main.c: the patterns (bank.c; phase 5: every project's steps) */
-    settings_init();
+#if FELUCCA_CAST
+    settings_init();                      /* (the copy: the unit's own settings follow) */
+#else
+    if (settings_init())                  /* main.c: a new unit: SELECT turns the pages (BPM LOCK on) */
+        ui_prefs |= PREF_BPM_LOCK;
+#endif
     usb_settings_apply();
     lcd_init();
     draw_splash();                        /* main.c: the splash (ui_draw.c) */

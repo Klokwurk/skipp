@@ -1,43 +1,41 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments -->
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Skiff</title>
+<title>Install Skipp</title>
+<link rel="stylesheet" href="../../skipp.css">
+<link rel="icon" href="../../favicon.png">
 <style>
-  :root { --bg: #fff; --fg: #000; --dim: #777; }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --bg: #000; --fg: #fff; --dim: #888; }
-  }
-  :root[data-theme="dark"] { --bg: #000; --fg: #fff; --dim: #888; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-         font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
-  main { max-width: 520px; margin: 0 auto; padding: 48px 16px; }
-  h1 { font-size: 24px; font-weight: 600; margin: 0 0 24px; }
-  .lang { float: right; font-size: 13px; color: var(--dim); cursor: pointer; text-decoration: underline; background: none; padding: 0; color: var(--dim); }
+  canvas.sea { height: 190px; }
+  .sknav { padding-top: 14px; padding-bottom: 12px; }
+  main { max-width: 680px; margin: 0 auto; padding: 36px 20px 56px; }
+  h1 { font-size: 52px; margin: 0 0 22px !important; }
   p { margin: 0 0 16px; }
-  button { font: inherit; background: var(--fg); color: var(--bg); border: 0; padding: 8px 20px; cursor: pointer; }
-  button:disabled { opacity: .3; cursor: default; }
-  #status { margin-top: 16px; min-height: 1.6em; }
-  .small { color: var(--dim); font-size: 13px; }
-  progress { width: 100%; height: 4px; margin-top: 16px; }
-  pre { color: var(--dim); font-size: 12px; white-space: pre-wrap; margin-top: 16px; }
+  #status { margin-top: 16px; min-height: 1.6em; font: 700 21px/1.3 var(--sk-cond); color: var(--sk-value); }
+  progress { width: 100%; height: 10px; margin-top: 16px; appearance: none; border: 0; background: var(--sk-tile); accent-color: var(--sk-acc); }
+  progress::-webkit-progress-bar { background: var(--sk-tile); } progress::-webkit-progress-value { background: var(--sk-acc); }
+  summary { cursor: pointer; font: 700 20px/1.2 var(--sk-cond); margin: 0 0 14px; }
+  pre { color: var(--sk-label); font-size: 12px; white-space: pre-wrap; margin-top: 16px; }
 </style>
 </head>
-<body>
+<body class="sk">
+<nav class="sknav wrap" aria-label="Skipp"><a class="home" href="../../"><img src="../../logo.svg" alt="Skipp"></a><a href="./" aria-current="page">Install</a><a href="../editor/">Editor</a><a href="../../learn/">Learn</a><a href="../../try/">Try it</a></nav>
+<canvas class="sea" data-px="3" data-base="../../" aria-hidden="true"></canvas>
 <main>
-  <button class="lang" id="lang"></button>
-  <h1>Skiff</h1>
+  <h1>Install Skipp</h1>
   <p data-t="intro"></p>
   <p data-t="warn"></p>
   <p class="small" data-t="direct"></p>
-  <p class="small" data-t="beta"></p>
+  <p class="small"><span data-t="beta"></span> <a href="https://illuminus5.github.io/skiff/webapp/installer/" target="_blank" rel="noopener" style="color:inherit">Skiff installer</a></p>
   <p class="small"><span data-t="brick"></span>
     <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener" style="color:inherit">FM-1-transporter</a></p>
-  <p class="small"><span data-t="smk"></span>
-    <a href="https://github.com/illuminus5/skiff/blob/main/SMK37.md" target="_blank" rel="noopener" style="color:inherit">SMK37.md</a></p>
+  <div class="warnbox" id="untested" hidden>
+    <p><b data-t="untestedTitle"></b> <span data-t="untested"></span></p>
+    <p><label><input id="agree" type="checkbox"> <span data-t="agree"></span></label></p>
+  </div>
   <p><button id="go" disabled data-t="install"></button></p>
   <details style="margin-top:24px">
     <summary data-t="stockTitle"></summary>
@@ -53,95 +51,49 @@
   <pre id="log"></pre>
   <p><a href="../editor/" style="color:inherit" data-t="editor"></a></p>
   <p><a href="../../learn/" style="color:inherit" data-t="learn"></a></p>
-  <p class="small">Skiff by illuminus5, built on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener" style="color:inherit">Hügelton Instruments</a>, with its CrispyZebra waveforms, drum voices, Sample Pack and Fukiai icons (MIT).<br>
-    SMK-37 support after genkigenki's SMK-37 layer (GPL-3.0). Font: Barlow Condensed (The Barlow Project Authors, SIL OFL 1.1). DRUM-X: JIANT FM by juanjiant-bit (GPL-3.0). Samples: Versilian Studios VSCO-2 Community Edition and VCSL (CC0 1.0).<br>
+  <p class="small">Skipp is Jason's (Klokwurk) version of Skiff by illuminus5, built on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener" style="color:inherit">Hügelton Instruments</a>, with its CrispyZebra waveforms, drum voices, Sample Pack and Fukiai icons (MIT).<br>
+    USB sampler: skiff-hybrid by voxelobj (GPL-3.0). USB host code after Felucca's BSP and fm1-base (MPL-2.0). Font: Barlow Condensed (The Barlow Project Authors, SIL OFL 1.1). DRUM-X: JIANT FM by juanjiant-bit (GPL-3.0). Samples: Versilian Studios VSCO-2 Community Edition and VCSL (CC0 1.0).<br>
     FM6 engine: msfa from Dexed (Google Inc., Pascal Gauthier, Apache-2.0). The package also holds three JieLi AC79 SDK files, uboot.boot, cfg_tool.bin and eq_cfg_hw.bin (JieLi Technology, Apache-2.0). <a href="../../firmware/LICENSING.md" style="color:inherit">Licences</a>: <a href="../../firmware/LICENSE" style="color:inherit">GPL-3.0</a>, <a href="../../firmware/LICENSES/Apache-2.0.txt" style="color:inherit">Apache-2.0</a>, <a href="../../firmware/LICENSES/" style="color:inherit">all</a>.<br>
-    M-VAVE, FM-1 and SMK-37 are trademarks of their respective owners.<br>
-    <span data-t="license"></span> <a href="https://github.com/illuminus5/skiff" target="_blank" rel="noopener" style="color:inherit">github.com/illuminus5/skiff</a></p>
+    M-VAVE and FM-1 are trademarks of their respective owners.<br>
+    <span data-t="license"></span> <a href="https://github.com/Klokwurk/skipp" target="_blank" rel="noopener" style="color:inherit">github.com/Klokwurk/skipp</a></p>
 </main>
+<script src="../../sea.js"></script>
 <script type="module">
 /*LIB*/
 const $ = (id) => document.getElementById(id);
 const TEXT = {
-  ja: {
-    intro: "FM-1 または SMK-37 を USB で接続してください。（Chrome か Edge で使えます）",
-    warn: "書き込み中は USB を抜かず、電源も切らないでください。途中で切れても書き込みモードのまま残るので、挿し直す（電源を入れる）と続きから再開します。",
-    install: "インストール", other: "English",
-    editor: "エディタ（インストール後、パソコンから音色やシーケンスを編集）",
-    learn: "Learn Skiff（使い方ガイド。章ごとに解説動画つき・英語のみ）",
-    direct: "USB ケーブルはパソコンに直接つないでください。Probe や Transporter などの機材は不要です。",
-    brick: "FM-1 で万一インストールに失敗して起動しなくなった場合は、復旧に Transporter が必要です:",
-    smk: "SMK-37 Pro は Skiff に新しく対応した機種です。インストール前にバックアップと公式への戻し方をお読みください:",
-    beta: "Skiff はカスタムファームウェアです。不具合は GitHub で知らせてください。このカスタムファームウェアを使ったことで機器が壊れたり不具合が起きたりしても、作者は一切の責任を負いません。自己責任でお使いください。",
-    back: "M-VAVE から公式ファームウェア（FM-1 は Skiff の前に入っていた版で V15 か V16、SMK-37 Pro は V016）を取得し、未変更の FM-1.fwsc または SMK-37_Pro_016.fwsc を選んでください。M-VAVE のダウンロードページは現在 V16 です。V15 は M-VAVE の fm1_open リポジトリ（sdk/firmware/FM-1_015.fwsc）にあります。ファイルはこのブラウザ内で検証し、サーバーへ送りません。",
-    stockTitle: "公式ファームウェアに戻す", stockFile: "公式 FM-1.fwsc（V15 または V16）または SMK-37_Pro_016.fwsc", stockGo: "バックアップして公式ファームウェアへ戻す",
-    stockBackup: "現在の曲・保存曲・音色バンク・サンプル・設定を先に保存します。全体バックアップ非対応版は、Skiff を更新してから行ってください。復元は Skiff を再インストールしてエディタから行います。",
-    stockRecovery: "更新中断の再開：全体バックアップはすでにパソコンへ保存済み",
-    stockValid: "公式ファームウェアを確認しました: ", stockConfirm: "全体バックアップファイルをパソコンに保存できましたか？ 続けると公式ファームウェアへ戻します。Skiff の曲は公式ファームウェアでは開けません。",
-    stockNeedBackup: "書き込みモードからはバックアップできません。保存済みバックアップがある場合だけ、更新中断の再開にチェックしてください。",
-    stockUnsupported: "このファームウェアは Skiff の全体バックアップを作れません。古い Skiff なら先に最新版をインストールしてください。他のファームウェアから戻すには M-VAVE のアップデーターを使ってください。",
-    stockIsStock: "この機器はすでにその公式ファームウェアです。",
-    stockNotSkiff: "この機器は Skiff ではないため、バックアップする Skiff の曲はありません。他のファームウェアから戻すには M-VAVE のアップデーターを使ってください。機器の報告: ",
-    saved20: "Skiff 2.0 は、それより前のファームウェアで保存したデータをそのままでは開けません。先にこの機器の全体バックアップをこのパソコンに保存しました（Skiff-backup-....json）。これが元に戻す方法です: 今のファームウェアを入れ直し、エディタで復元します。Skiff 2.0 をインストールしますか？",
-    converting: "前のファームウェアで保存したデータを 2.0 用に変換中 ",
-    converted: "完了。前のファームウェアで保存したデータを 2.0 用に変換しました（下に一覧）。",
-    asIs: "完了。この機器のデータはそのまま 2.0 で開けます。",
-    convertedPart: "完了しましたが、前のファームウェアで保存したデータの一部はそのままです（下に一覧）。本体では OLD FORMAT と表示されます。空きパターンが足りなかったプロジェクトは、SAVE > PATTERNS で空けてからエディタでバックアップし、それを復元すると変換されます。",
-    convertFailed: "インストールは完了しましたが、前のデータの変換に失敗しました。保存したバックアップをエディタで復元してください（復元時に変換されます）。",
-    stockWrongModel: "選んだファイルは、接続している機器とは別の機種用です。",
-    stockSkiffOld: "書き込みはしていません。この Skiff はその公式版にまだ対応していません。最新の Skiff をインストールしてから、公式ファームウェアに戻してください。",
-    stockNeedsV16: "書き込みはしていません。この FM-1 の起動部は V16 のものです（Skiff の前は V16 でした）。戻せるのは V16 です。M-VAVE の現在の FM-1.fwsc（V16）を選んでください。（M-Flasher で m-bootloader を入れた FM-1 の起動部は V15 のものでも V16 のものでもありません。先に M-Flasher で純正のブートローダーに戻してください。）",
-    stockNeedsV15: "書き込みはしていません。この FM-1 の起動部は V15 のものです（Skiff の前は V15 でした）。戻せるのは V15 です。M-VAVE の fm1_open リポジトリ（sdk/firmware）の FM-1_015.fwsc を選んでください。その後 M-VAVE の M-UPGRADE で V16 にできます。（M-Flasher で m-bootloader を入れた FM-1 の起動部は V15 のものでも V16 のものでもありません。先に M-Flasher で純正のブートローダーに戻してください。）",
-    stockSmkHead: "書き込みはしていません。Skiff はそのまま使えます。このキーボードの起動部は V016 のものではありません（別の版で出荷されたか、Skiff の前のファームウェアが書き換えました）。そのため V016 には戻せません。Skiff が動いている間は、M-VAVE のアップデーターでも同じ確認で止まります。Skiff の前に何が入っていたかを、Skiff の GitHub で教えてください。",
-    backup: "全体バックアップ保存中 ", stockError: "公式ファイルを確認できません: ",
-    nomidi: "このブラウザでは使えません。Chrome か Edge で開いてください。", loadfail: "読み込めませんでした: ",
-    start: "開始します", verify: "確認中", loader: "書き込みモードに切り替え中", write: "書き込み中",
-    reboot: "再起動中", done: "完了しました", stopped: "途中で止まりました。USB を挿し直してもう一度押してください。",
-    dropped: "接続が切れました。書き込みモードのまま残っています。USB を挿し直す（または電源を入れる）と続きから再開します。待機中…",
-    resume: "書き込みを再開しています。試行 ",
-    error: "エラー: ",
-    denied: "MIDI（SysEx）の使用が許可されませんでした。アドレスバーのサイト設定で MIDI を許可して、もう一度押してください。",
-    notfound: "FM-1 / SMK-37 が見つかりません。USB ケーブル（データ通信用か）を確かめ、MIDI を使う他のアプリを閉じてから、もう一度押してください。",
-    model: "接続されている機器は、このファイルの機種ではありません。",
-    nopkg: "この機器向けの Skiff はありません。機器の報告: ",
-    needV016: "この SMK-37 は V016 より古い M-VAVE 公式ファームウェアです。先に M-VAVE のアップデーター（M-UPGRADE）で V016 に更新してから、Skiff をインストールしてください。機器の報告: ",
-    lost: "USB の接続が切れました。挿し直してもう一度押してください。",
-    noloader: "書き込みモードの機器が見つかりません。USB をハブや USB 共有ソフトを通さずパソコンに直接挿し直して、もう一度押してください（終わるまで書き込みモードのままです）。",
-    noreturn: "機器が戻ってきません。電源を入れ直してください。",
-    mismatch: "書き込みは終わりましたが、機器が別のバージョンを報告しています: ",
-    badpkg: "インストールするファイルが壊れています。ページを再読み込みしてください。",
-    leave: "書き込み中です。ページを閉じないでください。",
-    license: "GPL-3.0、無保証。ソース:",
-  },
   en: {
-    intro: "Connect the FM-1 or SMK-37 by USB. (Works in Chrome or Edge.)",
+    intro: "Charge the FM-1 fully, switch it on and connect it to a computer by USB. This page works in Chrome or Edge.",
     warn: "Keep it plugged in and switched on while it writes. If the cable or the power is cut, it stays in update mode: plug it back in (or switch it on) and the install carries on.",
-    install: "Install", other: "日本語",
-    editor: "Editor (after installing: edit sounds and sequences from the computer)",
-    learn: "Learn Skiff (the manual, with a video for every chapter)",
-    direct: "Connect the USB cable directly to the computer. No probe or Transporter is needed.",
+    install: "Install Skipp",
+    editor: "Editor (after installing: edit sounds, steps and variations from the computer)",
+    untestedTitle: "Test version.", untested: "This build has passed its tests on a computer but has not yet run on a real FM-1. An install that goes wrong could leave the unit needing a recovery cable (below).",
+    agree: "I understand, and I have a way to recover the unit if it stops starting.",
+    savedBackup: "A complete backup of this unit was saved to this computer (Skipp-backup-....json). Check that the file is there, then press OK to install Skipp.",
+    noBackup: "This unit runs firmware that can't give a complete backup, so nothing on it has been saved. Install Skipp anyway?",
+    learn: "Learn Skipp (the manual)",
+    direct: "Connect the USB cable directly to the computer, not through a hub.",
     brick: "If an install fails on an FM-1 and it no longer starts, recovering it needs a Transporter:",
-    smk: "The SMK-37 Pro is new to Skiff. Before installing, read about the backup and the way back to stock:",
-    beta: "Skiff is custom firmware; please report problems on GitHub. The author accepts no responsibility if your keyboard is damaged or misbehaves because of this custom firmware. Use it at your own risk.",
-    back: "Get the official firmware from M-VAVE (FM-1: the version it had before Skiff, V15 or V16; SMK-37 Pro: V016) and select the unmodified FM-1.fwsc or SMK-37_Pro_016.fwsc. M-VAVE's download page now has V16; V15 is in M-VAVE's fm1_open repository (sdk/firmware/FM-1_015.fwsc). The browser validates it locally; it is not sent to a server.",
-    stockTitle: "Return to the official firmware", stockFile: "Official FM-1.fwsc (V15 or V16) or SMK-37_Pro_016.fwsc", stockGo: "Back up and return to the official firmware",
-    stockBackup: "Current music, saved music, sound banks, samples and settings are saved first. Older firmware needs a Skiff update for complete backups. To restore an archive later, reinstall Skiff and use the editor.",
+    beta: "Skipp is custom firmware, without warranty: you install it at your own risk. Before it writes anything over Skiff or an earlier Skipp, this page saves a complete backup of your music to this computer. To go back to Skiff at any time, use the Skiff installer.",
+    back: "Get the official firmware from M-VAVE (the version the FM-1 had before Skiff or Skipp, V15 or V16) and select the unmodified FM-1.fwsc. M-VAVE's download page now has V16; V15 is in M-VAVE's fm1_open repository (sdk/firmware/FM-1_015.fwsc). The browser checks the file locally; it is not sent to a server.",
+    stockTitle: "Return to the official firmware", stockFile: "Official FM-1.fwsc (V15 or V16)", stockGo: "Back up and return to the official firmware",
+    stockBackup: "Current music, saved music, sound banks, samples and settings are saved to this computer first. To use that backup later, install Skipp or Skiff again and restore it in the editor.",
     stockRecovery: "Resume an interrupted update: I already saved a complete backup to this computer",
-    stockValid: "Official firmware verified: ", stockConfirm: "Has the complete backup file been saved to this computer? Continue to return to the official firmware. The official firmware cannot open Skiff music.",
+    stockValid: "Official firmware verified: ", stockConfirm: "Has the complete backup file been saved to this computer? Continue to return to the official firmware. The official firmware cannot open Skipp music.",
     stockNeedBackup: "An update loader cannot export a backup. Only select resume if you already saved a complete backup.",
-    stockUnsupported: "This firmware cannot make a complete Skiff backup. An older Skiff: install the current Skiff first. Another firmware: return with M-VAVE's updater.",
+    stockUnsupported: "This firmware cannot make a complete backup. An older Skiff: install the current one first. Another firmware: return with M-VAVE's updater.",
     stockIsStock: "This keyboard already runs that official firmware.",
-    stockNotSkiff: "This keyboard is not running Skiff, so there is no Skiff music to back up. To return from another firmware, use M-VAVE's updater. It reports: ",
-    saved20: "Skiff 2.0 opens nothing that firmware before it saves: a complete backup of this unit was saved to this computer first (Skiff-backup-....json). It is the way back: install your firmware of now, then restore it in the editor. Install Skiff 2.0?",
-    converting: "Converting what the firmware before saved, for 2.0 ",
-    converted: "Done. What the firmware before saved was converted for 2.0 (the list below).",
-    asIs: "Done. Everything this unit had opens in 2.0 as it is.",
+    stockNotSkiff: "This keyboard is not running Skipp or Skiff, so there is no music to back up. To return from another firmware, use M-VAVE's updater. It reports: ",
+    saved20: "This unit runs firmware from before Skiff 2.0. A complete backup was saved to this computer first (Skipp-backup-....json): it is the way back. After the install, what Skipp can't read is converted. Install Skipp?",
+    converting: "Converting what the firmware before saved ",
+    converted: "Done. What the firmware before saved was converted (the list below).",
+    asIs: "Done. Everything this unit had opens as it is.",
     convertedPart: "Done, but some of what the firmware before saved stays as it was (the list below): the unit shows it as OLD FORMAT. A project no free pattern could take converts once you free some (SAVE > PATTERNS), take a backup in the editor and restore it.",
     convertFailed: "Installed, but converting what the firmware before saved failed: restore the saved backup in the editor, which converts it. ",
     stockWrongModel: "The selected file is for another model than the connected keyboard.",
-    stockSkiffOld: "Nothing was written. This Skiff can't take that official version yet: install the current Skiff first, then return to the official firmware.",
-    stockNeedsV16: "Nothing was written. This FM-1's start-up part is V16's (it ran V16 before Skiff), so its way back is V16: select M-VAVE's current FM-1.fwsc (V16). (After M-Flasher's m-bootloader, the start-up part is neither V15's nor V16's: put the stock bootloader back with M-Flasher first.)",
-    stockNeedsV15: "Nothing was written. This FM-1's start-up part is V15's (it ran V15 before Skiff), so its way back is V15: select FM-1_015.fwsc from M-VAVE's fm1_open repository (sdk/firmware). M-VAVE's M-UPGRADE can take it to V16 afterwards. (After M-Flasher's m-bootloader, the start-up part is neither V15's nor V16's: put the stock bootloader back with M-Flasher first.)",
+    stockSkiffOld: "Nothing was written. The firmware on this unit can't take that official version yet: install the current Skipp first, then return to the official firmware.",
+    stockNeedsV16: "Nothing was written. This FM-1's start-up part is V16's (it ran V16 before), so its way back is V16: select M-VAVE's current FM-1.fwsc (V16). (After M-Flasher's m-bootloader, the start-up part is neither V15's nor V16's: put the stock bootloader back with M-Flasher first.)",
+    stockNeedsV15: "Nothing was written. This FM-1's start-up part is V15's (it ran V15 before), so its way back is V15: select FM-1_015.fwsc from M-VAVE's fm1_open repository (sdk/firmware). M-VAVE's M-UPGRADE can take it to V16 afterwards. (After M-Flasher's m-bootloader, the start-up part is neither V15's nor V16's: put the stock bootloader back with M-Flasher first.)",
     stockSmkHead: "Nothing was written, and Skiff runs as before. This keyboard's start-up part is not V016's (it came with another, or a firmware before Skiff rewrote it), so V016 can't go back on it; while Skiff runs, M-VAVE's own updaters stop at the same check. Please tell us on Skiff's GitHub what the keyboard ran before Skiff.",
     backup: "Saving complete backup ", stockError: "Cannot validate official firmware: ",
     nomidi: "This browser cannot do it. Open the page in Chrome or Edge.", loadfail: "Could not load: ",
@@ -151,9 +103,9 @@ const TEXT = {
     resume: "Resuming the write, try ",
     error: "Error: ",
     denied: "MIDI (SysEx) access was not allowed. Allow MIDI in the site settings (address bar) and press Install again.",
-    notfound: "No FM-1 or SMK-37 found. Check the USB cable (a data cable), close other apps that use MIDI, and press Install again.",
+    notfound: "No FM-1 found. Check the USB cable (a data cable), close other apps and pages that use MIDI, and press Install again.",
     model: "The connected keyboard is not the model this file is for.",
-    nopkg: "There is no Skiff for this keyboard. It reports: ",
+    nopkg: "Skipp is made for the FM-1 only. This keyboard reports: ",
     needV016: "This SMK-37 runs M-VAVE's firmware older than V016. Update it to V016 with M-VAVE's own updater (M-UPGRADE) first, then install Skiff. It reports: ",
     lost: "The USB connection was lost. Replug it and press Install again.",
     noloader: "The keyboard in update mode was not found. Replug the USB cable straight into the computer (not through a hub or USB-sharing software) and press Install again (it stays in update mode until it is finished).",
@@ -164,16 +116,14 @@ const TEXT = {
     license: "GPL-3.0, no warranty. Source:",
   },
 };
-let lang = (navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";
+const lang = "en";
 const t = (k) => TEXT[lang][k];
 let lastKey = null, lastArg = "";
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
-  $("lang").textContent = t("other");
   if (lastKey) $("status").textContent = t(lastKey) + lastArg;
 }
-$("lang").addEventListener("click", () => { lang = lang === "ja" ? "en" : "ja"; applyLang(); });
 applyLang();
 const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; };
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
@@ -184,11 +134,12 @@ const packages = meta.packages || [{ product: meta.product, pkg: meta.pkg }];
 const images = new Map();             // product -> logical image, loaded on first use
 
 let writing = false, stock = null, stockFileEpoch = 0;
-const lockInstaller = (on) => { writing = on; $("go").disabled = on || !navigator.requestMIDIAccess; $("stock-go").disabled = on || !stock; $("stock-file").disabled = on; $("stock-recovery").disabled = on; };
+const lockInstaller = (on) => { writing = on; $("go").disabled = on || !navigator.requestMIDIAccess || (!!meta.untested && !$("agree").checked); $("stock-go").disabled = on || !stock; $("stock-file").disabled = on; $("stock-recovery").disabled = on; };
+$("agree").addEventListener("change", () => lockInstaller(writing));
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = t("leave"); } });
 
 if (!navigator.requestMIDIAccess) sayK("nomidi");
-else { say(`Skiff ${meta.version}`); $("go").disabled = false; }
+else { say(`Skipp ${meta.label}`); $("untested").hidden = !meta.untested; lockInstaller(false); }
 
 async function imageFor(entry) {
   if (images.has(entry.product)) return images.get(entry.product);
@@ -233,9 +184,9 @@ $("go").addEventListener("click", async () => {
     if (IS_OTA(dev.id)) { sayK((await up.resume(image, step, entry.product)) ? "done" : "stopped"); return; }
     const model = entry.product.split("_")[0];
     const archive = await backupBefore(up, model);   // ((2.0) over firmware before it: the backup first, the way back)
-    if (archive && !confirm(t("saved20"))) return;
+    if (archive && !confirm(t(archive === "none" ? "noBackup" : isOld(archive) ? "saved20" : "savedBackup"))) { say(`Skipp ${meta.label}`); return; }
     await up.install(image, entry.product, step);
-    if (archive) await convertAfter(up, model, archive);
+    if (archive && archive !== "none" && isOld(archive)) await convertAfter(up, model, archive);
   } catch (e) {
     if (e && e.code && TEXT[lang][e.code]) sayK(e.code, e.detail || (e.code === "loadfail" ? e.message : ""));
     else sayK("error", e && e.message);
@@ -255,7 +206,7 @@ $("stock-file").addEventListener("change", async () => {
 });
 function saveArchive(archive) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], {type:"application/json"}));
-  const a = document.createElement("a"); a.href = url; a.download = `Skiff-backup-${new Date().toISOString().slice(0,10)}.json`;
+  const a = document.createElement("a"); a.href = url; a.download = `Skipp-backup-${new Date().toISOString().slice(0,10)}.json`;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 // ((Skiff 2.0, Tier B: design/TIER_B.md 10) installing 2.0 over firmware before it that answers complete backups (Skiff,
@@ -263,8 +214,8 @@ function saveArchive(archive) {
 // written); after the install, what 2.0 can't read converted (web/conv/conv.js) and only that written back. Other
 // firmware (stock, JIANT: nothing of Skiff's to convert) installs as before
 const major = (v) => +(/(\d+)\.\d/.exec(v || "") || [0, 0])[1];
+const isOld = (archive) => major(readBackup(archive).firmware || archive.firmware) < 2;   // (what Skipp reads as it is: 2.0 on)
 async function backupBefore(up, model) {
-  if (major(meta.version) < 2) return null;
   const device = await up.find((id) => !IS_OTA(id) && sameModel(id.model, model));
   if (!device) return null;
   const input = device.link.input, output = device.link.output; device.link.close();
@@ -274,7 +225,7 @@ async function backupBefore(up, model) {
     try { reply = await link.request([1, []]); }
     catch (e) { if (e.code === "timeout") return null; throw e; }
     const info = archiveInfo(reply);
-    if (!info.supported || major(info.version) >= 2) return null;
+    if (!info.supported) return "none";                /* (Skipp: every install over Skiff or Skipp is backed up first) */
     const archive = await captureBackup((r, o) => link.request(r, o), info.version,
       (done, total) => sayK("backup", `${Math.round(done / Math.max(1, total) * 100)}%`));
     saveArchive(archive);

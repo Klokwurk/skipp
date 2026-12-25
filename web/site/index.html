@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skipp, firmware for the FM-1</title>
+<meta name="description" content="Skipp is Jason's version of Skiff for the M-VAVE FM-1: pattern variations in two presses, finer note moves, and sampling over USB. Installer, editor and manual.">
+<meta name="theme-color" content="#001018">
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="skipp.css">
+<style>
+  .top { position: absolute; left: 0; right: 0; z-index: 2; padding-top: 14px; }
+  .sknav .home img { height: 44px; }
+  header canvas.sea { height: min(68vh, 560px); }
+  .say { padding: 44px 0 20px; }
+  .say h1 { font-size: clamp(42px, 6.4vw, 76px); max-width: 15em; text-wrap: balance; }
+  .say p { max-width: 39em; font-size: 19px; color: var(--sk-label); margin: 18px 0 24px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .sk h2 { font-size: 40px; margin: 0 0 22px; }
+  section { padding: 52px 0 8px; }
+  .new { display: grid; gap: 0; }
+  .new div { display: grid; grid-template-columns: 240px minmax(0, 1fr) 160px; gap: 6px 28px; align-items: start; padding: 22px 0; border-top: 2px solid var(--c); }
+  .sk .new h3 { font-size: 29px; color: var(--c); }
+  .new p { margin: 0; max-width: 38em; }
+  .new img { width: 160px; height: 160px; image-rendering: pixelated; }
+  .get { background: var(--sk-tile); padding: 24px; }
+  .get p { margin: 0 0 14px; max-width: 44em; } .get p:last-child { margin: 0; }
+  code { font-size: 13px; overflow-wrap: anywhere; }
+  footer { margin-top: 56px; padding: 26px 0 48px; border-top: 1px solid var(--sk-line); }
+  @media (max-width: 760px) { .new div { grid-template-columns: minmax(0, 1fr); } header canvas.sea { height: 52vh; } .sknav { gap: 4px 16px; } .sknav .home { width: 100%; } }
+</style>
+</head>
+<body class="sk">
+<header>
+  <div class="top"><nav class="sknav wrap" aria-label="Skipp"><a class="home" href="./" aria-label="Skipp"><img src="logo.svg" alt="Skipp"></a><a href="webapp/installer/">Install</a><a href="webapp/editor/">Editor</a><a href="learn/">Learn</a><a href="try/">Try it</a></nav></div>
+  <canvas class="sea" data-px="4" role="img" aria-label="Six waves, one for each track, rolling toward a setting sun"></canvas>
+</header>
+<main class="wrap">
+  <div class="say">
+    <h1>Gather sounds out there. Shape them on the FM-1.</h1>
+    <p>Skipp is firmware for the M-VAVE FM-1, a pocket groovebox with six tracks. It is Jason's version of Skiff, made for
+      catching a loop, trying another take on it straight away, and keeping the ones you like.</p>
+    <div class="row"><a class="btn" href="webapp/installer/">Install Skipp {{RELEASE}}</a><a class="btn quiet" href="try/">Try it in the browser</a></div>
+  </div>
+  <!--UNTESTED--><div class="warnbox" style="margin-top:24px"><p><b>Test version.</b> Skipp {{RELEASE}} passes its tests on a computer but has not yet run on a real FM-1. Install it only if you can recover the unit.</p></div><!--/UNTESTED-->
+
+  <section aria-labelledby="new"><h2 id="new">What Skipp adds to Skiff</h2>
+    <div class="new">
+      <div style="--c: var(--sk-t1)"><h3>Variations</h3><p>While a loop plays, hold ARP and tap an empty white key: the loop is copied there and
+        plays on, ready to change. Up to 16 a track, and one key goes back. It takes the place of Skiff's song page. <a href="learn/#song">How</a></p><img src="learn/img/song/more.png" alt="" loading="lazy" width="160" height="160"></div>
+      <div style="--c: var(--sk-t2)"><h3>Finer notes</h3><p>Choose how far one click moves a note's start and its length: from 1/64 of a step to a whole bar. <a href="learn/#note-moves">How</a></p><img src="learn/img/steps/skipp-fine.png" alt="" loading="lazy" width="160" height="160"></div>
+      <div style="--c: var(--sk-t3)"><h3>Sampling over USB</h3><p>Record a phone or a computer, or load a WAV from a thumb drive, trim it, and keep it in one of three banks. <a href="learn/#sampling">How</a></p><img src="learn/img/sampling/recorder.png" alt="" loading="lazy" width="160" height="160"></div>
+      <div style="--c: var(--sk-t4)"><h3>Start and end, live</h3><p>Move where a sample starts and ends while the pattern runs. The recording itself stays whole. <a href="learn/#sampling/tone">How</a></p><img src="learn/img/sampling/tone.png" alt="" loading="lazy" width="160" height="160"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="files"><h2 id="files">Files</h2>
+    <div class="get">
+      <p>Firmware: <a href="{{PKG}}" download>Skipp {{LABEL}}</a><br><span class="small">SHA-256 <code>{{SHA256}}</code></span></p>
+      <p>Loops: <a href="library/skipp-library.zip" download>BREAK and FUNK</a>, two drum loops for SLICE. Skipp leaves them out of the firmware to make room; put one in a user bank from the editor or a thumb drive.</p>
+      <p>Source: <a href="https://github.com/Klokwurk/skipp">github.com/Klokwurk/skipp</a> (GPL-3.0)</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="away"><h2 id="away">Take it with you</h2>
+    <p style="max-width:42em">Keep the editor, the manual, Try Skipp and the installer in this browser, and they open without a connection. The videos still need one.</p>
+    <p><button id="keep" type="button">Keep for offline use</button></p>
+    <p id="kept" class="small" role="status"></p>
+  </section>
+</main>
+<footer><div class="wrap small">
+  Skipp is based on <a href="https://github.com/illuminus5/skiff">Skiff</a> by illuminus5, which is built on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita, Hügelton Instruments.
+  USB sampling after <a href="https://github.com/voxelobj/skiff-hybrid">skiff-hybrid</a> by voxelobj; note fixes by rpekarsky.
+  <a href="firmware/LICENSING.md">All licences</a>. Free and without warranty. M-VAVE and FM-1 are trademarks of their owners; Skipp is not affiliated with them.
+</div></footer>
+<script src="sea.js"></script>
+<script>
+"use strict";
+(async () => {
+  const b = document.getElementById("keep"), out = document.getElementById("kept");
+  if (!("serviceWorker" in navigator)) { b.disabled = true; out.textContent = "This browser can't keep the site."; return; }
+  const reg = navigator.serviceWorker.register("sw.js");
+  reg.catch(() => {});
+  if ((await caches.keys()).some((k) => k.startsWith("skipp-"))) { b.textContent = "Keep it again"; out.textContent = "Kept in this browser."; }
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    try {
+      await reg;
+      const sw = (await navigator.serviceWorker.ready).active, ch = new MessageChannel();
+      ch.port1.onmessage = ({ data: m }) => {
+        if (m.n) { out.textContent = `Keeping ${m.n} of ${m.of} files`; return; }
+        out.textContent = m.done ? "Kept in this browser. It opens without a connection now." : `Not kept: ${m.error}. Check the connection and try again.`;
+        b.disabled = false; b.textContent = "Keep it again";
+      };
+      sw.postMessage("keep", [ch.port2]);
+    } catch (e) { out.textContent = `Not kept: ${e.message}`; b.disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>

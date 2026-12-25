@@ -205,7 +205,7 @@ async function editorMock() {
   const names = [];
   for (let e = 0; e < info.nengines; e++) names.push(E.parse[E.CMD.NAMES](await rq(E.req.names(e))).names);
   let prefs = await E.readDevicePreferences(rq, info, names);
-  ok(info.uiCaps === 25 && prefs.palettes.length === 6 && prefs.palettes[0] === "SKIFF" && prefs.palettes[1] === "HI-CON" && prefs.palettes[2] === "PAPER" && prefs.palettes[3] === "CRYPT" && prefs.palettes[4] === "NEON" && prefs.palettes[5] === "QUARK",
+  ok(info.uiCaps === 25 && prefs.palettes.length === 6 && prefs.palettes[0] === "SKIPP" && prefs.palettes[1] === "HI-CON" && prefs.palettes[2] === "PAPER" && prefs.palettes[3] === "CRYPT" && prefs.palettes[4] === "NEON" && prefs.palettes[5] === "QUARK",
      "editor: preference capabilities (palette, favorites, (#27) COLORS) and palette names");
   const pal = E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 2)));
   ok(pal.rc === 0 && pal.palette === 2, "editor: display preference 0 (palette) round trip");
@@ -2369,8 +2369,8 @@ async function updater() {
      && stockRefusal("SMK-37 Pro_016", stopped(4, "lost")) === null && stockRefusal("Other_016", stopped(4)) === null,
     "installer: (2.0.3, #64) an SMK-37 whose start-up part is not V016's is told so (nothing written), not to replug");
   const pkgPage = readFileSync(join(HERE, "index_pkg.html"), "utf8");   // (#156) m-bootloader's start-up part: neither
-  ok(["stockNeedsV16", "stockNeedsV15"].every((k) => (pkgPage.match(new RegExp(`${k}: "[^"]*M-Flasher[^"]*"`, "g")) || []).length === 2),
-    "installer: (#156) both FM-1 start-up messages, Japanese and English, say to put the stock bootloader back after M-Flasher's m-bootloader");
+  ok(["stockNeedsV16", "stockNeedsV15"].every((k) => (pkgPage.match(new RegExp(`${k}: "[^"]*M-Flasher[^"]*"`, "g")) || []).length === 1),   // (Skipp's installer: English)
+    "installer: (#156) both FM-1 start-up messages say to put the stock bootloader back after M-Flasher's m-bootloader");
 }
 
 await editorMock();

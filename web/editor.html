@@ -2,13 +2,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments -->
 <!-- Sample input recording and waveform trimming adapted from Andrea (@andreahaku), PR #29.
-     Skiff's web editor (after Felucca's). One file, no libraries. Protocol: EDITOR_PROTOCOL.md.
+     Skipp's web editor: Skiff's (after Felucca's), with Skipp's VARIATIONS, note ends and library loops. One file, no libraries. Protocol: EDITOR_PROTOCOL.md.
      Add ?mock=1 to the URL to use a built-in simulated device. -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Skiff Editor</title>
+<title>Skipp Editor</title>
 <style>
   /* Fukiai: Hügelton Instruments' icon font (MIT, FUKIAI-LICENSE.txt). Icons are text in .ic spans;
      they stay hidden until the face has loaded (html.fk), so a missing font never shows boxes. */
@@ -23,16 +23,14 @@
                font-display: swap; }
   @font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Bold.ttf") format("truetype"); font-weight: 700;
                font-display: swap; }
-  :root { --t1: #ff5a36; --t2: #22c3b4; --t3: #ffbf00; --t4: #9580ff; --t5: #ff6fae; --t6: #a3e635; --trk: var(--t1);
-          --on-trk: #111111; --head: var(--fg);
+  /* (Skipp) the page's own look is the unit's SKIPP theme, whatever the system's; PAPER is the light one */
+  :root { --t1: #ff7a59; --t2: #2dd4bf; --t3: #facc50; --t4: #60b0ff; --t5: #e88cdc; --t6: #b2e86e; --trk: var(--t1);
+          --on-trk: #001018; --head: #ffd683;
+          --bg: #001018; --tile: #082431; --raise: #203c4a; --hover: #2f5161; --fg: #f6faf6; --dim: #acb6b4; --line: #7c8f97;
+          --rec: #ff6466; --txmix: 100%; color-scheme: dark; }
+  :root[data-theme="light"] { --head: var(--fg); --on-trk: #111111;
           --bg: #f4efe4; --tile: #e6dfd0; --raise: #d7cdb9; --hover: #c9bea7; --fg: #221e18; --dim: #5f574a; --line: #857a66;
           --rec: #be1828; --txmix: 62%; color-scheme: light; }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --bg: #0c0c0c; --tile: #1e1e1e; --raise: #2c2c2c; --hover: #3a3a3a; --fg: #ffffff;
-      --dim: #8c8c8c; --line: #6e6e6e; --rec: #ff4848; --txmix: 100%; color-scheme: dark; }
-  }
-  :root[data-theme="dark"] { --bg: #0c0c0c; --tile: #1e1e1e; --raise: #2c2c2c; --hover: #3a3a3a; --fg: #ffffff; --dim: #8c8c8c;
-    --line: #6e6e6e; --rec: #ff4848; --txmix: 100%; color-scheme: dark; }
   /* (Skiff) the unit's THEME CRYPT: its dark and stone, bone text, amber headings */
   :root[data-theme="crypt"] { --bg: #0a0705; --tile: #221810; --raise: #33251a; --hover: #45321f; --fg: #ecd6ac; --dim: #9a8868;
     --line: #6e5a42; --rec: #e85842; --txmix: 100%; --head: #ffb020; color-scheme: dark;
@@ -52,6 +50,7 @@
   body { margin: 0; background: var(--bg); color: var(--fg);
          font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
          font-variant-numeric: tabular-nums; }
+  .wide { overflow-x: auto; }
   main { max-width: 1100px; margin: 0 auto; padding: 16px; }
   h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
   h2 { font-size: 13px; font-weight: 600; margin: 0 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--fg); }
@@ -390,8 +389,8 @@
 <body>
 <main>
   <button class="lang" id="lang"></button>
-  <h1>Skiff Editor</h1>
-  <p class="dim"><a href="../installer/" style="color:inherit" data-t="installer"></a></p>
+  <h1>Skipp Editor</h1>
+  <p class="dim"><a href="../installer/" style="color:inherit" data-t="installer"></a> · <a href="../../learn/" style="color:inherit">Learn Skipp</a> · <a href="../../try/" style="color:inherit">Try Skipp</a></p>
   <!-- always visible: connection, version, sync mode, the tabs and (Sound / Sequencer / Tracks) the track selector -->
   <header class="top">
     <div class="bar">
@@ -494,12 +493,12 @@
     <p class="dim" data-t="savedHelp"></p>
     <div class="group" id="sg-lists" hidden>
       <h2 data-t="sgLists" data-ic="control_arrow_loop"></h2>
-      <p class="bar"><label><span data-t="sgSong"></span> <select id="sgsong"><option value="0">OFF</option>
+      <p class="bar"><label id="sgsongbox"><span data-t="sgSong"></span> <select id="sgsong"><option value="0">OFF</option>
           <option value="1">ON</option><option value="2">ONCE</option></select></label>
         <label><span data-t="sgLaunch"></span> <select id="sglaunch"><option value="0">LOOP</option><option value="1">BAR</option>
           <option value="2">BEAT</option><option value="3">NOW</option></select></label>
         <button id="sgcancel" data-t="sgCancel"></button></p>
-      <div id="sglists"></div>
+      <div id="sglists" class="wide"></div>
       <p class="dim" id="sgapc" data-t="sgApc" hidden></p>
       <p class="bar" id="sgentry"></p>
     </div>
@@ -633,7 +632,7 @@
     </div>
   </section>
 
-  <footer>Skiff by illuminus5 (<a href="https://github.com/illuminus5/skiff" target="_blank" rel="noopener">github.com/illuminus5/skiff</a>), built on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0.<br>
+  <footer>Skipp is Jason's (Klokwurk) version of Skiff by illuminus5 (<a href="https://github.com/illuminus5/skiff" target="_blank" rel="noopener">github.com/illuminus5/skiff</a>), built on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0.<br>
     <span data-t="foot"></span> M-VAVE and FM-1 are trademarks of their respective owners.<br>
     <a href="FUKIAI-LICENSE.txt" data-t="iconsCredit"></a></footer>
 </main>
@@ -664,7 +663,7 @@ const F = { INT: 0, PCT: 1, BIPCT: 2, TIME: 3, LFOHZ: 4, CUTOFF: 5, DB: 6, SEMI:
    no theme of the device's warns). After Felucca 1.6's custom palette (palette.js, Leo Kuroshita) */
 const PAL_ROLES = ["BG", "SURF", "TEXT", "THEME", "ACCENT", "T1", "T2", "T3", "T4", "T5", "T6"];
 const PAL_BUILTIN = [
-  ["SKIFF", 0x0841, 0x18c3, 0xffdf, 0xffdf, 0xffdf, 0xfac6, 0x2616, 0xfde0, 0x941f, 0xfb75, 0xa726],
+  ["SKIPP", 0x0083, 0x0926, 0xf7de, 0xfeb0, 0xfdc9, 0xfbcb, 0x2eb7, 0xfe6a, 0x659f, 0xec7b, 0xb74d],
   ["HI-CON", 0x0000, 0x2945, 0xffdf, 0xff40, 0x073f, 0xff40, 0xff40, 0xff40, 0xff40, 0xff40, 0xff40],
   ["PAPER", 0xf77c, 0xe6d9, 0x20e3, 0x0aa8, 0xa9c1, 0x0aa8, 0x0aa8, 0x0aa8, 0x0aa8, 0x0aa8, 0x0aa8],
   ["CRYPT", 0x0820, 0x20c2, 0xeeb5, 0xfd84, 0xfeef, 0xeb66, 0xf5a7, 0xde74, 0xeac8, 0xad6b, 0xcc36],
@@ -2702,7 +2701,7 @@ function makeMockDevice(opt = {}) {
     uiCaps: opt.legacy || opt.v3 || opt.v5 ? 0 : opt.uiCaps ?? 25,   /* ((Skiff #27) 16: COLORS) */
     custom: { flags: 0, look: 0, c: new Array(11).fill(0), preview: null },   /* ((Skiff #27) THEME CUSTOM's set) */
     palette: 0, font: 0, monitor: 0, filter: 0, bankSig: 0,
-    palettes: ["SKIFF", "HI-CON", "PAPER", "CRYPT", "NEON", "QUARK"],   // (Skiff, R1) THEME: the device's list (tools/gen_ui_palettes.py)
+    palettes: ["SKIPP", "HI-CON", "PAPER", "CRYPT", "NEON", "QUARK"],   // (Skiff, R1) THEME: the device's list (tools/gen_ui_palettes.py)
     favorites: Array.from({ length: ENG.length + 1 }, () => []),
     watch: false, v4: false, lastReq: 0,
   };
@@ -3191,7 +3190,7 @@ function makeMockDevice(opt = {}) {
         break;
       }
       case CMD.INFO:
-        s(opt.legacy ? "FELUCCA 0.4 BETA (MOCK)" : "SKIFF (MOCK)"); b(ENG.length); b(Math.min(P_COUNT, 127)); b(G_COUNT); b(NSTEP); b(Math.min(P_E0, 127));
+        s(opt.legacy ? "FELUCCA 0.4 BETA (MOCK)" : opt.skipp ? "SKIPP (MOCK)" : "SKIFF (MOCK)"); b(ENG.length); b(Math.min(P_COUNT, 127)); b(G_COUNT); b(NSTEP); b(Math.min(P_E0, 127));
         ENG.forEach((e) => s(e.name));
         if (!opt.legacy) b(NTRK);
         if (!opt.legacy && !opt.v3 && !opt.v5) {
@@ -3766,7 +3765,7 @@ const TEXT = {
     play: "再生", stop: "停止", playTitle: "再生（Shift+クリック: 頭から）", playing: "再生中", stopped: "停止中", countIn: "カウントイン",
     savedOn: "本体に保存済み", notSaved: "まだ保存されていません", restoreOff: "RESTORE LAST が OFF",
     savedHelp: "変更は、演奏を止めて音が鳴り終わり、2 秒間なにも触れないでいると、本体が自動で保存します（20 秒に 1 回まで）。電源を切る前に、上の表示が「本体に保存済み」になるのを待つか、プロジェクトタブで保存してください。MENU › SYSTEM › RESTORE LAST が OFF のときは、電源を入れても戻りません。プロジェクトタブで保存してください。",
-    sgTab: "ソング", sgHelp: "各トラックはリスト（A〜P）のエントリーを演奏し、各エントリーはプールのパターンを指します（本体の SEQ › SONG）。シーンとミュートは PERFORM と同じです。エントリーをクリックすると下のボタンの対象になり、ダブルクリック（または PLAY）でトラックがそのエントリーに移ります。シーケンサータブは各トラックが今いるエントリーを編集します。停止中の NEW は、トラックを新しいエントリーに移します。停止中はすぐに、再生中は LAUNCH のタイミングで切り替わります。",
+    sgTab: "バリエーション", sgVary: "新しいバリエーション", sgJoin: "ループ", sgAlone: "単独", sgJoined: "{e} とつなぐ", sgHelp: "各トラックはリスト（A〜P）のエントリーを演奏し、各エントリーはプールのパターンを指します（本体の SEQ › SONG）。シーンとミュートは PERFORM と同じです。エントリーをクリックすると下のボタンの対象になり、ダブルクリック（または PLAY）でトラックがそのエントリーに移ります。シーケンサータブは各トラックが今いるエントリーを編集します。停止中の NEW は、トラックを新しいエントリーに移します。停止中はすぐに、再生中は LAUNCH のタイミングで切り替わります。",
     sgLists: "リスト", sgSong: "SONG（各トラックがリストを順に進む。ONCE: 一度だけ進んで停止）", sgLaunch: "LAUNCH", sgCancel: "予約を取り消す",
     sgPattern: "パターン", sgSet: "設定", sgCopy: "新しいパターンにコピー", sgPlay: "再生", sgClear: "クリア", sgEmptyEntry: "空",
     sgNew: "新しい空のパターン", sgCopyPlus: "後ろの空きにコピー", sgEmptyIt: "空にする", sgClearUnused: "未使用の {n} 個をクリア",
@@ -3789,7 +3788,7 @@ const TEXT = {
     lightRefused: "このトラックでは使えないエンジンです（T5、T6 は GRAIN と PHYS を使えません）: ",
     loadRefused: "本体が読み込みを断りました: スロット ",
     confirmClear: "シーケンスを全部消しますか？", confirmInit: "音色を初期化しますか？ シーケンスはそのままです（本体の SAVE 長押しで元に戻せます）。",
-    samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。",
+    samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。", smpLib: "Skipp ライブラリ（SLICE 用）:",
     zones: "ゾーン", smpName: "名前", chooseFiles: "ファイルを選ぶ", upload: "書き込む", erase: "消去", clearList: "リストを消す",
     file: "ファイル", root: "ルート", keys: "鍵盤", length: "長さ", remove: "外す",
     record: "録音", stopRec: "停止", recInput: "入力", recDenied: "録音できません", recFull: "スロットがいっぱいです", recSilent: "無音でした。入力を確かめてください",
@@ -3937,8 +3936,8 @@ const TEXT = {
     play: "Play", stop: "Stop", playTitle: "Play (Shift+click: from the top)", playing: "Playing", stopped: "Stopped", countIn: "Count-in",
     savedOn: "Saved on the device", notSaved: "Not saved yet", restoreOff: "RESTORE LAST is OFF",
     savedHelp: "The device saves your changes by itself once the music is stopped, nothing is sounding and nothing has been touched for 2 seconds, at most every 20 seconds. Before you switch off, wait until the top bar says “Saved on the device”, or click Save in the Projects tab. With MENU › SYSTEM › RESTORE LAST OFF nothing comes back at power-on: save in the Projects tab.",
-    sgTab: "Song", sgHelp: "Each track plays the entries of its list (A to P), each naming a pattern of the pool, as on SEQ › SONG; the scenes and mutes are PERFORM's. Click an entry to pick it for the buttons below; double-click it (or PLAY) to put the track on it. The Sequencer tab edits the entry each track is on, and NEW puts the track on its new entry while stopped. Stopped, a change is at once; playing, at the LAUNCH point.",
-    sgLists: "Lists", sgSong: "SONG (each track moves through its list; ONCE: once through, then stop)", sgLaunch: "LAUNCH", sgCancel: "Cancel staged",
+    sgTab: "Variations", sgVary: "New variation", sgJoin: "Loop", sgAlone: "on its own", sgJoined: "joined to {e}", sgHelp: "Each track has 16 places, A to P, for variations of its loop. Pick one and press New variation: it is copied into the next empty place and the track goes over to the copy, so you can change it and keep the first. Double-click a variation (or press Play) to switch to it. Stopped, a switch is at once; playing, it waits for the LAUNCH point. The Sequencer tab edits the variation each track is on.",
+    sgLists: "Variations", sgSong: "SONG is on (from a Skiff project: each track moves through its list). OFF loops the variation each track is on", sgLaunch: "LAUNCH", sgCancel: "Cancel staged",
     sgPattern: "Pattern", sgSet: "Set", sgCopy: "Copy to a new pattern", sgPlay: "Play", sgClear: "Clear", sgEmptyEntry: "empty",
     sgNew: "New empty pattern", sgCopyPlus: "Copy into the next empty", sgEmptyIt: "Empty", sgClearUnused: "Clear {n} unused",
     sgSound: "Sound", sgNoSound: "None (the sound as it is)", sgUserSounds: "User presets",
@@ -3952,7 +3951,7 @@ const TEXT = {
     sgConfirmUnused: "Clear the {n} unused patterns? Nothing uses them. It can't be undone.",
     sgEmpty: "Empty", sgAutoFull: "Done, without its automation (AUTOMATION FULL)", sgStopClear: "Stop to clear",
     sgApc: "APC mini mk2 connected: columns 1–6 T1–T6's entries, columns 7–8 the scenes, bottom buttons 1–6 MUTE, the top two side buttons the page (A–H, I–P), the bottom one PLAY, faders 1–6 LEVEL",
-    sgFull: "Patterns full: clear unused ones in the pool", sgFailed: "Failed on the device", sgNothing: "Nothing to clear", sgInUse: "In use",
+    sgFull: "Patterns full: stop the music so they are saved, or clear unused ones in the pool", sgFailed: "Failed on the device", sgNothing: "Nothing to clear", sgInUse: "In use",
     sgNoFw: "This firmware has no song commands: update Skiff.",
     confirmSave: "Overwrite slot {n}?", confirmLoad: "Load slot {n}? The sounds and sequences of every track are replaced (no undo).",
     confirmLoadFile: "Load \"{name}\"? It replaces the current sound (hold SAVE on the device to undo).",
@@ -3960,7 +3959,7 @@ const TEXT = {
     lightRefused: "This track can't play that engine (T5 and T6 can't play GRAIN or PHYS): ",
     loadRefused: "The device refused to load slot ",
     confirmClear: "Clear the whole sequence?", confirmInit: "Reset the sound to the engine defaults? The sequence stays (hold SAVE on the device to undo).",
-    samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.",
+    samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.", smpLib: "Skipp library (for SLICE's own sounds):",
     zones: "zones", smpName: "Name", chooseFiles: "Choose files", upload: "Upload", erase: "Erase", clearList: "Clear list",
     file: "File", root: "Root", keys: "Keys", length: "Length", remove: "Remove",
     record: "Record", stopRec: "Stop", recInput: "Input", recDenied: "Cannot record", recFull: "The slot is full", recSilent: "Silence: check the input",
@@ -4165,6 +4164,8 @@ async function readSong(d = dev, pool = true, poll = false) {
 }
 /* (2.0, INFO 58 01) the device has LIST2 (SONG ONCE, the chains), NEW, COPY+ and the pool's EMPTY, CLEAR UNUSED; a LIST
    request as LIST2 then */
+/* (Skipp) VARIATIONS in place of SONG: no song to switch, no REPS, a JOIN; a Skiff unit still gets Skiff's own controls */
+const isSkipp = () => /skipp/i.test((dev && dev.info && dev.info.version) || "");
 const song2 = () => !!(dev && dev.info && dev.info.song2 & 1);
 const lreq = (op, k, e, v) => req.list(op, k, e, v, song2());
 /* (2.0, #30, INFO 58 01 bit 1) an entry's sound (the wire's two bytes) by its name: a preset's, a user sound's ("" none);
@@ -4287,6 +4288,7 @@ function renderSong() {
   renderSong.sig = sig;
   const L = s.list, P = s.perf, Q = s.pool, two = song2();
   if (L) {
+    $("sgsongbox").hidden = isSkipp() && !L.song;         /* (Skipp: on only in a project from Skiff: shown to switch it off) */
     $("sgsong").value = String(+L.song);
     $("sgsong").options[2].disabled = !two;               /* ((2.0) ONCE) */
     $("sglaunch").disabled = $("sgcancel").disabled = !P;
@@ -4339,10 +4341,13 @@ function renderEntry(L, Q) {
   const sel = el("select", { "aria-label": t("sgPattern") }, el("option", { value: PAT_REST, text: "REST" }),
     ...kept.map((i) => el("option", { value: i, text: pat2(i) })));
   sel.value = String(en.pat || kept[0] || PAT_REST);   /* (an empty entry: the first kept pattern, as before) */
-  const reps = el("select", { "aria-label": "REPS" },   /* ((1.2.1, #12) an empty entry's: a rest's length; (2.0) CHAIN below 1x as */
+  const sk = isSkipp();
+  const reps = sk ? el("select", { "aria-label": t("sgJoin"), disabled: !en.chain && !(en.pat && !rest && e < 15) },
+    el("option", { value: 1, text: t("sgAlone") }), el("option", { value: 0, text: t("sgJoined").replace("{e}", ENTS[Math.min(15, e + 1)]) })) :
+    el("select", { "aria-label": "REPS" },   /* ((1.2.1, #12) an empty entry's: a rest's length; (2.0) CHAIN below 1x as */
     ...((two && en.pat && e < 15) || en.chain ? [el("option", { value: 0, text: "CHAIN" })] : []),   /* KNOB 3's: an entry with one after it) */
     ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1, text: `${i + 1}x` })));
-  reps.value = String(en.chain ? 0 : en.reps);
+  reps.value = String(en.chain ? 0 : sk ? 1 : en.reps);
   reps.addEventListener("change", () => songOp(lreq(5, k, e, +reps.value), "list"));
   const f = en.pat && !rest ? copyPlusAt(x, e) : -1, [b0, b1] = chainOf(x, e);
   const what = () => {
@@ -4368,7 +4373,10 @@ function renderEntry(L, Q) {
     snd.value = now;
     snd.addEventListener("change", () => songOp(lreq(9, k, e, snd.value.split(",").map(Number)), "snd"));
   }
+  /* (Skipp) as the unit's NEW COPY: the entry copied into the next empty one, and the track on the copy (playing: at LAUNCH) */
+  const vary = () => songOp(lreq(8, k, e), "list", (y) => (y.rc ? null : lreq(3, k, f)));
   box.replaceChildren(el("strong", { text: `T${k + 1} ${ENTS[e]}` }), " ",
+    ...(sk && two ? [el("button", { type: "button", class: "go", disabled: f < 0, onclick: vary }, t("sgVary") + (f < 0 ? "" : ` → ${ENTS[f]}`))] : []),
     el("label", {}, el("span", { class: "dim", text: t("sgPattern") }), " ", sel),
     el("button", { type: "button", onclick: () => songPut(1, k, e, +sel.value) }, t("sgSet")),
     ...(two ? [el("button", { type: "button", disabled: !!Q && Q.pats.every((p) => p.len), onclick: () => songPut(7, k, e) }, t("sgNew"))] : []),
@@ -4376,7 +4384,7 @@ function renderEntry(L, Q) {
     ...(two ? [el("button", { type: "button", disabled: f < 0, onclick: () => songOp(lreq(8, k, e), "list") },
       t("sgCopyPlus") + (f < 0 ? "" : ` → ${ENTS[f]}${b1 > b0 ? "-" + ENTS[f + b1 - b0] : ""}`))] : []),
     el("button", { type: "button", disabled: !en.pat, onclick: () => songOp(lreq(3, k, e), "list") }, t("sgPlay")),
-    el("label", {}, el("span", { class: "dim", text: "REPS" }), " ", reps),
+    el("label", {}, el("span", { class: "dim", text: sk ? t("sgJoin") : "REPS" }), " ", reps),
     ...(snd ? [el("label", {}, el("span", { class: "dim", text: t("sgSound") }), " ", snd)] : []),
     el("button", { type: "button", disabled: !en.pat, onclick: () => {
       if (rest || confirm(t("sgConfirmEntry").replace("{e}", `T${k + 1} ${ENTS[e]}`).replace("{what}", what()))) songOp(lreq(4, k, e), "list");
@@ -4471,7 +4479,7 @@ async function connect() {
   sayK("connecting");
   try {
     if (!access) {
-      if (MOCK) { mock = makeMockDevice({ legacy: QS.get("legacy") === "1" }); access = mock.access; }
+      if (MOCK) { mock = makeMockDevice({ legacy: QS.get("legacy") === "1", skipp: true }); access = mock.access; }
       else {
         try { access = await navigator.requestMIDIAccess({ sysex: true }); }
         catch (e) { sayK("denied"); return; }
@@ -5095,7 +5103,7 @@ $("backup-export").addEventListener("click", () => op(async () => {
   assertSession(d);
   const file = await captureBackup((r, o) => sessionRequest(d, r, o), d.info.version, backupProgress);
   assertSession(d);
-  download(`Skiff-backup-${new Date().toISOString().slice(0, 10)}.json`, file);
+  download(`Skipp-backup-${new Date().toISOString().slice(0, 10)}.json`, file);
   sayK("backupDone");
 }));
 $("backup-import").addEventListener("click", () => { if (dev?.info?.backupCaps & 2) $("backup-file").click(); });
@@ -5277,6 +5285,8 @@ const sqIsDrum = () => (sq.view[dev.sel || 0] ?? (sqDrumDefault() ? "drum" : "ro
 const sqCols = (len) => Math.min(dev.info.nstep, Math.max(16, Math.ceil((len + 1) / 16) * 16));
 const sqKey = (n) => n.start + ":" + n.pitch;
 const sqClone = (s) => ({ ...s, notes: s.notes.slice() });
+/* (Skipp) the part of its step a TIE holds its note for (core.h tie_frac): 1 all of it */
+const tieEnd = (s) => (!s || s.time !== 1 || !s.nudge ? 1 : s.nudge === -32 ? 0.5 : (s.nudge + 32) / 64);
 /* the notes the steps play: {start, len, pitch} */
 function sqNotes() {
   const len = stepLen(), out = [];
@@ -5305,11 +5315,14 @@ function sqEncode(i, notes, old) {
   const tc = sqTies();
   if (!start.length && !held.length) {
     if (!stepOn(old) && !stepTie(old)) return old;
-    Object.assign(s, { time: old.hit ? 0 : 2, n: 0, ties: 0 });
+    Object.assign(s, { time: old.hit ? 0 : 2, n: 0, ties: 0, ...(old.time === 1 && s.nudge ? { nudge: 0 } : {}) });
   } else if (!start.length && (!tc || held.length === before)) {
-    Object.assign(s, { time: 1, n: 0, ties: 0 });
+    /* (Skipp) a TIE's NUDGE says where in the step its note ends (core.h tie_frac): kept while it stays the note's last */
+    const last = !notes.some((n) => n.start < i && n.start + n.len > i + 1);
+    Object.assign(s, { time: 1, n: 0, ties: 0, ...(s.nudge && !(old.time === 1 && last) ? { nudge: 0 } : {}) });
   } else {
     const ps = (tc ? held : []).concat(start).slice(0, 4);
+    if (old.time === 1) s.nudge = 0;                   /* (Skipp: a TIE's was where its note ended, not a start's NUDGE) */
     s.time = 0;
     s.n = ps.length;
     s.notes = ps.concat(old.notes.slice(ps.length)).slice(0, 4);
@@ -5362,6 +5375,7 @@ function sqUndo() {
 function sqHit(i, l, on) {
   const o = dev.steps[i], s = sqClone(o);
   if (on) {
+    if (o.time === 1) s.nudge = 0;                     /* (Skipp: its note's end, not the hit's NUDGE) */
     if (s.time !== 0 || !stepOn(o)) { s.time = 0; s.n = 0; s.ties = 0; s.hit = 0; s.acc = 0; }
     if (o.hit == null) { if (s.n < 4) s.notes[s.n++] = LANE_NOTE[l]; }
     else s.hit |= 1 << l;
@@ -5545,9 +5559,10 @@ function sqDrawNotes(notes, grid) {
   } else {
     for (const n of notes) {
       const s = dev.steps[n.start];
+      const long = n.len > 1 && !n.mv ? n.len - 1 + tieEnd(dev.steps[n.start + n.len - 1]) : n.len;   /* (Skipp: 2.25 STEPS) */
       items.push(el("div", { class: ["sq-note", sq.sel.has(sqKey(n)) && "sel", s && s.flags & 1 && "acc"].filter(Boolean).join(" "),
-        "data-k": sqKey(n), title: `${noteName(n.pitch)} · ${n.start + 1} · ${n.len}`,
-        style: `left:${n.start * cw}px;top:${(127 - n.pitch) * SQ_RH}px;width:${n.len * cw}px;--vm:${s ? 35 + Math.round((s.flags & 1 ? 127 : s.vel || 96) / 127 * 65) : 100}%`,
+        "data-k": sqKey(n), title: `${noteName(n.pitch)} · ${n.start + 1} · ${+long.toFixed(2)}`,
+        style: `left:${n.start * cw}px;top:${(127 - n.pitch) * SQ_RH}px;width:${long * cw}px;--vm:${s ? 35 + Math.round((s.flags & 1 ? 127 : s.vel || 96) / 127 * 65) : 100}%`,
         text: n.len * cw > 26 ? noteName(n.pitch) : "" }));
     }
   }
@@ -5829,6 +5844,7 @@ async function writeStep(i, tr) {
   if (c.chance) s.chance = Math.max(0, Math.min(100, Math.round(+c.chance.value || 0)));
   if (c.ratchet && c.chance) s.ratchet = Math.max(1, Math.min(4, +c.ratchet.value || 1));
   if (c.cond) { s.flam = c.flam.checked; s.cond = +c.cond.value || 0; s.nudge = Math.max(-32, Math.min(31, Math.round(+c.nudge.value || 0))); }
+  if (c.cond && (time === 1) !== (old.time === 1) && s.nudge === (old.nudge | 0)) s.nudge = 0;   /* (Skipp: NOTE and TIE read it apart) */
   if (c.cond && dev.info.skiff & 64) s.ties = notes.ties;   /* ((2.0, #25) "(C4)") */
   if ((s.n || s.hit) && !s.vel) s.vel = 96;
   stepEdit.set(i, performance.now());
@@ -6146,6 +6162,18 @@ function preview(f) {
   } catch (e) { /* no audio output: nothing to play */ }
 }
 
+/* (Skipp) the drum loops that are not in the firmware: a slot named BREAK or FUNK plays where SLICE's factory sounds ask
+   for one (eng_slice.c slc_get), and SLICE takes a slot whole, so a loop gets a slot to itself */
+const SMP_LIB = ["BREAK", "FUNK"];
+async function smpLibrary(k, name) {
+  try {
+    const r = await fetch(new URL(`../../library/${name}.wav`, location.href));
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = smpDraft[k];
+    d.files = []; d.name = name; d.asKit = false;
+    await addFiles(k, [new File([await r.blob()], `${name}.wav`, { type: "audio/wav" })]);
+  } catch (e) { sayK("smpDecodeFail", `${name} (${e.message})`); }
+}
 async function addFiles(k, list) {
   const d = smpDraft[k];
   for (const f of list) {
@@ -6291,7 +6319,9 @@ function renderSamples() {
         el("button", { ic: "symbol_upload", disabled: smpBusy || recActive() || !d.files.length || tooBig || !d.name, onclick: () => smpUpload(k, prog) }, t("upload")),
         d.files.length ? el("button", { text: t("clearList"), disabled: smpBusy || recActive(), onclick: () => { d.files = []; renderSamples(); } }) : "",
         kitTog, size, prog),
-      d.asKit ? "" : recRow(k));
+      d.asKit ? "" : recRow(k),
+      d.asKit || !isSkipp() ? "" : el("div", { class: "head" }, el("span", { class: "dim", text: t("smpLib") }),
+        ...SMP_LIB.map((n) => el("button", { disabled: smpBusy || recActive(), onclick: () => smpLibrary(k, n) }, n))));
     if (u.zones && u.mix && !d.asKit) blk.append(mixTable(k, u));   /* ((#21) the sounds on the device; (#35) DRUM's lanes have LANE MIX instead) */
     if (d.asKit) blk.append(...kitPanel(k, d, tooBig, prog));
     else if (d.files.length) {

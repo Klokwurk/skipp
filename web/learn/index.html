@@ -1,30 +1,23 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
-     Skiff: Learn Skiff, the manual in chapters, each with a video made from the firmware itself. One page: every
+     Learn Skipp: Skiff's manual in chapters (Learn Skiff, by illuminus5) with what Skipp changes; the videos are Skiff's. One page: every
      chapter is here (Ctrl+F is the search; #chapter and #chapter/step are the links). steps.js (written from the
      captures) gives each step its time in the video and the controls it uses. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Learn Skiff</title>
-<meta name="description" content="Learn Skiff, the six-track groovebox firmware for the M-VAVE FM-1: a manual in 21 chapters, each with a video showing every press on the unit.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23111%22/%3E%3Crect x=%223%22 y=%229%22 width=%223%22 height=%224%22 fill=%22%23ff5a36%22/%3E%3Crect x=%227%22 y=%226%22 width=%223%22 height=%227%22 fill=%22%2322c3b4%22/%3E%3Crect x=%2211%22 y=%223%22 width=%223%22 height=%2210%22 fill=%22%23ffbf00%22/%3E%3C/svg%3E">
+<title>Learn Skipp</title>
+<link rel="stylesheet" href="../skipp.css">
+<meta name="description" content="Learn Skipp, the six-track groovebox firmware for the M-VAVE FM-1: a manual in 22 chapters.">
+<link rel="icon" href="../favicon.png">
 <style>
-@font-face { font-family: "Barlow Condensed"; src: url("../fonts/BarlowCondensed-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
-@font-face { font-family: "Barlow Condensed"; src: url("../fonts/BarlowCondensed-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "Inter Tight"; src: url("../fonts/InterTight-Latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
-  --t1: #ff5a36; --t2: #22c3b4; --t3: #ffbf00; --t4: #9580ff; --t5: #ff6fae; --t6: #a3e635;
-  --bg: #f3f2ee; --fg: #121212; --dim: #66656a; --line: #d8d6cf; --tile: #e9e7e1; --raise: #ffffff; --shade: rgba(18, 18, 18, .08);
-  --acc: #ff5a36; --on-acc: #000000; --now: #fff1ec;
+  --t1: var(--sk-t1); --t2: var(--sk-t2); --t3: var(--sk-t3); --t4: var(--sk-t4); --t5: var(--sk-t5); --t6: var(--sk-t6);
+  --bg: var(--sk-bg); --fg: var(--sk-fg); --dim: var(--sk-label); --line: var(--sk-line); --tile: var(--sk-tile); --raise: var(--sk-raise);
+  --shade: rgba(0, 0, 0, .5); --acc: var(--sk-acc); --on-acc: #001018; --now: #14303a;
   --body: #1d1d1f; --tray: #141415; --part: #2a2a2d; --edge: #3a3a3e; --label: #c9c9cd; --keycap: #0c0c0d; --slit: #3a3a3c; --lit: #fff4d6;
-  --sans: "Inter Tight", -apple-system, "Helvetica Neue", Arial, sans-serif; --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0b0b0b; --fg: #f1f1f1; --dim: #9b9a9f; --line: #262626; --tile: #161616; --raise: #1c1c1c; --shade: rgba(0, 0, 0, .5);
-          --now: #241612; }
+  --sans: var(--sk-sans); --cond: var(--sk-cond); color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 16px; }
@@ -39,15 +32,12 @@ h1, h2, h3 { font-family: var(--cond); font-weight: 700; line-height: 1; margin:
 .skip:focus { left: 16px; top: 16px; z-index: 50; background: var(--raise); padding: 8px 12px; }
 
 /* the hero: the logo, the promise, every chapter as a tile in its group's colour */
-.hero { padding: 40px 16px 56px; border-bottom: 1px solid var(--line); }
+.hero { padding: 0 0 56px; border-bottom: 1px solid var(--line); }
 .wrap { max-width: 1240px; margin: 0 auto; }
-.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.logo { width: 220px; height: auto; display: block; }
-.logo .ink { fill: var(--fg); }
-.logo .unlit { fill: var(--line); }
-.links { display: flex; gap: 22px; font: 600 15px var(--cond); letter-spacing: .12em; text-transform: uppercase; }
-.links a { text-decoration: none; }
-.hero h1 { font-size: clamp(64px, 11vw, 136px); letter-spacing: -.01em; margin: 44px 0 14px; text-transform: uppercase; }
+.hero .wrap { padding: 0 20px; }
+.hero .sknav { padding-top: 14px; padding-bottom: 12px; }
+.hero canvas.sea { height: 260px; }
+.hero h1 { font-size: clamp(52px, 8vw, 92px); margin: 40px 0 14px; }
 .lede { max-width: 44em; font-size: 19px; color: var(--dim); margin: 0 0 26px; }
 .go { display: inline-block; font: 700 22px/1 var(--cond); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
       background: var(--acc); color: var(--on-acc); padding: 14px 22px 11px; }
@@ -99,7 +89,7 @@ main { padding: 32px 0 80px; min-width: 0; }
 .device .screen { position: absolute; image-rendering: pixelated; background: var(--keycap); }
 .where .legend i.h { box-shadow: inset 0 0 0 3px var(--lit); }
 
-/* following along on Try Skiff (../try/, the firmware in the browser): on a wide screen it docks here, in the drawing's
+/* following along on Try Skipp (../try/, the firmware in the browser): on a wide screen it docks here, in the drawing's
  * place, its own layout for a phone held upright (the screen near 1:1); on a phone the link opens it in a tab */
 .follow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 14px 0 0; }
 .follow .go { font-size: 17px; padding: 10px 14px 8px; }
@@ -149,6 +139,9 @@ main { padding: 32px 0 80px; min-width: 0; }
 .step.reading { border-left-color: var(--line); }
 .step.now { background: var(--now); border-left-color: var(--acc); }
 .step > :not(.shot) { grid-column: 2; }
+.note-moves { display: flex; gap: 22px; align-items: flex-start; background: var(--tile); border-top: 4px solid var(--g); padding: 20px; margin: 18px 0 0; }
+.note-moves img { image-rendering: pixelated; flex: none; } .note-moves h3 { font-size: 27px; margin: 2px 0 10px; } .note-moves p { margin: 0; }
+.whose { margin: -14px 0 22px; font-size: 14px; color: var(--dim); }
 .next { margin: 26px 0 0; font: 700 22px var(--cond); text-transform: uppercase; letter-spacing: .04em; }
 .next a { text-decoration: none; }
 .next a::after { content: " →"; color: var(--acc); }
@@ -185,6 +178,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
                   text-transform: uppercase; background: var(--acc); color: var(--on-acc); border: 0; padding: 12px 16px 9px; box-shadow: 0 6px 20px var(--shade); }
   .step { grid-template-columns: 44px minmax(0, 1fr); padding-right: 0; }
   .step::before { font-size: 28px; padding-left: 6px; }
+  .note-moves { flex-direction: column; }
   .step .shot { grid-column: 2; grid-row: auto; flex-direction: row; align-items: center; margin: 4px 0 6px; }
   .step .shot img { width: 132px; height: 132px; }
   dl.terms { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
@@ -213,17 +207,13 @@ footer p { max-width: 1240px; margin: 6px auto; }
 <a class="skip" href="#main">Skip to the chapters</a>
 
 <header class="hero" id="top">
+  <nav class="sknav wrap" aria-label="Skipp"><a class="home" href="../"><img src="../logo.svg" alt="Skipp"></a><a href="../webapp/installer/">Install</a><a href="../webapp/editor/">Editor</a><a href="./" aria-current="page">Learn</a><a href="../try/">Try it</a></nav>
+  <canvas class="sea" data-px="4" data-base="../" aria-hidden="true"></canvas>
   <div class="wrap">
-    <div class="bar">
-      <a href="#top" aria-label="Skiff"><svg class="logo" id="logo" viewBox="0 0 846 200" role="img" aria-label="Skiff"><rect x="0" y="176" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="0" y="154" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="0" y="132" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="0" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="22" y="176" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="22" y="154" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="22" y="132" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="22" y="110" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="44" y="176" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="44" y="154" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="44" y="132" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="44" y="110" width="18" height="18" rx="3" fill="#ff5a36"/><rect x="66" y="176" width="18" height="18" rx="3" fill="#22c3b4"/><rect x="66" y="154" width="18" height="18" rx="3" fill="#22c3b4"/><rect x="66" y="132" width="18" height="18" rx="3" fill="#22c3b4"/><rect x="66" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="88" y="176" width="18" height="18" rx="3" fill="#22c3b4"/><rect x="88" y="154" width="18" height="18" rx="3" fill="#22c3b4"/><rect x="88" y="132" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="88" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="110" y="176" width="18" height="18" rx="3" fill="#22c3b4"/><rect x="110" y="154" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="110" y="132" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="110" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="132" y="176" width="18" height="18" rx="3" fill="#ffbf00"/><rect x="132" y="154" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="132" y="132" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="132" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="154" y="176" width="18" height="18" rx="3" fill="#ffbf00"/><rect x="154" y="154" width="18" height="18" rx="3" fill="#ffbf00"/><rect x="154" y="132" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="154" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="176" y="176" width="18" height="18" rx="3" fill="#9580ff"/><rect x="176" y="154" width="18" height="18" rx="3" fill="#9580ff"/><rect x="176" y="132" width="18" height="18" rx="3" fill="#9580ff"/><rect x="176" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="198" y="176" width="18" height="18" rx="3" fill="#9580ff"/><rect x="198" y="154" width="18" height="18" rx="3" fill="#9580ff"/><rect x="198" y="132" width="18" height="18" rx="3" fill="#9580ff"/><rect x="198" y="110" width="18" height="18" rx="3" fill="#9580ff"/><rect x="220" y="176" width="18" height="18" rx="3" fill="#9580ff"/><rect x="220" y="154" width="18" height="18" rx="3" fill="#9580ff"/><rect x="220" y="132" width="18" height="18" rx="3" fill="#9580ff"/><rect x="220" y="110" width="18" height="18" rx="3" fill="#9580ff"/><rect x="242" y="176" width="18" height="18" rx="3" fill="#ff6fae"/><rect x="242" y="154" width="18" height="18" rx="3" fill="#ff6fae"/><rect x="242" y="132" width="18" height="18" rx="3" fill="#ff6fae"/><rect x="242" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="264" y="176" width="18" height="18" rx="3" fill="#ff6fae"/><rect x="264" y="154" width="18" height="18" rx="3" fill="#ff6fae"/><rect x="264" y="132" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="264" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="286" y="176" width="18" height="18" rx="3" fill="#ff6fae"/><rect x="286" y="154" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="286" y="132" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="286" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="308" y="176" width="18" height="18" rx="3" fill="#a3e635"/><rect x="308" y="154" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="308" y="132" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="308" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="330" y="176" width="18" height="18" rx="3" fill="#a3e635"/><rect x="330" y="154" width="18" height="18" rx="3" fill="#a3e635"/><rect x="330" y="132" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="330" y="110" width="18" height="18" rx="3" fill="#2c2c2c"/><rect x="316" y="68" width="10" height="10" fill="#ffffff"/><rect x="176" y="78" width="10" height="10" fill="#ffffff"/><rect x="186" y="78" width="10" height="10" fill="#ffffff"/><rect x="196" y="78" width="10" height="10" fill="#ffffff"/><rect x="206" y="78" width="10" height="10" fill="#ffffff"/><rect x="216" y="78" width="10" height="10" fill="#ffffff"/><rect x="226" y="78" width="10" height="10" fill="#ffffff"/><rect x="236" y="78" width="10" height="10" fill="#ffffff"/><rect x="246" y="78" width="10" height="10" fill="#ffffff"/><rect x="256" y="78" width="10" height="10" fill="#ffffff"/><rect x="266" y="78" width="10" height="10" fill="#ffffff"/><rect x="276" y="78" width="10" height="10" fill="#ffffff"/><rect x="286" y="78" width="10" height="10" fill="#ffffff"/><rect x="296" y="78" width="10" height="10" fill="#ffffff"/><rect x="306" y="78" width="10" height="10" fill="#ffffff"/><rect x="186" y="88" width="10" height="10" fill="#ffffff"/><rect x="196" y="88" width="10" height="10" fill="#ffffff"/><rect x="206" y="88" width="10" height="10" fill="#ffffff"/><rect x="216" y="88" width="10" height="10" fill="#ffffff"/><rect x="226" y="88" width="10" height="10" fill="#ffffff"/><rect x="236" y="88" width="10" height="10" fill="#ffffff"/><rect x="246" y="88" width="10" height="10" fill="#ffffff"/><rect x="256" y="88" width="10" height="10" fill="#ffffff"/><rect x="266" y="88" width="10" height="10" fill="#ffffff"/><rect x="276" y="88" width="10" height="10" fill="#ffffff"/><rect x="286" y="88" width="10" height="10" fill="#ffffff"/><rect x="296" y="88" width="10" height="10" fill="#ffffff"/><rect x="196" y="98" width="10" height="10" fill="#ffffff"/><rect x="206" y="98" width="10" height="10" fill="#ffffff"/><rect x="216" y="98" width="10" height="10" fill="#ffffff"/><rect x="226" y="98" width="10" height="10" fill="#ffffff"/><rect x="236" y="98" width="10" height="10" fill="#ffffff"/><rect x="246" y="98" width="10" height="10" fill="#ffffff"/><rect x="256" y="98" width="10" height="10" fill="#ffffff"/><rect x="266" y="98" width="10" height="10" fill="#ffffff"/><rect x="276" y="98" width="10" height="10" fill="#ffffff"/><rect x="286" y="98" width="10" height="10" fill="#ffffff"/><rect x="396" y="58" width="16" height="16" fill="#ffffff"/><rect x="412" y="58" width="16" height="16" fill="#ffffff"/><rect x="428" y="58" width="16" height="16" fill="#ffffff"/><rect x="444" y="58" width="16" height="16" fill="#ffffff"/><rect x="380" y="74" width="16" height="16" fill="#ffffff"/><rect x="380" y="90" width="16" height="16" fill="#ffffff"/><rect x="396" y="106" width="16" height="16" fill="#ffffff"/><rect x="412" y="106" width="16" height="16" fill="#ffffff"/><rect x="428" y="106" width="16" height="16" fill="#ffffff"/><rect x="444" y="122" width="16" height="16" fill="#ffffff"/><rect x="444" y="138" width="16" height="16" fill="#ffffff"/><rect x="380" y="154" width="16" height="16" fill="#ffffff"/><rect x="396" y="154" width="16" height="16" fill="#ffffff"/><rect x="412" y="154" width="16" height="16" fill="#ffffff"/><rect x="428" y="154" width="16" height="16" fill="#ffffff"/><rect x="476" y="58" width="16" height="16" fill="#ffffff"/><rect x="540" y="58" width="16" height="16" fill="#ffffff"/><rect x="476" y="74" width="16" height="16" fill="#ffffff"/><rect x="524" y="74" width="16" height="16" fill="#ffffff"/><rect x="476" y="90" width="16" height="16" fill="#ffffff"/><rect x="508" y="90" width="16" height="16" fill="#ffffff"/><rect x="476" y="106" width="16" height="16" fill="#ffffff"/><rect x="492" y="106" width="16" height="16" fill="#ffffff"/><rect x="476" y="122" width="16" height="16" fill="#ffffff"/><rect x="508" y="122" width="16" height="16" fill="#ffffff"/><rect x="476" y="138" width="16" height="16" fill="#ffffff"/><rect x="524" y="138" width="16" height="16" fill="#ffffff"/><rect x="476" y="154" width="16" height="16" fill="#ffffff"/><rect x="540" y="154" width="16" height="16" fill="#ffffff"/><rect x="572" y="58" width="16" height="16" fill="#ffffff"/><rect x="588" y="58" width="16" height="16" fill="#ffffff"/><rect x="604" y="58" width="16" height="16" fill="#ffffff"/><rect x="620" y="58" width="16" height="16" fill="#ffffff"/><rect x="636" y="58" width="16" height="16" fill="#ffffff"/><rect x="604" y="74" width="16" height="16" fill="#ffffff"/><rect x="604" y="90" width="16" height="16" fill="#ffffff"/><rect x="604" y="106" width="16" height="16" fill="#ffffff"/><rect x="604" y="122" width="16" height="16" fill="#ffffff"/><rect x="604" y="138" width="16" height="16" fill="#ffffff"/><rect x="572" y="154" width="16" height="16" fill="#ffffff"/><rect x="588" y="154" width="16" height="16" fill="#ffffff"/><rect x="604" y="154" width="16" height="16" fill="#ffffff"/><rect x="620" y="154" width="16" height="16" fill="#ffffff"/><rect x="636" y="154" width="16" height="16" fill="#ffffff"/><rect x="668" y="58" width="16" height="16" fill="#ffffff"/><rect x="684" y="58" width="16" height="16" fill="#ffffff"/><rect x="700" y="58" width="16" height="16" fill="#ffffff"/><rect x="716" y="58" width="16" height="16" fill="#ffffff"/><rect x="732" y="58" width="16" height="16" fill="#ffffff"/><rect x="668" y="74" width="16" height="16" fill="#ffffff"/><rect x="668" y="90" width="16" height="16" fill="#ffffff"/><rect x="668" y="106" width="16" height="16" fill="#ffffff"/><rect x="684" y="106" width="16" height="16" fill="#ffffff"/><rect x="700" y="106" width="16" height="16" fill="#ffffff"/><rect x="716" y="106" width="16" height="16" fill="#ffffff"/><rect x="668" y="122" width="16" height="16" fill="#ffffff"/><rect x="668" y="138" width="16" height="16" fill="#ffffff"/><rect x="668" y="154" width="16" height="16" fill="#ffffff"/><rect x="764" y="58" width="16" height="16" fill="#ffffff"/><rect x="780" y="58" width="16" height="16" fill="#ffffff"/><rect x="796" y="58" width="16" height="16" fill="#ffffff"/><rect x="812" y="58" width="16" height="16" fill="#ffffff"/><rect x="828" y="58" width="16" height="16" fill="#ffffff"/><rect x="764" y="74" width="16" height="16" fill="#ffffff"/><rect x="764" y="90" width="16" height="16" fill="#ffffff"/><rect x="764" y="106" width="16" height="16" fill="#ffffff"/><rect x="780" y="106" width="16" height="16" fill="#ffffff"/><rect x="796" y="106" width="16" height="16" fill="#ffffff"/><rect x="812" y="106" width="16" height="16" fill="#ffffff"/><rect x="764" y="122" width="16" height="16" fill="#ffffff"/><rect x="764" y="138" width="16" height="16" fill="#ffffff"/><rect x="764" y="154" width="16" height="16" fill="#ffffff"/></svg></a>
-      <nav class="links" aria-label="Skiff"><a href="../webapp/installer/">Install</a><a href="../webapp/editor/">Editor</a><a href="../try/">Try Skiff</a><a href="https://github.com/illuminus5/skiff">GitHub</a></nav>
-    </div>
-    <h1>Learn Skiff</h1>
-    <p class="lede">The manual for Skiff, the six-track groovebox firmware for the M-VAVE FM-1, in 21 chapters. Each chapter has a short
-      video that shows every press, hold and turn on the unit, made from the firmware itself. Play it and the steps below
-      follow along. New to grooveboxes? Start at chapter 1 and read on. Know your way around? Jump to any chapter.
-      No unit at hand? <a href="../try/">Try Skiff</a> runs the same firmware in your browser, and on a wide screen
-      Follow along docks it beside the steps.</p>
+    <h1>Learn Skipp</h1>
+    <p class="lede">The manual for Skipp on the M-VAVE FM-1, in 22 chapters. Coming from Skiff? Three things are new:
+      <a href="#song">variations</a>, <a href="#note-moves">finer note moves</a> and <a href="#sampling">sampling over USB</a>. The rest
+      works as in Skiff, so those chapters keep Skiff's own videos and pictures, with Skiff's colors.</p>
     <a class="go" href="#install">Start here</a>
     <div class="groups" id="groups"></div>
   </div>
@@ -234,129 +224,55 @@ footer p { max-width: 1240px; margin: 6px auto; }
 <main id="main">
 
 <!-- ================================================================ START HERE -->
-<section class="chapter" id="install" data-n="1" data-group="START HERE" data-video="eW7PnfJCWbQ">
-  <div class="ch-head"><span class="num">01</span><div><p class="group">START HERE</p><h2>Install Skiff</h2></div></div>
-  <p class="meta"><b>You'll need</b> an FM-1, a USB data cable, and Chrome or Edge on a computer. <b>You'll learn</b> how to put Skiff
-    on the unit, update it, what to do when an install stops, and how to go back to the official firmware. <b>At your own risk:</b>
-    Skiff is custom firmware, free and without warranty.</p>
-  <div class="video"></div>
+<section class="chapter" id="install" data-n="1" data-group="START HERE" data-video="">
+  <div class="ch-head"><span class="num">01</span><div><p class="group">START HERE</p><h2>Install Skipp</h2></div></div>
+  <p class="meta"><b>You'll need</b> an FM-1, a USB data cable, and Chrome or Edge on a computer. <b>You'll learn</b> how to put Skipp on the unit, what to do when an install stops, and how to go back to Skiff or the official firmware. <b>At your own risk:</b> Skipp is custom firmware, free and without warranty.</p>
   <ol class="steps">
-    <li class="step" id="install/skiff">
-      <h3>Skiff on the FM-1</h3>
-      <p>Skiff is free firmware for the M-VAVE FM-1 (GPL-3.0) that turns it into a six-track groovebox: synths and drums, patterns and
-        songs. Here it plays the beat you make in <a href="#first-beat">chapter 3</a>: <kbd>PLAY</kbd> starts it and stops it.</p>
-      <p>This chapter puts Skiff on your unit from the browser, and shows the way back to the official firmware, M-VAVE's V15.</p>
-    </li>
     <li class="step" id="install/try">
       <h3>Try it first</h3>
-      <p><a href="../try/">Try Skiff</a> runs the same firmware in the browser, on a drawn FM-1: press Switch on, then play it with the
-        mouse, a touch screen or the computer keyboard. Nothing is installed and your unit isn't touched; what you save stays in that
-        browser. USB (the editor, MIDI out, audio) and the TRS MIDI jack aren't there.</p>
+      <p><a href="../try/">Try Skipp</a> runs the same firmware in the browser, on a drawn FM-1: press Switch on, then play it with the mouse, a touch screen or the computer keyboard. Your unit isn't touched, and what you save stays in that browser. USB isn't there, so sampling, the editor and MIDI out aren't either.</p>
     </li>
-    <li class="step" id="install/installer">
-      <h3>The installer</h3>
-      <p>The <a href="../webapp/installer/">Skiff installer</a> is a web page, made for Chrome or Edge on a computer: they let a page
-        talk to the FM-1 over USB MIDI. In a browser without it, the page says so. The page carries the release it installs; its status
-        line says Skiff 2.5 when it's ready.</p>
-      <p>Read the page first. Skiff is custom firmware: the author accepts no responsibility if your FM-1 is damaged or misbehaves
-        because of it, so use it at your own risk, and report problems on <a href="https://github.com/illuminus5/skiff/issues">GitHub</a>.
-        The way back is in step 13.</p>
-    </li>
-    <li class="step" id="install/connect">
-      <h3>Connect</h3>
-      <p>Switch the FM-1 on and connect it with a USB cable from the USB-C port at its back, beside the power switch, straight into the
-        computer. It has to be a data cable: a charge-only cable has no data lines, and the page won't find the unit. Close other apps
-        that use MIDI.</p>
+    <li class="step" id="install/ready">
+      <h3>Get ready</h3>
+      <p>Charge the FM-1 fully. Switch it on and connect it with a USB data cable from the USB-C port at its back, beside the power switch, straight into the computer. A charge-only cable has no data lines, and the page won't find the unit. Close other apps and pages that use MIDI.</p>
+      <p>Installing over Skiff keeps your projects, sounds, samples and settings. The installer still saves a complete backup first. A backup you have made yourself in the <a href="../webapp/editor/">editor</a> does no harm.</p>
     </li>
     <li class="step" id="install/install">
       <h3>Install</h3>
-      <p>Press <b>Install</b>. The browser asks to let the page use your MIDI devices: allow it. (Refused it? Allow MIDI in the site
-        settings, from the address bar, and press Install again.) The page says Starting, then Verifying: the firmware on the unit, the
-        official one or Skiff, reads parts of the package and gets the update loader ready. Skiff's own screen says UPDATE meanwhile.</p>
-    </li>
-    <li class="step" id="install/update-mode">
-      <h3>Update mode</h3>
-      <p>The unit restarts into update mode: Skiff's update loader, its screen saying UPDATE MODE, WAITING FOR THE SKIFF INSTALLER,
-        KEEP USB CONNECTED, while the page says Switching to update mode, then Writing. The page sends the whole package, and the
-        loader checks all of it, for this chip and for damage, before it erases anything.</p>
-      <p>The page's bar moves only a little during that check; it fills with the writing, next.</p>
+      <p>Open the <a href="../webapp/installer/">Skipp installer</a> and press <b>Install Skipp</b>. While Skipp is a test version the page asks you to tick a box first. The browser asks to let the page use your MIDI devices: allow it.</p>
+      <p>Over Skiff or an earlier Skipp, the page reads everything the unit keeps and saves it on the computer as <code>Skipp-backup-<i>date</i>.json</code>. Check that the file is there, then press OK. Nothing has been written to the unit before that.</p>
     </li>
     <li class="step" id="install/writing">
       <h3>Writing</h3>
-      <p>Then the loader writes Skiff: WRITING, DO NOT SWITCH OFF, and its bar fills as it goes. The whole install takes about two
-        minutes (sped up in the video). Don't unplug the cable, switch the unit off or close the page until the page says Done.</p>
+      <p>The unit restarts into its update mode, UPDATE MODE on its screen. The page sends the whole firmware, the loader checks all of it, and only then does it write. It takes about two minutes. Don't unplug the cable, switch the unit off or close the page until the page says Done.</p>
     </li>
-    <li class="step" id="install/restart">
-      <h3>Skiff starts</h3>
-      <p>Written, the loader restarts the unit on the new firmware: Skiff's splash with its version, the LEDs sweep across, and HOME.
-        The page waits for the unit, checks that it answers as the firmware just installed, and says Done.</p>
-    </li>
-    <li class="step" id="install/home">
-      <h3>A new unit</h3>
-      <p>Installed over the official firmware, Skiff starts as a new unit: HOME with six tracks, a sound on each, no notes yet, track 1
-        selected. The keys play the selected track: here ACID, on track 1. <a href="#find-your-way">Chapter 2</a> shows you around and
-        <a href="#first-beat">chapter 3</a> makes the first beat.</p>
+    <li class="step" id="install/version">
+      <h3>Check the version</h3>
+      <p>The unit restarts on Skipp with its version on the splash. Later, <kbd>HOME</kbd> held and let go opens the MENU, and SYSTEM › ABOUT has the version too.</p>
     </li>
     <li class="step" id="install/later">
-      <h3>Later releases</h3>
-      <p>New releases come out on <a href="https://github.com/illuminus5/skiff/releases">GitHub</a>, and the installer page then installs
-        the newest. Install it the same way, over the Skiff you have: the loader rewrites only the firmware, so your projects, sounds,
-        samples and settings stay (2.5 moves every FM-1 to MENU › SYSTEM › CPU 2 CORES once: <a href="#settings/system">chapter
-        18</a>). Which version you have: MENU › SYSTEM › ABOUT (<a href="#settings/about">chapter 18</a>).</p>
-      <p>From Skiff 1.x or Felucca to 2.0, the page first saves a complete backup to the computer (<code>Skiff-backup-<i>date</i>.json</code>:
-        keep it, it's the way back). 2.0 reads what Skiff 1.0 and later saved, and keeps it in newer formats from then on; after the
-        install the page converts what 2.0 can't read as it was (Felucca's projects and user sounds, DIGITAL sounds, the oldest formats),
-        writes only that back, and lists what it converted. A slot 2.0 can't read says OLD FORMAT on the unit and is kept as it is.
-        The way back to 1.x: install 1.4.x, then restore that backup in the <a href="../webapp/editor/">editor</a>.</p>
+      <h3>Later versions</h3>
+      <p>Install a newer Skipp the same way, over the one you have. The installer takes a new backup each time.</p>
     </li>
     <li class="step" id="install/stopped">
       <h3>If it stops</h3>
-      <p>An install cut off (the cable pulled, the unit switched off) or a write that fails loses nothing. A connection dropped
-        while it writes, with the page still open, only pauses it: the page says so and waits, and once the cable is back in (or the
-        unit on again) the install carries on by itself. A failed write says UPDATE FAILED, INSTALL AGAIN WITH THE SKIFF INSTALLER;
-        switched off in the middle, the unit starts in update mode at every power-on, UPDATE MODE on its screen, until an install
-        finishes. (A loader from before 1.3.2 keeps the screen black instead.)</p>
-      <p>Connect it and press Install again: the page finds the unit in update mode and finishes the install. If it can't find it, plug
-        the FM-1 straight into the computer: a USB hub or USB-sharing software can lose it when it switches to update mode. M-VAVE's own
-        updater can't see the FM-1 in this state, so it has to be this page, or <code>tools/fm1_install.py</code> (step 14). Once Skiff
-        runs, the way back to V15 is open again.</p>
+      <p>If the connection drops while it writes, the page waits: put the cable back and it carries on. A unit switched off in the middle starts in update mode at every power-on until an install finishes. Connect it and press Install Skipp again.</p>
+      <p>If the page can't find it, plug the FM-1 straight into the computer: a USB hub can lose it when it switches to update mode. <a href="#troubleshooting">If the FM-1 does not start</a> has the rest.</p>
     </li>
-    <li class="step" id="install/stuck">
-      <h3>Still stuck?</h3>
-      <p>If a computer sees a USB disk named WL82 UBOOT1.00 (or WL80UBOOT), the chip's own boot mode, or nothing at all, the README's
-        <a href="https://github.com/illuminus5/skiff#if-the-fm-1-does-not-start">If the FM-1 does not start</a> has the steps: another
-        USB data cable and another port, the FM-1 charged, other MIDI apps closed, then the install again; if it stays in boot mode,
-        <a href="https://github.com/kurogedelic/FM-1-transporter">FM-1 Transporter</a> (on a Mac, through a Seeed XIAO RP2040) or
-        <a href="https://github.com/kagaimiq/jl-uboot-tool">jl-uboot-tool</a> (Windows and Linux, over the USB cable) reads and writes the
-        FM-1's flash. Anything else: <a href="https://github.com/illuminus5/skiff/issues">open an issue</a>.</p>
-      <p>Holding <kbd>OCT−</kbd> and <kbd>OCT+</kbd> together for five seconds is not the installer's update mode: it starts that boot
-        mode, which the installer doesn't use. After two seconds the screen counts down, UPDATE MODE IN 3, 2, 1: let go to cancel.</p>
+    <li class="step" id="install/skiff">
+      <h3>Back to Skiff</h3>
+      <p>Open <a href="https://illuminus5.github.io/skiff/webapp/installer/">Skiff's installer</a> and install Skiff over Skipp. Projects and sounds stay, but what only Skipp has, such as finer note lengths and a sample's START and END, may play differently there. To have everything as it was before Skipp, restore the backup from that day in <a href="https://illuminus5.github.io/skiff/webapp/editor/">Skiff's editor</a>.</p>
     </li>
     <li class="step" id="install/stock">
-      <h3>Back to V15</h3>
-      <p>The same page takes the FM-1 back to the official firmware. Get FM-1 V15 from
-        <a href="https://www.m-vave.com/download">M-VAVE's downloads</a>, open <b>Return to official V15</b> and choose the unmodified
-        <code>FM-1.fwsc</code>: the page checks it in the browser and sends it nowhere. Press <b>Back up and return to official V15</b>.</p>
-      <p>It first saves a complete backup of your music to the computer (the music now, saved projects, sound banks, samples and
-        settings, as <code>Skiff-backup-<i>date</i>.json</code>), asks whether it was saved, then installs V15 the way it installs Skiff.
-        V15 can't open Skiff's music: to bring the backup back later, install Skiff again and use the <a href="../webapp/editor/">editor</a>.
-        A Skiff too old for complete backups has to be updated first. <code>tools/fm1_install.py FM-1.fwsc</code> and M-VAVE's own
-        updater go back too, without the backup.</p>
-    </li>
-    <li class="step" id="install/python">
-      <h3>With Python</h3>
-      <p>Without Chrome or Edge, or from a terminal: download <code>skiff-2.8.fwsc</code> from
-        <a href="https://github.com/illuminus5/skiff/releases/latest">the latest release</a> and, with the repository's <code>tools/</code>
-        folder and Python 3, run <code>pip install mido python-rtmidi</code>, then <code>python tools/fm1_install.py skiff-2.8.fwsc</code>.
-        It does what the page does, and finishes an install left in update mode too, but it converts nothing: from 1.x or Felucca
-        to 2.0, take a backup in the editor first and restore it after, and the Restore converts it.</p>
+      <h3>Back to the official firmware</h3>
+      <p>On the Skipp installer, open <b>Return to the official firmware</b> and choose M-VAVE's unmodified <code>FM-1.fwsc</code>. The page checks the file in the browser, saves a complete backup, then installs it. The official firmware can't open Skipp's music. To have it back, install Skipp or Skiff again and restore the backup in the editor.</p>
     </li>
   </ol>
 </section>
 
 <section class="chapter" id="find-your-way" data-n="2" data-group="START HERE" data-video="w7Ko3CbjvZI">
   <div class="ch-head"><span class="num">02</span><div><p class="group">START HERE</p><h2>Find your way around</h2></div></div>
-  <p class="meta"><b>You'll need</b> Skiff on the unit. <b>You'll learn</b> the pages, the four knobs, the quick layers, SHIFT and the
+  <p class="meta"><b>You'll need</b> Skipp on the unit. <b>You'll learn</b> the pages, the four knobs, the quick layers, SHIFT and the
     MENU: how every other chapter gets around.</p>
   <div class="video"></div>
   <ol class="steps">
@@ -445,7 +361,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
 
 <section class="chapter" id="first-beat" data-n="3" data-group="START HERE" data-video="RUFVIT5l7b8">
   <div class="ch-head"><span class="num">03</span><div><p class="group">START HERE</p><h2>Your first beat</h2></div></div>
-  <p class="meta"><b>You'll need</b> Skiff on the unit (<a href="#install">chapter 1</a>). <b>You'll learn</b> the drum grid, PLAY and the
+  <p class="meta"><b>You'll need</b> Skipp on the unit (<a href="#install">chapter 1</a>). <b>You'll learn</b> the drum grid, PLAY and the
     tempo, writing a bass line step by step, changing a sound and undo: a beat in two minutes.</p>
   <div class="video"></div>
   <ol class="steps">
@@ -737,8 +653,8 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="steps/tie">
       <h3>Note length</h3>
       <p><kbd>PRESETS</kbd> to step 13 and <kbd>KNOB 3</kbd>, LENGTH: its C3 is 1 STEP, as every new note is (PATTERN's GATE, 100 %).
-        One detent on, 2 STEPS: the C3 lasts through step 14, one bar on the roll. LENGTH runs from 1 to 99 % of the step, then 1 STEP,
-        then 2 to 128 STEPS, each note its own. A long note can go on through steps where other notes start: on a POLY track they sound
+        One detent on, 2 STEPS: the C3 lasts through step 14, one bar on the roll. LENGTH runs from part of a step, then 1 STEP,
+        then up to 128 STEPS, each note its own. A long note can go on through steps where other notes start: on a POLY track they sound
         together, on MONO and LEG the newer one takes over.</p>
       <p>In a chord each note can have its own length. With REC off, a key picks its note in the selection (its row lit on the roll's
         keyboard strip; the footer says KEYS: PICK), and the knobs move that note alone; the same key again drops it.</p>
@@ -817,6 +733,13 @@ footer p { max-width: 1240px; margin: 6px auto; }
         SHIFT + OCT− again on the same steps copies every lane (COPIED ALL LANES).</p>
     </li>
   </ol>
+  <div class="note-moves" id="note-moves">
+    <img src="img/steps/skipp-size.png" alt="NOTES: START BY 1/8 STEP" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: how far a click moves</h3>
+    <p>Hold <kbd>HOME</kbd> (SHIFT) and turn <kbd>KNOB 2</kbd> to set how far START moves a note with each click, or
+      <kbd>KNOB 3</kbd> for LENGTH: 1/64, 1/16, 1/8, 1/4 or 1/2 of a step, a STEP, a BEAT or a BAR. Let go of <kbd>HOME</kbd> and turn
+      the knob as usual. Both are a STEP at power-on. A chord moves as one, and drum tracks' grids work as in Skiff.</p></div>
+  </div>
 </section>
 
 <section class="chapter" id="recording" data-n="7" data-group="MAKE MUSIC" data-video="iiDL803bPNI">
@@ -913,7 +836,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
   </ol>
   <p class="meta" id="free-take"><b>A free take.</b> Stopped, play a phrase on the selected track in your own time, on the keys,
     from MIDI or with the arp, up to 30 s. Then hold <kbd>HOME</kbd> and tap <kbd>SAVE</kbd>: the header says FREE TAKE, and the
-    phrase is in the track's steps, drawn on the panel, at the tempo Skiff hears in it and from the note it takes for the 1.
+    phrase is in the track's steps, drawn on the panel, at the tempo Skipp hears in it and from the note it takes for the 1.
     <kbd>KNOB 1</kbd>, GUESS, is that tempo; turn it for the next likeliest, double and half time among them. <kbd>KNOB 2</kbd>,
     BARS: 1, 2 or 4 bars of sixteenths, 8 of eighths. <kbd>KNOB 3</kbd>, FROM, is the note that's the first beat (NOTE 1, NOTE 2 …;
     the ones before it go at the loop's end). <kbd>KNOB 4</kbd>, TEMPO: SET makes the guess the song's tempo, KEEP leaves the tempo
@@ -1255,8 +1178,8 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="engines/slice">
       <h3>Slice</h3>
-      <p><kbd>ALGORITHM</kbd> to track 6, hold <kbd>EDIT</kbd> and tap <kbd>C5</kbd>: SLICE, a drum break cut into slices (CHOP: BREAK
-        in 16). Every key plays one, from <kbd>F3</kbd>, black keys too: <kbd>F3</kbd> to <kbd>C4</kbd> in order are its first half
+      <p><kbd>ALGORITHM</kbd> to track 6, hold <kbd>EDIT</kbd> and tap <kbd>C5</kbd>: SLICE, a loop cut into slices (in the video CHOP: BREAK
+        in 16; on Skipp BREAK comes from <a href="#library">the library</a>). Every key plays one, from <kbd>F3</kbd>, black keys too: <kbd>F3</kbd> to <kbd>C4</kbd> in order are its first half
         bar, and any order chops it up. Sequenced, the steps' notes pick the slices.</p>
     </li>
     <li class="step" id="engines/slices">
@@ -1267,13 +1190,61 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="engines/sources">
       <h3>Sources</h3>
-      <p><kbd>SELECT</kbd> back to EDIT 1, SLICE: <kbd>KNOB 1</kbd>, SOURCE, runs BREAK, USR1, USR2, USR3, PIANO and FUNK; DIV cuts it in
-        4 to 32 or where the hits are (AUTO). FUNK is the second loop, two beats of funk. USR1–3 are your own samples, put on the unit
-        with the web editor's Samples tab (<a href="#web-editor/samples">chapter 20</a>); SAMPLE and GRAIN play them too. An empty one plays a
+      <p><kbd>SELECT</kbd> back to EDIT 1, SLICE: <kbd>KNOB 1</kbd>, SOURCE, runs BREAK, USR1, USR2, USR3, PIANO and FUNK (BREAK and FUNK need a bank of that name: <a href="#library">chapter 22</a>); DIV cuts it in
+        4 to 32 or where the hits are (AUTO). USR1–3 are your own samples, recorded or loaded
+        on the unit (<a href="#sampling">chapter 22</a>) or sent with the web editor's Samples tab (<a href="#web-editor/samples">chapter 20</a>); SAMPLE and GRAIN play them too. An empty one plays a
         sine and says NO SAMPLE. On a SAMPLE track playing one, EDIT › SAMPLES, after EDIT 2, gives each sample in it a LEVEL, REVERB and
         DELAY of its own.</p>
     </li>
   </ol>
+</section>
+
+<section class="chapter" id="sampling" data-n="22" data-group="SHAPE SOUND" data-video="">
+  <div class="ch-head"><span class="num">22</span><div><p class="group">SHAPE SOUND</p><h2>Sample over USB</h2></div></div>
+  <p class="meta"><b>You'll need</b> an FM-1 on Skipp, and a phone or computer with a USB cable, or a thumb drive with a powered USB hub. <b>You'll learn</b> to record or load a sound, trim it, and play it. This isn't on Try Skipp: a browser page has no USB.</p>
+  <ol class="steps">
+    <li class="step" id="sampling/track">
+      <h3>A SAMPLE track</h3>
+      <p>Stop the music and turn <kbd>ALGORITHM</kbd> to a SAMPLE track, here track 5. The footer on <kbd>HOME</kbd> says HOME+OCT+ SAMPLE. On another engine, hold <kbd>EDIT</kbd> and pick SAMPLE.</p>
+    </li>
+    <li class="step" id="sampling/recorder">
+      <h3>Open the recorder</h3>
+      <p>Hold <kbd>HOME</kbd> and tap <kbd>OCT+</kbd>. Connect the phone or computer and choose the FM-1 as its sound output. <kbd>KNOB 1</kbd> picks the bank it will go to, USR1 to USR3. <kbd>KNOB 2</kbd> is the quality: less quality gives more time, from about 7 seconds to 22. <kbd>KNOB 3</kbd> is the shape: one whole sound, 16 slices, or 16 separate pads. <kbd>KNOB 4</kbd> evens out the level.</p>
+    </li>
+    <li class="step" id="sampling/record">
+      <h3>Record</h3>
+      <p>Play the sound on the phone and tap <kbd>REC</kbd>. Tap <kbd>REC</kbd> again to stop. READY TO SAMPLE means the unit hears the USB connection; WAITING FOR USB means it doesn't.</p>
+    </li>
+    <li class="step" id="sampling/trim">
+      <h3>Trim</h3>
+      <p><kbd>KNOB 3</kbd> moves the start and <kbd>KNOB 4</kbd> the end. <kbd>PLAY</kbd> plays what's between them. <kbd>KNOB 2</kbd> cuts it into 16 pads instead, one on each white key. <kbd>REC</kbd> records again, over this take.</p>
+    </li>
+    <li class="step" id="sampling/save">
+      <h3>Keep it</h3>
+      <p><kbd>SAVE</kbd> writes it to the bank, and the track plays it: SAMPLE SAVED. Over a bank that's in use it asks for <kbd>SAVE</kbd> again. <kbd>HOME</kbd> leaves without keeping anything.</p>
+      <p>A bank stays on the unit with nothing plugged in. To trim it again later, hold <kbd>HOME</kbd> and tap <kbd>OCT−</kbd>. To clear one, open the recorder, hold <kbd>OCT−</kbd> and tap <kbd>OCT+</kbd>.</p>
+    </li>
+    <li class="step" id="sampling/tone">
+      <h3>Start and end, live</h3>
+      <p>Tap <kbd>EDIT</kbd> and turn <kbd>SELECT</kbd> to TONE. <kbd>KNOB 2</kbd>, START, and <kbd>KNOB 4</kbd>, END, choose which part of the recording this track plays, while the pattern runs. The recording itself isn't cut, so two tracks can play different parts of one bank. A step can have its own: hold it and turn the knob. The built-in sounds don't have these two.</p>
+    </li>
+    <li class="step" id="sampling/drive">
+      <h3>A thumb drive</h3>
+      <p>Hold <kbd>HOME</kbd> and let go for the MENU, and on AUDIO turn SAMPLE IN to USB DRIVE. The FM-1 gives a drive no power, so it needs a powered hub or cable. The drive has to be FAT32, not exFAT, and the files WAV. SAMPLE IN goes back to EXT USB at every power-on. (USB MIC, the third choice, is an experiment and may not work with your microphone.)</p>
+    </li>
+    <li class="step" id="sampling/files">
+      <h3>Pick a file</h3>
+      <p>Open the recorder again: <kbd>HOME</kbd> and <kbd>OCT+</kbd>. It lists the drive's folders and WAV files. <kbd>PRESETS</kbd> moves through them and <kbd>PLAY</kbd> opens a folder or loads a file.</p>
+    </li>
+    <li class="step" id="sampling/loaded">
+      <h3>Load and keep</h3>
+      <p>The file plays as it opens, on the same trim screen: <kbd>KNOB 3</kbd>, <kbd>KNOB 4</kbd>, <kbd>SAVE</kbd>. A long file is cut to what fits. <kbd>REC</kbd> goes back to the list.</p>
+    </li>
+  </ol>
+  <p class="meta" id="library"><b>BREAK and FUNK.</b> Skiff's two drum loops aren't in Skipp's firmware. They are in
+    <a href="../library/skipp-library.zip">the library</a> instead. Put one in a bank from a drive, or with one press on the
+    <a href="../webapp/editor/">editor</a>'s Samples tab. A bank named BREAK or FUNK plays wherever SLICE's factory sounds want that loop.
+    Each loop needs a bank of its own.</p>
 </section>
 
 <section class="chapter" id="fm6-lab" data-n="11" data-group="SHAPE SOUND" data-video="Uz0gjK06j8M">
@@ -1577,131 +1548,85 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="mixer/restart">
       <h3>From the top</h3>
       <p>Hold <kbd>GLO</kbd> and tap <kbd>PLAY</kbd> (the layer's footer says PLAY: RESTART): every track starts again from its first step
-        at once, without stopping. With SONG on it starts the song from the top (<a href="#song">chapter 14</a>).</p>
+        at once, without stopping.</p>
     </li>
   </ol>
 </section>
 
-<section class="chapter" id="song" data-n="14" data-group="ARRANGE AND PERFORM" data-video="IujJOMNqYVs">
-  <div class="ch-head"><span class="num">14</span><div><p class="group">ARRANGE AND PERFORM</p><h2>Patterns and the song</h2></div></div>
-  <p class="meta"><b>You'll learn</b> how patterns, lists and the song fit together, and how to build a song.</p>
-  <div class="video"></div>
+<section class="chapter" id="song" data-n="14" data-group="ARRANGE AND PERFORM" data-video="">
+  <div class="ch-head"><span class="num">14</span><div><p class="group">ARRANGE AND PERFORM</p><h2>Variations</h2></div></div>
+  <p class="meta"><b>You'll learn</b> to copy the loop that plays, change the copy, and move between the takes you like. This is where Skipp differs most from Skiff, whose song page it replaces.</p>
   <ol class="steps">
-    <li class="step" id="song/pool">
-      <h3>The pool</h3>
-      <p>This unit has patterns to arrange, made as in <a href="#first-beat">chapter 3</a>: the beat and a fill on track 4, two bass lines on
-        track 1, the chords on track 2. Tap <kbd>PLAY</kbd>, then <kbd>SAVE</kbd> (USER, the first time) and turn <kbd>SELECT</kbd> to
-        PATTERNS: the pool, 64 <a href="#g-pattern">patterns</a>, 01 to 64, shared by every project. A pattern is a track's notes exactly
-        as they play: its steps, LENGTH, DIV, SWING, GATE and direction, its automation and locks; the sound isn't part of it. 01 to 05 are
-        kept here. <kbd>KNOB 1</kbd> picks one: its LENGTH and USED, how many entries name it. <kbd>KNOB 4</kbd>, ACTION, is what
-        <kbd>OCT+</kbd> does, stopped and after asking: CLEAR, a pattern that nothing uses; EMPTY, its notes gone while its number, its
-        settings and the entries naming it stay; or UNUSED, every pattern nothing uses cleared at once, lit on the grid while it's
-        picked.</p>
+    <li class="step" id="song/loop">
+      <h3>A loop to vary</h3>
+      <p>Make a loop, here a bass line on track 1, and tap <kbd>PLAY</kbd>. Hold <kbd>ARP</kbd>: PERFORM. Each track has a row with 16 places, A to P. A dot is an empty one. The white keys are the places of the selected track, <kbd>F3</kbd> the first and <kbd>G5</kbd> the last.</p>
     </li>
-    <li class="step" id="song/lists">
-      <h3>Each track's list</h3>
-      <p>Tap <kbd>SEQ</kbd>: NOTES, whose header names the pattern being edited, A · 03. Turn <kbd>SELECT</kbd> on to SONG, the last SEQ
-        page: a row for each track, its <a href="#g-list">list</a> of 16 entries, A to P, across. An entry names a pattern and its REPS,
-        how many times it plays (1 to 16), the ticks under its tile. The entry a track is on is filled with its colour; a dot is an empty
-        entry. <kbd>KNOB 1</kbd> picks the entry, <kbd>KNOB 2</kbd> a pattern for it, <kbd>KNOB 3</kbd> its REPS (below 1x, CHAIN:
-        <a href="#song-chains">after the steps</a>), <kbd>KNOB 4</kbd> SONG.</p>
+    <li class="step" id="song/vary">
+      <h3>Copy it</h3>
+      <p>Still holding <kbd>ARP</kbd>, tap an empty white key, here <kbd>G3</kbd>. The loop is copied to B and B plays on from the same spot: T1 B: COPY OF A. You hear no change, because nothing is different yet.</p>
     </li>
-    <li class="step" id="song/play-entry">
-      <h3>Play an entry</h3>
-      <p><kbd>KNOB 1</kbd> to entry B, pattern 04 (the bass on F and G), and <kbd>OCT+</kbd>, as the footer says, PLAY: while playing it waits
-        for the LAUNCH point, by default the end of the track's loop: T1 B AT LOOP END, the tile outlined until it comes in. Stopped, it
-        switches at once. (PERFORM sets the LAUNCH point and launches entries from the keys: <a href="#perform">chapter 15</a>.)</p>
+    <li class="step" id="song/change">
+      <h3>Change the copy</h3>
+      <p>Let <kbd>ARP</kbd> go and change what you like: notes, length, swing, automation. Here two notes move on NOTES. The header says B · 02, the variation and the pattern in it. A stays as it was.</p>
     </li>
-    <li class="step" id="song/song-on">
-      <h3>Song on</h3>
-      <p><kbd>KNOB 4</kbd>, SONG ON. Each track now plays an entry its REPS times and then moves on to the next, at the end of its own
-        loop; after the last, back to the first. The drums play 01 three times, then the fill once; the bass 04 twice, then 03. With
-        SONG OFF each track loops the entry it's on. ONCE, one detent more, plays every list once from its first entry, then each track
-        goes quiet, and when the last one ends the music stops.</p>
-      <p>While the song plays, the header follows it: a line along its foot fills as the song goes, a notch where each entry ends,
-        and on SONG it counts the song's bars, BAR 3 OF 4. SONG's footer says where the entry <kbd>KNOB 1</kbd> is on comes in the
-        song: BARS 2-3.</p>
+    <li class="step" id="song/more">
+      <h3>Another take</h3>
+      <p>Hold <kbd>ARP</kbd> and tap the next empty key, <kbd>A3</kbd>: a copy of B this time, since B is playing. Go on like that and each take starts from the last one.</p>
     </li>
-    <li class="step" id="song/set">
-      <h3>A new entry</h3>
-      <p><kbd>ALGORITHM</kbd> to track 2: its list is one entry, A, 05, two times. <kbd>KNOB 1</kbd> to C and <kbd>KNOB 2</kbd> through
-        the kept patterns to 05: the footer says OCT+: SET 05. <kbd>OCT+</kbd>: T2 C SET 05.</p>
+    <li class="step" id="song/switch">
+      <h3>Go back to one</h3>
+      <p>Hold <kbd>ARP</kbd> and tap a key that has a letter. <kbd>F3</kbd>: T1 A AT LOOP END. A is outlined until the loop comes round, then it plays. <kbd>ALGORITHM</kbd> picks another track, with variations of its own.</p>
     </li>
-    <li class="step" id="song/rest">
-      <h3>A rest</h3>
-      <p><kbd>KNOB 1</kbd> back to B. Empty and between two patterns, it's a rest, a dash on the row: the pad plays A twice, rests for B's
-        one pass (<kbd>KNOB 3</kbd> sets how many), plays C, and goes round. Empty entries after the last pattern end the list.
-        To rest anywhere else, turn <kbd>KNOB 2</kbd> to REST (just before 01) and <kbd>OCT+</kbd>: a REST first makes a track start
-        later, one after its last pattern makes it end sooner.</p>
+    <li class="step" id="song/page">
+      <h3>The page</h3>
+      <p>Tap <kbd>SEQ</kbd> and turn <kbd>SELECT</kbd> to VARIATIONS, the last page. <kbd>KNOB 1</kbd> picks a variation and <kbd>OCT+</kbd> plays it. <kbd>KNOB 2</kbd> puts any other pattern there, or does more: the footer says what <kbd>OCT+</kbd> will do.</p>
     </li>
-    <li class="step" id="song/top">
-      <h3>From the top</h3>
-      <p>Hold <kbd>GLO</kbd> and tap <kbd>PLAY</kbd>: every track goes back to its first entry and the song starts again from the top.
-        <kbd>PLAY</kbd> alone goes on from the entries the tracks are on.</p>
-      <p>Hold <kbd>HOME</kbd> (SHIFT) and tap <kbd>PLAY</kbd> instead, playing or stopped, and the song plays from the entry
-        <kbd>KNOB 1</kbd> is on, the header saying which (FROM T2 C): every track starts where its list is at that point of the song,
-        part-way into a pattern if it must.</p>
+    <li class="step" id="song/new">
+      <h3>Copy from the page</h3>
+      <p>Hold <kbd>HOME</kbd> (SHIFT) and tap <kbd>OCT+</kbd>: the loop playing is copied to the next empty place, here D. SHIFT + <kbd>EDIT</kbd> empties the place <kbd>KNOB 1</kbd> is on. Its pattern stays in SAVE › PATTERNS, and <kbd>SAVE</kbd> held brings it back.</p>
     </li>
-    <li class="step" id="song/shared">
-      <h3>Shared</h3>
-      <p><kbd>SELECT</kbd> back to PATTERN: the header says A · 05 · 2x (C · 05 · 2x when the song gets there): the entry track 2 is on, its
-        pattern, and that two entries name it.
-        Entries naming the same pattern share it: an edit made while the pad plays A is heard in C too, and in any project that names
-        05.</p>
+    <li class="step" id="song/launch">
+      <h3>When it switches</h3>
+      <p><kbd>KNOB 4</kbd>, SWITCH, says when a variation comes in: LOOP at the end of the loop, BAR at the next bar, BEAT at the next beat, NOW at the next step. The same setting is on <kbd>SELECT</kbd> in PERFORM.</p>
     </li>
-    <li class="step" id="song/copy">
-      <h3>A copy of its own</h3>
-      <p><kbd>SELECT</kbd> on to SONG, <kbd>KNOB 1</kbd> to C and <kbd>KNOB 2</kbd> two detents on, past the kept patterns and NEW:
-        COPY, and the footer says OCT+: COPY 05 TO 06. <kbd>OCT+</kbd>: COPIED 05 TO 06, a new pattern copied from 05, and C names it. A
-        copy takes the first free number after its original's, so copies sit beside it in the pool. Now C can change without touching A.
-        NEW, just before COPY, gives the entry a new empty pattern instead; COPY+, after it, puts the copy into the first empty entry
-        after this one (COPY 06 TO 07 AT D) and leaves this one as it is. KNOB 2's last choice, CLEAR, empties an entry, stopped,
-        after asking, and erases its pattern too when nothing else uses it. SHIFT + <kbd>EDIT</kbd> empties the entry KNOB 1 is on at
-        once, playing too, without asking (T2 C CLEARED): its pattern stays in SAVE › PATTERNS, and SAVE held brings the entry back.
-        SONG's SHIFT map has both: + PLAY FROM HERE, + EDIT CLEAR.</p>
+    <li class="step" id="song/join">
+      <h3>Join two</h3>
+      <p><kbd>KNOB 3</kbd>, JOIN, makes a variation run on into the next one: here C goes on into D, and the track plays the two as one longer loop. NOTES counts its steps on through both. Turn it back to split them.</p>
     </li>
     <li class="step" id="song/kept">
-      <h3>Nothing to save</h3>
-      <p>Tap <kbd>SAVE</kbd>: PATTERNS, as you left it, and <kbd>KNOB 1</kbd> on to 06: LENGTH 16, USED 1x. Patterns keep themselves: what
-        a track has is kept as the pattern it's on, written to flash at the quiet autosave (stopped, nothing sounding) and before a project
-        is saved or loaded. A project (<a href="#projects">chapter 17</a>) keeps the lists, the sounds and the mix; the patterns stay in the
-        pool.</p>
+      <h3>Let it save</h3>
+      <p>Variations keep themselves, but the unit writes them only while it's stopped. You can make about five new ones, over all tracks, in one stretch of playing. Then it says STOP TO SAVE: tap <kbd>PLAY</kbd>, wait a few seconds, and go on.</p>
+      <p>They are all in SAVE › PATTERNS, 64 patterns shared by every project. <kbd>KNOB 1</kbd> picks one, and <kbd>KNOB 4</kbd>, ACTION, can clear the ones nothing uses. A <a href="#projects">project</a> remembers which pattern is in which place.</p>
     </li>
   </ol>
-  <p class="meta" id="song-chains"><b>Chains.</b> <kbd>KNOB 3</kbd>, REPS, turned below 1x is CHAIN: the entry goes on into the next,
-    and entries on CHAIN with the one they end on are one long <a href="#g-chain">pattern</a> wherever the track plays them, each part
-    with its own LENGTH, DIV and SWING. The rows put a chain's tiles on a box of their own; the header names it and the part (A-B · 02), and NOTES counts
-    its steps on through the parts (NOTES 71), so a note can go on from one part into the next, by LENGTH, REC or a TAKE. With SONG OFF
-    the track loops the whole chain; with SONG ON or ONCE it plays the chain through, its last entry's REPS repeating all of it. A
-    launch onto any of its parts starts it from its first, and COPY+ copies the whole chain into the empty entries after it. An empty
-    entry ends a chain; KNOB 3 turned right again splits it.</p>
-  <p class="meta" id="song-sounds"><b>Sounds on entries.</b> <kbd>KNOB 2</kbd> on past CLEAR is SOUND: <kbd>OCT+</kbd> puts the track's
-    sound as it is now on the entry (T2 C SOUND STRINGS), a user sound by its slot, a factory one by its engine and preset. Its tile
-    loses a corner and the footer names the sound. Whenever the track comes onto the entry (the song moving on, a launch, or
-    <kbd>PLAY</kbd> from stopped) it loads that sound; a track already on it keeps your knob turns. The sound must be as it was loaded:
-    edited, the unit says SOUND EDITED, so save it on SAVE › USER first. NO SOUND, one detent further, takes it off.</p>
+  <p class="meta" id="song-skiff"><b>A project from Skiff with SONG on.</b> It still plays its song on Skipp. Turn <kbd>KNOB 4</kbd> on
+    VARIATIONS and the song goes off (SONG OFF: LOOP): from then on each track loops the variation it's on. To move through parts
+    in order, store them as <a href="#perform/scenes">scenes</a> and call them up as you play.</p>
+  <p class="meta" id="song-sounds"><b>A sound of its own.</b> <kbd>KNOB 2</kbd> on past CLEAR is SOUND: <kbd>OCT+</kbd> ties the track's
+    sound to the variation, and it loads whenever the track comes onto it. An edited sound has to be saved on SAVE › USER first.
+    NO SOUND takes it off.</p>
 </section>
 
 <section class="chapter" id="perform" data-n="15" data-group="ARRANGE AND PERFORM" data-video="AmZ00cKx9OE">
   <div class="ch-head"><span class="num">15</span><div><p class="group">ARRANGE AND PERFORM</p><h2>Perform</h2></div></div>
-  <p class="meta"><b>You'll learn</b> to play a song live: launch entries, stage mutes, recall scenes and throw the knobs.</p>
+  <p class="meta"><b>You'll learn</b> to play live: switch variations, stage mutes, recall scenes and throw the knobs.</p>
   <div class="video"></div>
   <ol class="steps">
     <li class="step" id="perform/layer">
       <h3>The PERFORM layer</h3>
-      <p>This unit has entries to launch, made as in <a href="#song">chapter 14</a>: on track 4 the beat (A), the beat with sixteenth hats
+      <p>This unit has variations to play, made as in <a href="#song">chapter 14</a>: on track 4 the beat (A), the beat with sixteenth hats
         (B) and the hats alone (C); on track 1 two bass lines (A, B); on track 2 the chords (A). Any patterns of your own work the same way.
         Tap <kbd>PLAY</kbd>, then hold <kbd>ARP</kbd>: PERFORM, ARP's <a href="#g-layer">layer</a>. A row for each track: its number in
         its colour, then its <a href="#g-list">list</a>'s 16 entries, A to P, across, the way the white keys run (<kbd>F3</kbd> is A,
         <kbd>G5</kbd> is P). An entry naming a pattern shows its letter, an empty one a dot, and the entry the track is on is a tile of the
         track's colour. The selected track's row is a band of its colour. Under the tracks, SCN: the scenes. The header says PERFORM and
-        the LAUNCH point, LOOP; the footer says WHITE: PATTERN, BLACK: MUTE.</p>
+        the LAUNCH point, LOOP; the footer says WHITE: PLAY, COPY, BLACK: MUTE.</p>
     </li>
     <li class="step" id="perform/launch">
       <h3>Launch an entry</h3>
       <p>Hold <kbd>ARP</kbd> and tap <kbd>G3</kbd>, the second white key: the selected track, track 1, goes to its entry B. While playing
         it waits for the LAUNCH point, here the end of the track's loop: the header says T1 B AT LOOP END and B is outlined. Then B is the
-        filled tile and the bass plays its other line. Stopped, it switches at once (LOADED T1 B); an empty entry says T1 F EMPTY. What
+        filled tile and the bass plays its other line. Stopped, it switches at once (LOADED T1 B); an empty key copies the loop there instead (<a href="#song/vary">chapter 14</a>). What
         the track had is kept as its pattern, so a launch needs no undo.</p>
     </li>
     <li class="step" id="perform/keep-open">
@@ -1767,8 +1692,8 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="perform/close">
       <h3>Close it</h3>
-      <p>Tap <kbd>ARP</kbd>: the lock closes and HOME is back. Everything launched plays on. With SONG on
-        (<a href="#song/song-on">chapter 14</a>) a launch moves the track's place in its list, and the song goes on from there.</p>
+      <p>Tap <kbd>ARP</kbd>: the lock closes and HOME is back. Everything launched plays on. Each track goes on
+        looping the variation it's on.</p>
     </li>
   </ol>
 </section>
@@ -1864,12 +1789,12 @@ footer p { max-width: 1240px; margin: 6px auto; }
 <!-- ================================================================ YOUR SETUP -->
 <section class="chapter" id="projects" data-n="17" data-group="YOUR SETUP" data-video="ctc1VaOK4PU">
   <div class="ch-head"><span class="num">17</span><div><p class="group">YOUR SETUP</p><h2>Projects and saving</h2></div></div>
-  <p class="meta"><b>You'll learn</b> what Skiff keeps by itself, and how to save, load and back up projects.</p>
+  <p class="meta"><b>You'll learn</b> what Skipp keeps by itself, and how to save, load and back up projects.</p>
   <div class="video"></div>
   <ol class="steps">
     <li class="step" id="projects/kept">
       <h3>Kept as you go</h3>
-      <p>The beat from <a href="#first-beat">chapter 3</a> plays, with two chords on track 2. Nothing in Skiff has to be saved to be kept:
+      <p>The beat from <a href="#first-beat">chapter 3</a> plays, with two chords on track 2. Nothing in Skipp has to be saved to be kept:
         the patterns keep themselves (<a href="#song/kept">chapter 14</a>), and the whole session, the sounds and the mix too, goes into an
         autosave of its own, written once the music has changed, stopped, with nothing touched for 2 s (at most once every 20 s),
         and within a second of a save or a project load: switch off a few seconds after your last change, or right after a save. Tap
@@ -1907,9 +1832,9 @@ footer p { max-width: 1240px; margin: 6px auto; }
         project there stays as it is. Had the music changed since its last save, it would ask first (NEW PROJECT? the music now goes).
         <kbd>HOME</kbd>: six tracks, nothing in their lanes.</p>
       <p>Past NEW, <kbd>KNOB 3</kbd> has two clears for the music now, and <kbd>OCT+</kbd> asks first. CLEAR SONG empties every track's
-        list and turns SONG off (<a href="#song">chapter 14</a>): the tracks keep the patterns they're on, the pool keeps every pattern,
-        and SAVE held brings the song back. CLEAR TRACKS stops the music and empties every track's steps, the sounds kept; each
-        track's pattern is kept in the pool first, so SAVE › PATTERNS and the song's entries still have it.</p>
+        places (<a href="#song">chapter 14</a>): the tracks keep the patterns they're on, the pool keeps every pattern,
+        and SAVE held brings them back. CLEAR TRACKS stops the music and empties every track's steps, the sounds kept; each
+        track's pattern is kept in the pool first, so SAVE › PATTERNS and the variations still have it.</p>
     </li>
     <li class="step" id="projects/load">
       <h3>Load</h3>
@@ -2025,7 +1950,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
 
 <section class="chapter" id="midi-editor" data-n="19" data-group="YOUR SETUP" data-video="mXNAUkO3bYo">
   <div class="ch-head"><span class="num">19</span><div><p class="group">YOUR SETUP</p><h2>MIDI and the web editor</h2></div></div>
-  <p class="meta"><b>You'll learn</b> to play Skiff from MIDI and map controllers to its knobs. Editing it from a computer, the web
+  <p class="meta"><b>You'll learn</b> to play Skipp from MIDI and map controllers to its knobs. Editing it from a computer, the web
     editor, is <a href="#web-editor">chapter 20</a>.</p>
   <div class="video"></div>
   <ol class="steps">
@@ -2096,20 +2021,20 @@ footer p { max-width: 1240px; margin: 6px auto; }
 
 <section class="chapter" id="web-editor" data-n="20" data-group="YOUR SETUP" data-video="xmV7wPG3mWA">
   <div class="ch-head"><span class="num">20</span><div><p class="group">YOUR SETUP</p><h2>The web editor</h2></div></div>
-  <p class="meta"><b>You'll need</b> an FM-1 on Skiff, a USB data cable, and Chrome or Edge on a computer. <b>You'll learn</b> to
-    connect the <a href="../webapp/editor/">Skiff Editor</a>, save a complete backup of the unit and restore it, bring FM6 patches in
+  <p class="meta"><b>You'll need</b> an FM-1 on Skipp, a USB data cable, and Chrome or Edge on a computer. <b>You'll learn</b> to
+    connect the <a href="../webapp/editor/">Skipp Editor</a>, save a complete backup of the unit and restore it, bring FM6 patches in
     and out as <code>.syx</code> files, put samples of your own on the unit, and change its settings and theme from the computer.</p>
   <div class="video"></div>
   <ol class="steps">
     <li class="step" id="web-editor/skiff">
       <h3>The web editor</h3>
-      <p>The beat from <a href="#first-beat">chapter 3</a> plays, with two chords on track 2, saved as project A, BEAT. The Skiff
+      <p>The beat from <a href="#first-beat">chapter 3</a> plays, with two chords on track 2, saved as project A, BEAT. The Skipp
         Editor is a web page that reads and changes the FM-1 over USB while it plays. It runs in Chrome or Edge on a computer, which let
         a page talk to MIDI devices; nothing is installed, and what it saves stays on your computer.</p>
     </li>
     <li class="step" id="web-editor/connect">
       <h3>Connect</h3>
-      <p>The FM-1 on, a USB data cable from its back to the computer (<a href="#install/connect">chapter 1</a>). Open the
+      <p>The FM-1 on, a USB data cable from its back to the computer (<a href="#install/ready">chapter 1</a>). Open the
         <a href="../webapp/editor/">editor</a> (the installer and this page link to it), press Connect, and allow MIDI when the browser
         asks. It reads the unit, every parameter and every sound's name, then opens on Sound: the selected track's engine, its presets
         and all its parameters. The top line names the firmware and says Live: the editor follows the unit, a knob turned there moves
@@ -2125,7 +2050,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <h3>Complete backup</h3>
       <p>Save backup reads everything the unit keeps: the music as it is now, projects A–D, your user sounds and their FM6 patches,
         the pattern pool, samples USR1–3 and the settings. It stops the music first, shows how far it has got, and the browser saves
-        one file, Skiff-backup- and the date, <code>.json</code>: 25 KB here, a few hundred with samples. Keep it somewhere safe.</p>
+        one file, Skipp-backup- and the date, <code>.json</code>: 25 KB here, a few hundred with samples. Keep it somewhere safe.</p>
     </li>
     <li class="step" id="web-editor/new">
       <h3>Music gone</h3>
@@ -2196,14 +2121,14 @@ footer p { max-width: 1240px; margin: 6px auto; }
   </ol>
   <p class="meta"><b>The other tabs.</b> Sound: every parameter of the selected track, its engine and presets, and files of single
     sounds. Sequencer: the selected track's steps as a piano roll (on a drum track, its lanes) with a velocity lane under it, the
-    step table, its automation and locks. Song: each track's list, the scenes and the
+    step table, its automation and locks. Variations: each track's 16 places, joined ones, the scenes and the
     pattern pool (<a href="#song">chapter 14</a>). Mixer: the six strips. Library: sounds kept on the computer, dragged to and from the
     unit's 32 user slots.</p>
   <p class="meta"><b>The Screen tab.</b> The FM-1's screen on the computer, as large as the window. Start takes a backup, restarts
-    the FM-1 and follows it from then on: a copy of Skiff in the page does what the unit does, so the music is kept and the FM-1's USB
+    the FM-1 and follows it from then on: a copy of Skipp in the page does what the unit does, so the music is kept and the FM-1's USB
     audio stays on. Full screen fills the display, a phone's or a tablet's too (Chrome on Android, the FM-1 plugged into it).
     Controls draws the FM-1's panel round the screen: click or tap its buttons and keys, drag a knob or roll the mouse wheel on it,
-    right-click a button to hold it (HOME held is SHIFT), or play from the computer's keyboard as on <a href="../try/">Try Skiff</a>.
+    right-click a button to hold it (HOME held is SHIFT), or play from the computer's keyboard as on <a href="../try/">Try Skipp</a>.
     The FM-1 takes them as its own presses, and the panel's lights follow the unit's. MASTER stays on the unit. An SMK-37 gets
     the screen alone: Controls are the FM-1's, and need Skiff 2.7.</p>
 </section>
@@ -2215,17 +2140,17 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <dt id="g-track">Track</dt><dd>One of six parts, T1–T6, each with its own sound and pattern, all playing together. <kbd>ALGORITHM</kbd> picks the track you're working on.</dd>
     <dt id="g-engine">Engine</dt><dd>How a track makes its sound. There are 14: ANALOG, FM6, PHASE, LOFI, SAMPLE, VOICE, TRIO, WHEEL, GRAIN, PHYS, NOISE, SLICE, DRUM and DRUM-X. Hold <kbd>EDIT</kbd> to switch.</dd>
     <dt id="g-sound">Sound</dt><dd>A stored setting of an engine (a preset). <kbd>PRESETS</kbd> steps through them; your own go to SAVE › USER.</dd>
-    <dt id="g-family">Page family</dt><dd>The pages one button opens: tap it again, or turn <kbd>SELECT</kbd>, for the next. SEQ's family is NOTES, FEEL, PATTERN, AUTOMATION and SONG.</dd>
+    <dt id="g-family">Page family</dt><dd>The pages one button opens: tap it again, or turn <kbd>SELECT</kbd>, for the next. SEQ's family is NOTES, FEEL, PATTERN, AUTOMATION and VARIATIONS.</dd>
     <dt id="g-layer">Layer</dt><dd>What a held button lays over the page: FX, GLO, SEL, EDIT, SEQ TOOLS, PERFORM (ARP) and REC (SHIFT + REC). Let go and it's gone; SHIFT + the button keeps it open.</dd>
     <dt id="g-shift">SHIFT</dt><dd><kbd>HOME</kbd> held. Its map shows what every control does on the page, and it changes what some do: SHIFT + SAVE is TAKE.</dd>
     <dt id="g-step">Step</dt><dd>A sixteenth of a bar in a pattern, up to 64 of them. On a drum track's grid the 16 white keys are steps 1–16.</dd>
     <dt id="g-selection">Selection</dt><dd>What the knobs edit on NOTES and FEEL: the cursor's step, or a range of steps (SHIFT + <kbd>PRESETS</kbd>). With REC off a key picks one of its notes. SHIFT + OCT− and OCT+ copy and paste it, SHIFT + EDIT deletes it.</dd>
     <dt id="g-pattern">Pattern</dt><dd>A track's notes exactly as they play: its steps, each note's own length, LENGTH, DIV, SWING, GATE, direction, automation and locks. Kept by itself; 64 of them in a pool every project shares.</dd>
-    <dt id="g-list">List and entry</dt><dd>Each track has a list of 16 entries, A–P. An entry names a pattern and how many times it plays (REPS). The lists are the song, and PERFORM's keys.</dd>
+    <dt id="g-list">Variation</dt><dd>Each track has 16 places, A–P, each holding a pattern. PERFORM's white keys play them, and copy the loop into an empty one. Skiff calls a track's places its list, and a place an entry.</dd>
     <dt id="g-follow">Chord follow</dt><dd>A track on FOLLOW plays in another track's chords. SEL's third page: <a href="#chord-follow">chapter 21</a>.</dd>
-    <dt id="g-chain">Chain</dt><dd>Entries on CHAIN (SONG's <kbd>KNOB 3</kbd> below 1x) go on into the next: the track plays and edits them as one long pattern.</dd>
+    <dt id="g-chain">Join</dt><dd>A joined variation (VARIATIONS' <kbd>KNOB 3</kbd>) goes on into the next: the track plays and edits the two as one long pattern. Skiff calls it a chain.</dd>
     <dt id="g-lock">Lock</dt><dd>A step's own value for a control: hold the step and turn a knob.</dd>
-    <dt id="g-take">Take</dt><dd>SHIFT + SAVE keeps the loop you just played as the track's pattern, whether or not REC was on. Stopped, it's a <a href="#free-take">free take</a>: what you played, at the tempo Skiff hears in it.</dd>
+    <dt id="g-take">Take</dt><dd>SHIFT + SAVE keeps the loop you just played as the track's pattern, whether or not REC was on. Stopped, it's a <a href="#free-take">free take</a>: what you played, at the tempo Skipp hears in it.</dd>
     <dt id="g-scene">Scene</dt><dd>The entry every track is on and every mute, stored together (16 in a project) and recalled with one key in PERFORM.</dd>
     <dt id="g-project">Project</dt><dd>The sounds, the lists, the scenes and the settings of a piece of music. There are four; the patterns themselves live in the pool.</dd>
     <dt id="g-undo">Undo</dt><dd>Hold <kbd>SAVE</kbd>. Six changes are kept; <kbd>OCT−</kbd> goes further back and <kbd>OCT+</kbd> redoes while the box shows.</dd>
@@ -2235,7 +2160,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
 <section class="chapter plain" id="troubleshooting" data-group="PAGE">
   <h2>If the FM-1 does not start</h2>
   <p><b>The screen says UPDATE MODE, WAITING FOR THE SKIFF INSTALLER, or stays black while a computer sees a USB MIDI device named
-    "Felucca Update":</b> an install was cut off, and the FM-1 waits in Skiff's update loader at every power-on. Nothing is lost.
+    "Felucca Update":</b> an install was cut off, and the FM-1 waits in the update loader at every power-on. Nothing is lost.
     Connect it by USB and press Install on the <a href="../webapp/installer/">installer</a> again (or run
     <code>tools/fm1_install.py</code>): it finishes the install. If the installer can't find it, plug the FM-1 straight into the
     computer: a USB hub or USB-sharing software can lose it when it switches to update mode. M-VAVE's own updater does not see the
@@ -2252,7 +2177,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
   </ul>
   <p>Holding <kbd>OCT−</kbd> and <kbd>OCT+</kbd> together for five seconds starts that boot mode on purpose: after two seconds the screen
     counts down, UPDATE MODE IN 3, 2, 1 (let go to cancel), then shows UPDATE MODE alone. It is not the installer's update mode, and the
-    installer doesn't use it (<a href="#install/stuck">chapter 1</a>).</p>
+    installer doesn't use it.</p>
   <p><b>A computer sees nothing at all:</b> try another USB cable (a charge-only cable has no data lines) and another port, with the
     FM-1 charged, then restart the computer: Windows can leave a USB port dead after a device in boot mode goes away. FM-1 Transporter
     (above) reaches the chip's boot mode by itself.</p>
@@ -2275,15 +2200,15 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <tr data-ctrl="SEL"><th scope="row"><kbd>SEL</kbd></th><td>Tap: SCALE, CHORD and FOLLOW. Hold: a key sets the root.</td><td class="in"></td></tr>
       <tr data-ctrl="ENV"><th scope="row"><kbd>ENV</kbd></th><td>The envelopes, ENV and ENV 2.</td><td class="in"></td></tr>
       <tr data-ctrl="LFO"><th scope="row"><kbd>LFO</kbd></th><td>Tap: LFO, LFO 2 and MOD, where the LFO and the envelope go. Hold: MOMENTARY.</td><td class="in"></td></tr>
-      <tr data-ctrl="EDIT"><th scope="row"><kbd>EDIT</kbd></th><td>Tap: the engine's pages and the voices; on NOTES with REC armed, it clears the cursor step. Hold: the engines on the white keys. SHIFT + EDIT on NOTES and FEEL: delete the selection; on SONG: empty the entry.</td><td class="in"></td></tr>
+      <tr data-ctrl="EDIT"><th scope="row"><kbd>EDIT</kbd></th><td>Tap: the engine's pages and the voices; on NOTES with REC armed, it clears the cursor step. Hold: the engines on the white keys. SHIFT + EDIT on NOTES and FEEL: delete the selection; on VARIATIONS: empty the place.</td><td class="in"></td></tr>
       <tr data-ctrl="GLO"><th scope="row"><kbd>GLO</kbd></th><td>Tap: MIXER, DELAY, REVERB, CHORUS, GLOBAL. Hold: solos, mutes (a tap) and cuts (held), FILL, tap tempo.</td><td class="in"></td></tr>
       <tr data-ctrl="HOME"><th scope="row"><kbd>HOME</kbd></th><td>Tap: HOME. Hold: SHIFT and its map. Held and let go alone: the MENU.</td><td class="in"></td></tr>
       <tr data-ctrl="SAVE"><th scope="row"><kbd>SAVE</kbd></th><td>Tap: PRESETS, USER, PATTERNS, PROJECT. Hold: undo. SHIFT + SAVE: TAKE (stopped: FREE TAKE).</td><td class="in"></td></tr>
-      <tr data-ctrl="ARP"><th scope="row"><kbd>ARP</kbd></th><td>Tap: the arpeggiator. Hold: PERFORM.</td><td class="in"></td></tr>
-      <tr data-ctrl="SEQ"><th scope="row"><kbd>SEQ</kbd></th><td>Tap: NOTES, FEEL, PATTERN, AUTOMATION, SONG. Hold: SEQ TOOLS.</td><td class="in"></td></tr>
-      <tr data-ctrl="PLAY"><th scope="row"><kbd>PLAY</kbd></th><td>Start and stop; green while playing. With <kbd>GLO</kbd> held: from the top. On SONG, SHIFT + PLAY: from the entry <kbd>KNOB 1</kbd> is on.</td><td class="in"></td></tr>
+      <tr data-ctrl="ARP"><th scope="row"><kbd>ARP</kbd></th><td>Tap: the arpeggiator. Hold: PERFORM; with an empty white key: a new variation.</td><td class="in"></td></tr>
+      <tr data-ctrl="SEQ"><th scope="row"><kbd>SEQ</kbd></th><td>Tap: NOTES, FEEL, PATTERN, AUTOMATION, VARIATIONS. Hold: SEQ TOOLS.</td><td class="in"></td></tr>
+      <tr data-ctrl="PLAY"><th scope="row"><kbd>PLAY</kbd></th><td>Start and stop; green while playing. With <kbd>GLO</kbd> held: from the top. </td><td class="in"></td></tr>
       <tr data-ctrl="REC"><th scope="row"><kbd>REC</kbd></th><td>Arms the selected track; on an armed track, disarms every track. SHIFT + REC: the REC layer.</td><td class="in"></td></tr>
-      <tr data-ctrl="OCT-"><th scope="row"><kbd>OCT−</kbd> <kbd>OCT+</kbd></th><td>The octave; both together reset it. In dialogs: back, and do it. SHIFT + OCT− / OCT+ on NOTES and FEEL: copy and paste the selection.</td><td class="in"></td></tr>
+      <tr data-ctrl="OCT-"><th scope="row"><kbd>OCT−</kbd> <kbd>OCT+</kbd></th><td>The octave; both together reset it. In dialogs: back, and do it. SHIFT + OCT− / OCT+ on NOTES and FEEL: copy and paste the selection. SHIFT + OCT+ on VARIATIONS: a new copy; on HOME, a SAMPLE track, stopped: the recorder.</td><td class="in"></td></tr>
       <tr data-ctrl="KEYS"><th scope="row">The keys</th><td>F3–G5: notes. On NOTES with REC off, a key picks its note in the selection; on a drum grid the white keys are steps 1–16 and the black keys pick the row.</td><td class="in"></td></tr>
     </tbody>
   </table>
@@ -2295,10 +2220,10 @@ footer p { max-width: 1240px; margin: 6px auto; }
   <div class="where-in">
     <p class="cap"><span>WHERE ON THE UNIT</span><span id="where-n"></span></p>
     <div class="device" id="device"><svg id="panel" viewBox="0 0 1000 624" aria-hidden="true"></svg></div>
-    <iframe class="emu" id="emu" title="Try Skiff: Skiff running in the browser"></iframe>
+    <iframe class="emu" id="emu" title="Try Skipp: the firmware running in the browser"></iframe>
     <p class="step-name" id="where-step"></p>
     <p class="legend"><span><i></i>TAP</span><span><i class="h"></i>HOLD</span><span><i class="o"></i>TURN</span></p>
-    <p class="follow"><a class="go" id="follow" href="../try/" target="_blank" rel="noopener">Follow along on Try Skiff</a>
+    <p class="follow"><a class="go" id="follow" href="../try/" target="_blank" rel="noopener">Follow along on Try Skipp</a>
       <button type="button" id="unfollow">Hide</button><button type="button" id="fresh">New unit</button></p>
     <p class="follow-keys">Click the unit, then play it from the keyboard too: Z to ' and Q to O are the keys, 1 to = the buttons FX
       to REC, [ ] OCT, ↑ ↓ SELECT, ← → ALGORITHM. Shift-click a button to hold it; click it again to let go.</p>
@@ -2308,13 +2233,15 @@ footer p { max-width: 1240px; margin: 6px auto; }
 <button class="where-toggle" id="where-toggle" type="button" aria-controls="where" aria-expanded="false">Where?</button>
 
 <footer>
-  <p>Skiff is free firmware for the M-VAVE FM-1 (<a href="https://github.com/illuminus5/skiff">source</a>, GPL-3.0), built on Felucca by
-    Leo Kuroshita, Hügelton Instruments. The videos are made from the firmware itself: every screen is Skiff's own display.</p>
+  <p>Learn Skipp is <a href="https://illuminus5.github.io/skiff/learn/">Learn Skiff</a> by illuminus5, changed for Skipp
+    (<a href="https://github.com/Klokwurk/skipp">source</a>, GPL-3.0). Skiff is built on Felucca by Leo Kuroshita, Hügelton Instruments.
+    The videos are Skiff's, on YouTube.</p>
   <p>Fonts: Barlow Condensed and Inter Tight, SIL Open Font License (<a href="../fonts/OFL.txt">OFL</a>,
-    <a href="../fonts/InterTight-OFL.txt">OFL</a>). M-VAVE and FM-1 are trademarks of their respective owners; Skiff is not
+    <a href="../fonts/InterTight-OFL.txt">OFL</a>). M-VAVE and FM-1 are trademarks of their respective owners; Skipp is not
     affiliated with or endorsed by them.</p>
 </footer>
 
+<script src="../sea.js"></script>
 <script src="../panel.js"></script>
 <script src="steps.js"></script>
 <script>
@@ -2325,14 +2252,6 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const pad = (n) => String(n).padStart(2, "0");
 const clock = (t) => `${Math.floor(t / 60)}:${pad(Math.floor(t % 60))}`;
 const chapters = $$("section.chapter[data-n]");
-
-/* ---------------------------------------------------------------- the logo (docs/logo/skiff-logo.svg, inlined): its white
- * (the boat, the word) and its unlit grey take the theme's ink and line */
-for (const r of $$("#logo rect")) {
-  const f = (r.getAttribute("fill") || "").toLowerCase();
-  if (f === "#ffffff" || f === "#fff") r.setAttribute("class", "ink");
-  else if (f === "#2c2c2c") r.setAttribute("class", "unlit");
-}
 
 /* ---------------------------------------------------------------- the chapter list: the hero's tiles, the TOC, next links */
 (function lists() {
@@ -2354,7 +2273,7 @@ for (const r of $$("#logo rect")) {
     for (const s of list) {
       const n = Number(s.dataset.n), title = $("h2", s).textContent, has = DATA.chapters[s.id] && (s.dataset.video || LOCAL);
       const li = document.createElement("li");
-      li.innerHTML = `<a class="card" href="#${s.id}"><span class="n">${pad(n)}</span><span class="t">${title}<span class="v">${has ? "▶ " + clock(DATA.chapters[s.id].dur) : $(".steps", s) ? "steps · video soon" : "outline"}</span></span></a>`;
+      li.innerHTML = `<a class="card" href="#${s.id}"><span class="n">${pad(n)}</span><span class="t">${title}<span class="v">${has ? "▶ " + clock(DATA.chapters[s.id].dur) : "in steps"}</span></span></a>`;
       $("ol", col).appendChild(li);
       const a = document.createElement("a");
       a.href = `#${s.id}`;
@@ -2463,6 +2382,12 @@ const loadYT = () => ytP || (ytP = new Promise((res) => {
 for (const sec of chapters) {
   const box = $(".video", sec), id = sec.dataset.video, meta = DATA.chapters[sec.id];
   if (!box) continue;
+  if (id) {
+    const p = document.createElement("p");
+    p.className = "whose";
+    p.innerHTML = `Skiff's video, by <a href="https://github.com/illuminus5/skiff">illuminus5</a>. Skipp's screen has other colors; where its controls differ, the steps below say so.`;
+    box.after(p);
+  }
   if (id || (LOCAL && meta)) {
     box.innerHTML = `<button type="button" class="${meta && meta.poster ? "has-poster" : ""}" aria-label="Play chapter ${sec.dataset.n}">${meta && meta.poster ? `<img src="img/${sec.id}/poster.jpg" alt="">` : `<span class="wall"></span><span class="big">${pad(sec.dataset.n)}</span>`}<span class="play">▶ Watch${meta ? " · " + clock(meta.dur) : ""}</span></button>`;
     $("button", box).addEventListener("click", () => play(sec, 0));
@@ -2553,7 +2478,7 @@ for (const tr of $$("#ctrls tr[data-ctrl]")) {
   $("td.in", tr).innerHTML = links.join("") || "<span>—</span>";
 }
 
-/* ---------------------------------------------------------------- following along on Try Skiff, docked in the drawing's place:
+/* ---------------------------------------------------------------- following along on Try Skipp, docked in the drawing's place:
  * the same panel.js controls, so the step's ones are marked on it too (same origin: a style of ours in its page) */
 const emu = $("#emu");
 function paintLive() {
@@ -2569,8 +2494,8 @@ emu.addEventListener("load", () => {
   const doc = emu.contentDocument, panel = doc && doc.getElementById("panel");
   if (!panel) return;                                 // (about:blank: switched off)
   const style = doc.createElement("style");
-  style.textContent = `:root { --learn: ${getComputedStyle(document.documentElement).getPropertyValue("--acc")}; color-scheme: light dark; }
-    html, body { background: transparent; } main { max-width: none; padding: 0; } .keys, footer { display: none; }
+  style.textContent = `:root { --learn: ${getComputedStyle(document.documentElement).getPropertyValue("--acc")}; color-scheme: dark; }
+    html, body { background: transparent; } main { max-width: none; padding: 0; } .sknav, .keys, footer { display: none; }
     [data-ctrl]:is(.learn-press, .learn-hold):not(.held, .latched) .face { stroke: var(--learn); stroke-width: 4; }
     [data-ctrl].learn-hold:not(.held, .latched) .face { stroke-width: 8; }
     [data-ctrl].learn-turn .face.knob { stroke: var(--learn); stroke-width: 7; }
@@ -2591,9 +2516,9 @@ function follow(on) {
 $("#follow").addEventListener("click", (e) => { if (matchMedia("(min-width: 901px)").matches) { e.preventDefault(); follow(true); } });
 $("#unfollow").addEventListener("click", () => follow(false));
 $("#fresh").addEventListener("click", () => {
-  if (!confirm("Start again on a new unit? This erases everything Try Skiff has saved in this browser: its projects and settings.")) return;
+  if (!confirm("Start again on a new unit? This erases everything Try Skipp has saved in this browser: its projects and settings.")) return;
   emu.addEventListener("load", () => {
-    try { localStorage.removeItem("skiff-emu-flash"); } catch { /* storage off: nothing kept anyway */ }   // (try/'s STORE)
+    try { localStorage.removeItem("skipp-emu-flash"); } catch { /* storage off: nothing kept anyway */ }   // (try/'s STORE)
     emu.src = "../try/";
   }, { once: true });
   emu.classList.remove("ready");
