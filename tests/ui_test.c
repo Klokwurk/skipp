@@ -7768,6 +7768,21 @@ static int test_move_size(void)
     shift_knob(EN_K2, -1);
     ok &= msg_is("START BY 1/4 STEP") && !memcmp(was, t->step, sizeof was);
     bad += check("(Skipp) SHIFT + KNOB 2: START's size (one a turn), LENGTH's its own; nothing moves, no HOME, no MENU", ok);
+    {   /* the sizes under the roll: drawn again as they change, with nothing else changing */
+        static uint16_t a[sizeof host_screen / 2];
+        ok = 1;
+        for (i = 0; i < 2u; i++) {
+            frames(5000);
+            memcpy(a, host_screen, sizeof a);
+            shift_knob(i ? EN_K3 : EN_K2, -1);
+            frames(5000);
+            ok &= memcmp(a, host_screen, sizeof a) != 0;
+            shift_knob(i ? EN_K3 : EN_K2, 1);
+            frames(5000);
+            ok &= !memcmp(a, host_screen, sizeof a);
+        }
+        bad += check("  .. START BY and LEN BY under the roll follow, once the message has gone; back: as it was", ok);
+    }
     turn(EN_K2, 1);
     ok = t->step[0].nudge == 16 && ui.cursor == 0u;
     turn(EN_K2, 1);

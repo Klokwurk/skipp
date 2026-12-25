@@ -1505,6 +1505,7 @@ static uint32_t graph_signature(void)
             h = (h ^ (uint32_t)lk ^ (uint32_t)(lk >> 32) * 2654435761u) * 16777619u;
         }
         if (pg->graph == GR_ROLL && !drum_track(t)) {    /* the roll: its view, the keys held */
+            h = (h ^ (move_idx(0) + 1u + move_idx(1) * 16u)) * 16777619u;   /* (Skipp) START BY, LEN BY under it */
             pr_follow(t);
             h = (h ^ (proll.lo + 1u)) * 16777619u;
             h = (h ^ pr_held()) * 16777619u;
