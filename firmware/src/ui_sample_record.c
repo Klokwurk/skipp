@@ -325,20 +325,20 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
         return 1;
     }
     if (!sample_modal) {
-        uint32_t chord = fm1_in.buttons, key = chord & ~home;
-        if ((chord & home) && (pressed & key) && (key == oct || key == trim) && ui.home && !ui.menu &&
+        uint32_t chord = fm1_in.buttons, key = chord & ~SHIFT_BIT;   /* (Skipp) SHIFT + REC records, + EDIT trims */
+        if ((chord & SHIFT_BIT) && (pressed & key) && (key == rec || key == edit) && ui.home && !ui.menu && !ui.ly &&
             !ui.layer && !ui.lock && !ui.confirm && !name_on() &&
             !transport_busy() && TSEL->eng_req == ENGI_SAMPLE) {
-            ui.home_t0 = 0;                        /* consume HOME's release as part of the combo */
+            sh_t0 |= 3u;                           /* (SHIFT let go: no tap) */
             ui.shift = 0;
             uint32_t set = (uint32_t)TSEL->p[P_E0] - SMP_NSETS;
-            if ((chord & trim) && (set >= SMP_USER_SLOTS || !usr_nz[set])) {
+            if ((chord & edit) && (set >= SMP_USER_SLOTS || !usr_nz[set])) {
                 srec.releasing = 1;
                 ui_message("PICK A RECORDED USR BANK");
                 return 1;
             }
             sample_record_open();
-            if (chord & trim) {
+            if (chord & edit) {
                 int rc;
                 if (srec.pad_mode) {
                     uint32_t mask = sample_record_pad_mask();

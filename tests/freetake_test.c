@@ -372,9 +372,9 @@ static int ft_panel(void)
         fe_add((uint32_t)(i * 4u * six + 40), (uint32_t)six, 60 + i, 100);   /* quarters at 120: 2 bars */
     fe_play(t, fm1_ms);
     frame();
-    btn_down(B_HOME); frame();
+    btn_down(B_OCTDN); frame();
     press(B_SAVE);
-    btn_up(B_HOME); frame();
+    btn_up(B_OCTDN); frame();
     ok = fr.on && FR_BARS[fr.bi] == 2u && t->p[P_SLEN] == 32;
     bad += check("the panel: SHIFT + SAVE stopped opens the picker (2 BARS)", ok);
     sel = song.sel;

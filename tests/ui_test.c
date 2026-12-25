@@ -265,8 +265,8 @@ static uint32_t beat_ms(void) { return beat_samples() / 441u * 10u; }   /* (as u
 static void a_bar(void) { frames(4u * beat_ms() + 64u); }                 /* .. RETURN's default: all back */
 static void btn_down(uint32_t label) { fm1_in.buttons |= 1u << panel.btn[label]; host_pressed |= 1u << panel.btn[label]; }
 static void btn_up(uint32_t label) { fm1_in.buttons &= ~(1u << panel.btn[label]); }
-/* (Skiff U2) SHIFT (HOME held) + a layer's button: locked open (it was a double tap, #83) */
-static void shift_lock(uint32_t label) { btn_down(B_HOME); frame(); press(label); btn_up(B_HOME); frame(); }
+/* (Skiff U2) SHIFT ((Skipp) OCT- held) + a layer's button: locked open (it was a double tap, #83) */
+static void shift_lock(uint32_t label) { btn_down(B_OCTDN); frame(); press(label); btn_up(B_OCTDN); frame(); }
 static void hold(uint32_t label)                  /* held 0.8 s, then let go */
 {
     uint32_t k;
@@ -2645,10 +2645,10 @@ static int test_layer(void)
             if (PB[i] == B_SCL || PB[i] == B_ARP || PB[i] == B_GLO || PB[i] == B_EDIT)
                 continue;                             /* (a layer of their own: held long is a peek; ARP: PERFORM) */
             ui_power_on();
-            hold(PB[i]);                              /* (no layer of their own: a long press is a tap too) */
-            ok &= !ui.home && cur_page()->fam == PF[i];
+            hold(PB[i]);                              /* ((Skipp) no layer of their own: held long, nothing either) */
+            ok &= ui.home;
         }
-        bad += check("ENV LFO SCL ARP GLO EDIT act when let go, not on press (ENV LFO held long: the same)", ok);
+        bad += check("ENV LFO SCL ARP GLO EDIT act when let go, not on press (ENV LFO held long: nothing)", ok);
     }
     ui_power_on();
     go_page(GR_ROLL); my_steps(TSEL); ui.cursor = 0;
@@ -7336,7 +7336,7 @@ static int test_bpm_lock(void)
 
     /* ON: no tempo from SELECT; on HOME "BPM LOCKED" once per burst; (Skiff phase 8) on a page it turns the pages */
     frame();
-    ui.msg_t = 0; fm1_ms += 1200u;
+    ui.msg_t = ui.bpm_t = 0; fm1_ms += 1200u;
     b0 = song.g[G_BPM];
     turn(EN_SELECT, 1);
     ok = ui.home && song.g[G_BPM] == b0 && msg_is("BPM LOCKED") && !ui.bpm_t;
@@ -7415,7 +7415,7 @@ static int test_bpm_lock(void)
 /* (Skiff 2.0, D: design/mockups/v2_notes.png, the user's step editing) NOTES' selection: SHIFT + PRESETS a range (a SHIFT
  * combo: no HOME, no MENU), a key (REC off) picks its note; PITCH along the scale, VELOCITY by the same amount, START
  * with the ties (refused onto a note), LENGTH a GATE then ties; a picked note out of its chord; FEEL sets every step;
- * SHIFT + OCT- / OCT+ copy and paste (into a chord; refused past 4 notes); (#31) REC on, a chord held: PRESETS its
+ * SHIFT + ENV / LFO copy and paste (into a chord; refused past 4 notes); (#31) REC on, a chord held: PRESETS its
  * LENGTH, let go: past it */
 static uint32_t key_of(uint32_t note)              /* the key that plays note now (27: none) */
 {
@@ -7431,9 +7431,9 @@ static int notes_are(const step_t *s, uint32_t n, const uint8_t *want)
         ;
     return s->n == n && k == n;
 }
-static void shift_turn(int32_t s) { btn_down(B_HOME); turn(EN_PRESET, s); btn_up(B_HOME); frame(); }
-static void shift_press(uint32_t label) { btn_down(B_HOME); press(label); btn_up(B_HOME); frame(); }
-static void shift_knob(uint32_t k, int32_t s) { btn_down(B_HOME); turn(k, s); btn_up(B_HOME); frame(); }
+static void shift_turn(int32_t s) { btn_down(B_OCTDN); turn(EN_PRESET, s); btn_up(B_OCTDN); frame(); }
+static void shift_press(uint32_t label) { btn_down(B_OCTDN); press(label); btn_up(B_OCTDN); frame(); }
+static void shift_knob(uint32_t k, int32_t s) { btn_down(B_OCTDN); turn(k, s); btn_up(B_OCTDN); frame(); }
 static int test_notes_sel(void)
 {
     static const uint8_t AM7[4] = {57, 60, 64, 67}, BM[4] = {59, 62, 65, 69}, FM7[4] = {53, 57, 60, 64},
@@ -7498,20 +7498,20 @@ static int test_notes_sel(void)
           t->step[5].vel == 80u;
     bad += check("  a key picks its note: PITCH moves C4 alone (D4), START takes it out of the chord (its values along)", ok);
     turn(EN_PRESET, -1);                               /* (the picks go with the cursor) */
-    shift_press(B_OCTDN);
+    shift_press(B_ENV);
     ok = clip.n == 1u && msg_is("COPIED 1 STEP") && !ui.menu && !ui.home;
     turn(EN_PRESET, 4);
-    shift_press(B_OCTUP);
+    shift_press(B_LFO);
     ok &= notes_are(&t->step[8], 3u, F3) && sel_lo() == 8u && sel_hi() == 8u;
     turn(EN_PRESET, -3);
-    shift_press(B_OCTUP);
+    shift_press(B_LFO);
     ok &= notes_are(&t->step[5], 4u, D4F);             /* (into D4's step) */
     turn(EN_PRESET, -5);
-    shift_press(B_OCTUP);
+    shift_press(B_LFO);
     ok &= msg_is("STEP 1 TAKEN") && notes_are(&t->step[0], 4u, AM7);
     hold(B_SAVE);
     ok &= notes_are(&t->step[5], 1u, D4);              /* (SAVE held: the last paste back) */
-    bad += check("  SHIFT + OCT- copies, SHIFT + OCT+ pastes (an empty step, into a chord; past 4 notes refused, said)", ok);
+    bad += check("  SHIFT + ENV copies, SHIFT + LFO pastes (an empty step, into a chord; past 4 notes refused, said)", ok);
     go_page(GR_FEEL); frame();
     cursor_set(0);
     shift_turn(4);
@@ -7692,9 +7692,9 @@ static int test_notes_overlap(void)
     turn(EN_K2, -1); turn(EN_K2, -1);                 /* (E4 on 3 in C4) */
     cursor_set(0);
     shift_turn(2);
-    shift_press(B_OCTDN);                              /* steps 1-3: C4 (four steps) and E4 */
+    shift_press(B_ENV);                              /* steps 1-3: C4 (four steps) and E4 */
     cursor_set(8);
-    shift_press(B_OCTUP);
+    shift_press(B_LFO);
     ok = msg_is("PASTED") && t->step[8].note[0] == 60u && note_span(t, 8, 0) == 4u && note_at(&t->step[10], 64) >= 0 &&
          !step_tied(&t->step[10], (uint32_t)note_at(&t->step[10], 64)) && note_at(&t->step[11], 60) >= 0;
     bad += check("  copy C4 with E4 in it, paste on step 9: the same notes, each as long as it was", ok);
@@ -7891,8 +7891,8 @@ static int test_move_size(void)
     return bad;
 }
 
-/* (2.0, the user's ask) NOTES' DRUM grid: SHIFT + OCT- copies the LANE card's lane, SHIFT + OCT+ pastes it onto the
- * LANE shown then (a KICK figure onto the CLAP); SHIFT + OCT- again on the same steps and lane copies every lane, pasted
+/* (2.0, the user's ask) NOTES' DRUM grid: SHIFT + ENV copies the LANE card's lane, SHIFT + LFO pastes it onto the
+ * LANE shown then (a KICK figure onto the CLAP); SHIFT + ENV again on the same steps and lane copies every lane, pasted
  * as it was; FEEL (no LANE card) copies every lane */
 static int test_drum_lane_copy(void)
 {
@@ -7912,40 +7912,40 @@ static int test_drum_lane_copy(void)
     ui.lane = DV_KICK;
     cursor_set(0);
     shift_turn(15);
-    shift_press(B_OCTDN);
+    shift_press(B_ENV);
     ok = grid_on() && clip.lane == DV_KICK && clip.n == 13u && msg_is("COPIED KICK 13 STEPS") &&
          clip.step[0].hit == 1u << DV_KICK && clip.step[0].acc == 1u << DV_KICK && clip.step[4].hit == 1u << DV_KICK &&
          !clip.step[2].hit;
-    bad += check("  DRUM grid: SHIFT + OCT- copies the LANE's hits alone (KICK, its accent), from its first", ok);
+    bad += check("  DRUM grid: SHIFT + ENV copies the LANE's hits alone (KICK, its accent), from its first", ok);
     ui.lane = DV_CLAP;
     cursor_set(0);
-    shift_press(B_OCTUP);
+    shift_press(B_LFO);
     ok = msg_is("PASTED ON CLAP") && ((t->step[0].acc >> DV_CLAP) & 1u) && !((t->step[4].acc >> DV_CLAP) & 1u);
     for (i = 0; i < 16u; i++)
         ok &= ((t->step[i].hit >> DV_CLAP) & 1u) == (i % 4u == 0u && i <= 12u) &&
               (t->step[i].hit & (1u << DV_KICK | 1u << DV_HATC)) == ((i % 4u ? 0u : 1u << DV_KICK) | (i % 2u ? 0u : 1u << DV_HATC));
-    bad += check("  SHIFT + OCT+ pastes them onto the LANE shown (CLAP, the accent too); KICK and CL HAT as they were", ok);
+    bad += check("  SHIFT + LFO pastes them onto the LANE shown (CLAP, the accent too); KICK and CL HAT as they were", ok);
     ui.lane = DV_KICK;
     cursor_set(0);
     shift_turn(15);
-    shift_press(B_OCTDN);
-    shift_press(B_OCTDN);
+    shift_press(B_ENV);
+    shift_press(B_ENV);
     ok = clip.lane == CLIP_ALL && msg_is("COPIED ALL LANES") && clip.n == 15u && clip.step[2].hit == 1u << DV_HATC;
     ui.lane = DV_TOM;
     cursor_set(16);
-    shift_press(B_OCTUP);
+    shift_press(B_LFO);
     ok &= msg_is("PASTED") && t->step[16].hit == t->step[0].hit && t->step[16].acc == t->step[0].acc &&
           t->step[18].hit == t->step[2].hit && !t->step[17].hit && !((t->step[16].hit >> DV_TOM) & 1u);
-    bad += check("  SHIFT + OCT- again on the same steps and lane: every lane (COPIED ALL LANES), pasted as it was", ok);
+    bad += check("  SHIFT + ENV again on the same steps and lane: every lane (COPIED ALL LANES), pasted as it was", ok);
     ui.lane = DV_BELL;
     cursor_set(0);
     shift_turn(15);
-    shift_press(B_OCTDN);
+    shift_press(B_ENV);
     ok = msg_is("NO BELL TO COPY") && clip.lane == CLIP_ALL;
-    shift_press(B_OCTDN);
+    shift_press(B_ENV);
     ok &= msg_is("COPIED ALL LANES");
     go_page(GR_FEEL); frame();
-    shift_press(B_OCTDN);
+    shift_press(B_ENV);
     ok &= clip.lane == CLIP_ALL && msg_is("COPIED 15 STEPS");   /* (the same steps 1-16 selected) */
     bad += check("  a lane with nothing there: NO BELL TO COPY, again every lane; FEEL (no LANE card) every lane", ok);
     return bad;
@@ -8388,7 +8388,6 @@ static int test_u2(void)
     bad += check("U2: a recording pass is one undo (RECORDING), an empty pass none", ok);
 
     ui_power_on();
-    ui_perf_keys = 1;                                   /* PERFORM's KEYS SCENE */
     btn_down(B_ARP); frames(560);
     btn_down(B_SAVE); frame();
     key_down(white(0)); frame(); key_up(white(0)); frame();
@@ -8399,7 +8398,6 @@ static int test_u2(void)
     press(B_OCTUP);
     ok &= ui.confirm == CF_NONE && msg_is("SCENE 1 SAVED");
     bad += check("U2: PERFORM, SAVE + a white key over a used scene: OVERWRITE SCENE 1? first", ok);
-    ui_perf_keys = 0;
     ui_power_on();
     return bad;
 }
@@ -8568,29 +8566,28 @@ static int test_u5(void)
     }
     ui_power_on();
     go_title("ENV"); frame();
-    btn_down(B_HOME); frames(400);
+    btn_down(B_OCTDN); frames(500);
     shift_map(m);
-    ok = ui.shift && !msg_is("LET GO: MENU") && str_eq(m[0].job, "SOUND") && !m[0].kind && m[9].kind == 2u && str_eq(m[9].job, "TAKE");
-    frames(600);
-    ok &= ui.shift && !msg_is("LET GO: MENU");          /* (held on past the hold: still the map, which says it) */
-    btn_up(B_HOME); frame();
-    ok &= !ui.shift && ui.menu;                         /* let go: the MENU, as before */
-    press(B_HOME); frame();
+    ok = ui.shift && str_eq(m[0].key, "SAVE") && str_eq(m[0].job, "TAKE") && m[0].kind == 2u && str_eq(m[4].job, "SETTINGS") &&
+         !m[4].kind;
+    btn_up(B_OCTDN); frame();
+    ok &= !ui.shift && !ui.menu && !song.octave;        /* let go after the hold: nothing */
     go_page(GR_ROLL); frame();
-    btn_down(B_HOME); frames(400);
+    btn_down(B_OCTDN); frames(500);
     shift_map(m);
-    ok &= ui.shift && str_eq(m[0].job, "STEP") && m[0].kind == 1u && str_eq(m[3].job, "PICK") &&
-          str_eq(m[6].job, "RANGE") && m[6].kind == 2u && str_eq(m[7].job, "COPY") && str_eq(m[8].job, "PASTE");
+    ok &= ui.shift && str_eq(m[0].job, "START BY") && str_eq(m[2].job, "RANGE") && str_eq(m[3].key, "ENV") &&
+          str_eq(m[3].job, "COPY") && str_eq(m[4].job, "PASTE") && str_eq(m[8].job, "LOCK");
     press(B_SAVE);                                      /* SHIFT + SAVE: TAKE; the map goes */
     ok &= !ui.shift;
-    btn_up(B_HOME); frame();
-    ok &= !ui.shift && !ui.menu;
+    btn_up(B_OCTDN); frame();
+    ok &= !ui.shift && !ui.menu && !song.octave;
     menu_put(MI_HINTS, 1);
-    btn_down(B_HOME); frames(400);
+    btn_down(B_OCTDN); frames(500);
     ok &= !ui.shift;
-    btn_up(B_HOME); frame();
-    bad += check("U5 A1: HOME held shows SHIFT's map (ENV: PRESETS SOUND; STEP: PRESETS STEP, KEYS STEPS; + SAVE TAKE lit), "
-                 "held on it stays, let go the MENU, a combo ends it; HINTS OFF: none", ok);
+    btn_up(B_OCTDN); frame();
+    ok &= !song.octave;
+    bad += check("(Skipp) OCT- held shows SHIFT's map (ENV: SAVE TAKE ..; NOTES: START BY .. COPY PASTE LOCK), let go nothing, "
+                 "a combo ends it; HINTS OFF: none", ok);
     ui_hints_off = 0;
     ui_power_on();
     return bad;
@@ -9288,6 +9285,8 @@ static void ly_tap(uint32_t k)                     /* a key in a layer: down (th
     key_up(k);
     frame();
 }
+/* (Skipp) OCT+ held (from here), then white key p */
+static void var_tap(uint32_t p) { btn_down(B_OCTUP); frames(500); ly_tap(white(p)); }
 static int test_perform(void)
 {
     int bad = 0, ok;
@@ -9301,40 +9300,43 @@ static int test_perform(void)
     bank_put(song.sel, 0, 0);                        /* A */
     fresh_pattern(song.sel, 55);
     bank_put(song.sel, 2, 0);                        /* C, the track on it */
-    btn_down(B_ARP);
+    btn_down(B_OCTUP);
     frames(800);
-    ok = ui.layer == LAYER_PERF;
+    ok = ui.layer == LAYER_VAR && !song.octave;
     ly_tap(white(0));
     ok &= t->step[0].note[0] == 50 && msg_is("LOADED T1 A") && !ui.confirm && bank_cur(song.sel) == 0u;
     m = layer_leds(&br);
-    ok &= m == (1u << white(0) | blacks) && br == 1u << white(2);
-    bad += check("PERFORM (ARP held): entries on the white keys; stopped, A at once; A lit, C breathes", ok);
-    ly_tap(key_at(1, 1));
-    m = layer_leds(&br);
-    ok = trk[1].p[P_MUTE] == 1 && !mute_arm[1] && !(m & 1u << key_at(1, 1)) && (br & 1u << key_at(1, 1));
-    ly_tap(key_at(1, 1));
-    bad += check("  stopped, black key 2: T2 muted at once (its key breathes), again: back", ok && !trk[1].p[P_MUTE]);
+    ok &= m == 1u << white(0) && br == 1u << white(2);
+    btn_up(B_OCTUP);
+    frame();
+    ok &= !ui.layer && !song.octave;
+    bad += check("(Skipp) VARIATIONS (OCT+ held): on the white keys; stopped, A at once; A lit, C breathes; let go, no octave", ok);
     song.playing = 1;
-    ly_tap(white(2));
-    ok = t->step[0].note[0] == 50 && bank_next(song.sel) == 2u && msg_is("T1 C AT LOOP END");
+    var_tap(2);
+    ok = t->step[0].note[0] == 50 && bank_next(song.sel) == 2u && msg_is("T1 C AT LOOP END") && !ord_on(0);
     m = layer_leds(&br);
-    ok &= m == (1u << white(0) | 1u << white(2) | blacks) && !br;
+    ok &= m == (1u << white(0) | 1u << white(2)) && !br;
+    btn_up(B_OCTUP); frame();
     bad += check("  playing: C staged, AT LOOP END, its key lit too", ok);
     t->step[3] = (step_t){{57}, 1, ST_NOTE, 0, 80};  /* (Skipp) an edit in A, then the empty F */
-    ly_tap(white(5));
+    var_tap(5);
+    btn_up(B_OCTUP); frame();
     ok = msg_is("T1 F: COPY OF A") && bank_next(song.sel) == BK_NONE && bank_cur(song.sel) == 5u && song.playing &&
          t->step[0].note[0] == 50 && t->step[3].note[0] == 57 && ent_pat(song.sel, 5) != ent_pat(song.sel, 0);
     t->step[6] = (step_t){{62}, 1, ST_NOTE, 0, 80};  /* (F's own) */
-    ly_tap(white(0));
+    var_tap(0);
+    btn_up(B_OCTUP); frame();
     ok &= msg_is("T1 A AT LOOP END") && bank_next(song.sel) == 0u;
     song.playing = 0;
     frame();
     ok &= bank_cur(song.sel) == 0u && t->step[3].note[0] == 57 && step_empty(&t->step[6]);
-    ly_tap(white(5));
+    var_tap(5);
+    btn_up(B_OCTUP); frame();
     ok &= bank_cur(song.sel) == 5u && t->step[3].note[0] == 57 && t->step[6].note[0] == 62;
-    ly_tap(white(0));
+    var_tap(0);
+    btn_up(B_OCTUP); frame();
     song.playing = 1;
-    ly_tap(white(2));
+    var_tap(2);
     bad += check("  (Skipp) an empty key: the loop with its edits copied there, the track on it at once, playing on; A as it "
                  "was left, F's edits F's", ok);
     {
@@ -9342,7 +9344,7 @@ static int test_perform(void)
         memcpy(l0, &lists, sizeof l0);
         btn_down(B_EDIT);
         frame();
-        ly_tap(white(5));                            /* (ARP and EDIT held) */
+        ly_tap(white(5));                            /* (OCT+ and EDIT held) */
         ok = msg_is("T1 F DELETED") && !ent_on(song.sel, 5) && ent_on(song.sel, 0) && bank_cur(song.sel) == 0u;
         ly_tap(white(2));                            /* (the one staged) */
         ok &= msg_is("T1 C DELETED") && !ent_on(song.sel, 2) && bank_next(song.sel) == BK_NONE;
@@ -9350,12 +9352,23 @@ static int test_perform(void)
         ok &= msg_is("T1 F EMPTY") && !ent_on(song.sel, 5);
         btn_up(B_EDIT);
         frame();
-        ok &= ui.layer == LAYER_PERF && song.playing && !ui.confirm;
+        ok &= ui.layer == LAYER_VAR && song.playing && !ui.confirm && !ui.lock;
+        btn_up(B_OCTUP); frame();
         memcpy(&lists, l0, sizeof l0);
-        ly_tap(white(2));
+        var_tap(2);
+        btn_up(B_OCTUP); frame();
         ok &= bank_next(song.sel) == 2u;
         bad += check("  (Skipp) EDIT held too, a key: that variation deleted, a staged one not coming in; the layer stays", ok);
     }
+    btn_down(B_ARP);
+    frames(800);
+    ok = ui.layer == LAYER_PERF;
+    m = layer_leds(&br);
+    ok &= m == blacks && !br;
+    ly_tap(key_at(1, 1));
+    ok &= mute_arm[1] && !trk[1].p[P_MUTE];
+    ly_tap(key_at(1, 1));
+    bad += check("PERFORM (ARP held): the tracks on the black keys, no scene kept: no white key lit", ok && !mute_arm[1]);
     ly_tap(key_at(1, 3));
     ok = !trk[3].p[P_MUTE] && mute_arm[3] == 2u && msg_is("T4 MUTE AT LOOP END") && !(layer_leds(&br) & 1u << key_at(1, 3));
     ly_tap(key_at(1, 3));
@@ -9369,7 +9382,7 @@ static int test_perform(void)
     ok &= msg_is("NOTHING STAGED");
     turn(EN_SELECT, 1);
     ok &= launch_mode() == LAUNCH_BAR && msg_is("LAUNCH BAR");
-    ly_tap(white(2));
+    (void)entry_go(song.sel, 2);
     ok &= msg_is("T1 C AT NEXT BAR");
     turn(EN_SELECT, 5);
     ok &= launch_mode() == LAUNCH_NOW;
@@ -9403,8 +9416,141 @@ static int test_perform(void)
     return bad;
 }
 
-/* Skiff: scenes in the PERFORM layer (bank.c; the logic: tests/bank_test.c scenes): KNOB 2 KEYS SCENE puts the 16
- * scenes on the white keys (PRESETS turns KEYS); SAVE held + a key stores the tracks as they are, a key alone
+/* (Skipp) the button map: OCT- and OCT+ act when let go; held, OCT- is SHIFT and OCT+ the variations; both, octave 0; a
+ * button held long does nothing when let go; HOME held is the menu alone */
+static int test_button_map(void)
+{
+    int bad = 0, ok;
+    uint32_t pg;
+    ui_power_on();
+    btn_down(B_OCTUP); frame();
+    ok = !song.octave;
+    btn_up(B_OCTUP); frame();
+    ok &= song.octave == 1;
+    press(B_OCTUP); press(B_OCTDN); press(B_OCTDN); press(B_OCTDN);
+    ok &= song.octave == -1;
+    bad += check("(Skipp) OCT- / OCT+: the octave, when let go", ok);
+    hold(B_OCTDN); ok = song.octave == -1 && !ui.menu && !ui.shift;
+    hold(B_OCTUP); ok &= song.octave == -1 && !ui.layer;
+    bad += check("  held long, alone: nothing when let go", ok);
+    btn_down(B_OCTDN); frame(); btn_down(B_OCTUP); frame();
+    ok = !song.octave;
+    btn_up(B_OCTDN); frame(); btn_up(B_OCTUP); frame();
+    ok &= !song.octave;
+    press(B_OCTUP);
+    btn_down(B_OCTUP); frame(); btn_down(B_OCTDN); frames(600);
+    ok &= !song.octave && !ui.layer && !ui.shift;
+    btn_up(B_OCTUP); btn_up(B_OCTDN); frame(); frame();
+    ok &= !song.octave && !sh_t0 && !ui.ly;
+    press(B_OCTDN);
+    ok &= song.octave == -1;
+    bad += check("  both together (either first): octave 0, no map, no tap after", ok);
+    song.octave = 0;
+    btn_down(B_OCTUP); frame(); frame();               /* a key 32 ms after OCT+: still a note, the tap the octave */
+    ok = !(kb_mask & 1u << panel.btn[B_OCTUP]);
+    frames(200);
+    ok &= (kb_mask & 1u << panel.btn[B_OCTUP]) != 0u && !ui.layer;
+    ly_tap(white(0));
+    ok &= ui.layer == LAYER_VAR;
+    btn_up(B_OCTUP); frame();
+    ok &= !song.octave && !ui.layer;
+    bad += check("  OCT+ and keys: notes for a moment, then the variations' (the map at once), no octave", ok);
+    go_page(GR_ROLL); frame();
+    pg = ui.page;
+    hold(B_ENV); ok = ui.page == pg;
+    hold(B_LFO); ok &= ui.page == pg;
+    hold(B_GLO); hold(B_SCL); hold(B_FX); hold(B_ARP); hold(B_EDIT); hold(B_SEQ);
+    ok &= ui.page == pg && !ui.home && !ui.layer && !ui.lock;
+    press(B_ENV); ok &= ui.page != pg && cur_page()->graph == GR_ADSR;
+    bad += check("  every page button held long: the page stays when it is let go; a tap still opens it", ok);
+    btn_down(B_HOME); frames(500);
+    ok = ui.menu == 1 && !ui.shift;                    /* (at once, not when let go) */
+    btn_up(B_HOME); frame();
+    ok &= ui.menu == 1;
+    press(B_HOME);
+    ok &= !ui.menu;
+    go_page(GR_ROLL); frame();
+    btn_down(B_HOME); frame(); press(B_SAVE); btn_up(B_HOME); frame();
+    ok &= !ui.menu && cur_page()->fam == FAM_SAVE;    /* (a plain SAVE) */
+    ui_power_on();
+    bad += check("  HOME held: the settings, there and then; nothing else goes with it", ok);
+    return bad;
+}
+/* (Skipp) the PLAY ORDER: OCT+ held, the keys one after another; one pass each, round; a key alone ends it; a deleted one
+ * drops out; a project keeps it */
+static int ord_is(const char *s)
+{
+    uint32_t i, n = str_len(s);
+    for (i = 0; i < n && lists.ord[0][1u + i] == (uint8_t)(s[i] - 'A'); i++)
+        ;
+    return ord_len(0) == n && i == n;
+}
+static void a_pass(void)                             /* T1's loop to its end, and what was staged in */
+{
+    uint32_t c;
+    launch_q[0].armed = 0;                           /* (as the ISR's launch_step) */
+    launch_swap(&trk[0]);
+    for (c = 0; c < 3u; c++)
+        frame();
+}
+static int test_order(void)
+{
+    static const char WANT[] = "CAABCA";
+    int bad = 0, ok;
+    uint32_t i;
+    static project_t p;
+    ui_power_on();
+    sel_set(0);
+    fresh_pattern(0, 50); bank_put(0, 0, 0);
+    fresh_pattern(0, 55); bank_put(0, 1, 0);
+    fresh_pattern(0, 60); bank_put(0, 2, 0);
+    song.playing = 1;
+    var_tap(1);
+    ok = ord_is("B") && !ord_on(0) && bank_next(0) == 1u;
+    ly_tap(white(2)); ly_tap(white(0)); ly_tap(white(0));
+    ok &= ord_is("BCAA") && ord_on(0) && msg_is("ORDER BCAA") && bank_next(0) == 1u;
+    btn_up(B_OCTUP); frame(); frame();
+    a_pass();
+    ok &= bank_cur(0) == 1u && ord_pos[0] == 0u;
+    for (i = 0; i < sizeof WANT - 1u; i++) {
+        ok &= bank_next(0) == (uint32_t)(WANT[i] - 'A') && launch_q[0].adv && launch_q[0].reps == 1u;
+        a_pass();
+        ok &= bank_cur(0) == (uint32_t)(WANT[i] - 'A');
+    }
+    bad += check("(Skipp) PLAY ORDER: OCT+ held, B C A A pressed in turn: each one pass, round and round", ok);
+    btn_down(B_OCTUP); frames(500);
+    btn_down(B_EDIT); frame(); ly_tap(white(2)); btn_up(B_EDIT); frame();
+    btn_up(B_OCTUP); frame(); frame();
+    ok = ord_is("BAA") && ord_on(0) && !ent_on(0, 2);
+    a_pass();
+    ok &= bank_cur(0) < 2u;
+    hold(B_SAVE); frame();
+    ok &= ord_is("BCAA") && ent_on(0, 2);
+    bad += check("  C deleted: it drops out, the rest plays on; SAVE held: back in it", ok);
+    project_capture(&p);
+    lists_clear();
+    ok = proj_pack4(&proj_slot[0], &p) && proj_unpack4(&p, proj_slot[0].raw) && p.ord[0][0] == 4u && p.ord[0][2] == 2u &&
+         !p.ord[1][0];
+    memcpy(&lists.ent, p.ent, sizeof lists.ent); memcpy(lists.cur, p.cur, sizeof lists.cur); memcpy(lists.ord, p.ord, sizeof lists.ord);
+    bad += check("  a project keeps it", ok);
+    btn_down(B_OCTUP); frames(500);
+    turn(EN_K3, -1);
+    ok = ord_is("BCA");
+    for (i = 0; i < 9u; i++)
+        ly_tap(white(i % 2u));
+    ok &= msg_is("ORDER FULL") && ord_len(0) == ORD_N;
+    btn_up(B_OCTUP); frame();
+    var_tap(0);
+    btn_up(B_OCTUP); frame();
+    ok &= ord_is("A") && !ord_on(0);
+    bad += check("  KNOB 3 left: its last off; eight at most; a key on its own ends it", ok);
+    song.playing = 0;
+    ui_power_on();
+    return bad;
+}
+
+/* Skiff: scenes in the PERFORM layer (bank.c; the logic: tests/bank_test.c scenes): the 16 scenes on
+ * the white keys; SAVE held + a key stores the tracks as they are, a key alone
  * recalls (stopped: at once); the one recalled or stored last lit, the other kept ones breathe; back: the entries */
 static int test_scenes(void)
 {
@@ -9417,8 +9563,7 @@ static int test_scenes(void)
     bank_put(song.sel, 0, 0);                        /* T1: A */
     btn_down(B_ARP);
     frames(800);
-    turn(EN_PRESET, 1);
-    ok = ui.layer == LAYER_PERF && perf_scenes() && msg_is("KEYS SCENE");
+    ok = ui.layer == LAYER_PERF;
     btn_down(B_SAVE);
     frame();
     ly_tap(white(4));                                /* SAVE held + the 5th: scene 5 stored */
@@ -9427,33 +9572,26 @@ static int test_scenes(void)
     ok &= msg_is("SCENE 5 SAVED") && scene_used(4) && scene_slot(4, 0) == 0u && !ui.undo_w && ui.layer == LAYER_PERF;
     m = layer_leds(&br);
     ok &= (m >> white(4)) & 1u;
-    bad += check("SCENES (PERFORM, PRESETS: KEYS SCENE): SAVE held + a key stores (T1's A), its key lit; no undo", ok);
+    bad += check("SCENES (PERFORM): SAVE held + a key stores (T1's A), its key lit; no undo", ok);
     fresh_pattern(song.sel, 60);                     /* the track on new steps (kept as B when it leaves them) */
     ly_tap(white(4));
     ok = msg_is("LOADED SCENE 5") && t->step[0].note[0] == 50 && bank_cur(song.sel) == 0u && bank_used(song.sel, 1);
     ly_tap(white(9));
     ok &= msg_is("SCENE 10 EMPTY");
     bad += check("  a key: recalled (stopped: T1's A at once; its new steps kept as B); an empty one says so", ok);
-    turn(EN_PRESET, -1);
-    ok = !perf_scenes();
-    ly_tap(white(2));
-    ok &= msg_is("T1 C: COPY OF A") && bank_cur(song.sel) == 2u;
     btn_up(B_ARP);
     frame();
-    bad += check("  PRESETS back to TRACK: the white keys the entries again", ok);
     shift_lock(B_ARP); frames(500);   /* locked (a double tap) */
-    turn(EN_PRESET, 1);
     btn_down(B_SAVE);
     frame();
     ly_tap(white(6));
     btn_up(B_SAVE);
     frame();
     ok = ui.lock == LAYER_PERF && msg_is("SCENE 7 SAVED") && scene_used(6) && !ui.undo_w;
-    turn(EN_PRESET, -1);
-    press(B_SAVE);
+    press(B_ARP);
     frames(16);
     ok &= !ui.lock && !ui.layer;
-    bad += check("  locked: SAVE + a key stores, the lock stays; KEYS TRACK: SAVE closes it, as any layer's", ok);
+    bad += check("  locked: SAVE + a key stores, the lock stays; ARP closes it", ok);
     return bad;
 }
 
@@ -9774,7 +9912,7 @@ static int test_song_bars(void)
 }
 /* (2.5) SHIFT on SONG: + EDIT empties the selected entry at once, playing too, without a dialog (its pattern stays in
  * the pool; SAVE held brings it back); + PLAY plays the song from it: each track on the entry its list is on there,
- * part-way into it (seq.c seq_locate_at), at once; the SHIFT map says both. (Skipp) + PLAY gone, + OCT+ the loop's copy */
+ * part-way into it (seq.c seq_locate_at), at once; the SHIFT map says both. (Skipp) + PLAY gone */
 static int test_song_shift(void)
 {
     int bad = 0, ok;
@@ -9794,14 +9932,13 @@ static int test_song_shift(void)
     lists.song = 1;
     go_page(GR_SONG); frame();
     shift_map(m);
-    ok &= str_eq(m[6].key, "+ OCT+") && str_eq(m[6].job, "NEW COPY") && str_eq(m[11].key, "+ EDIT") &&
-          str_eq(m[11].job, "DELETE");
-    bad += check("(2.5) VARIATIONS' HOME map: (Skipp) + OCT+ NEW COPY, + EDIT DELETE", ok);
-    lists.song = 0;                                  /* (Skipp) SHIFT + OCT+: T1's loop into the first empty after it */
+    ok &= str_eq(m[0].key, "EDIT") && str_eq(m[0].job, "DELETE");
+    bad += check("(2.5) VARIATIONS' SHIFT map: EDIT DELETE", ok);
+    lists.song = 0;                                  /* (Skipp) vary: T1's loop into the first empty after it */
     ent_go(0, 0);
     TSEL->step[2] = (step_t){{61}, 1, ST_NOTE, 0, 90};
     song.playing = 1;
-    shift_press(B_OCTUP);
+    (void)vary(0, NENT);
     ok = lists.cur[0] == 3u && sg.entry == 3u && msg_is("T1 D: COPY OF A") && ent_pat(0, 3) == 3u && trk_pid[0] == 4u &&
          TSEL->step[2].note[0] == 61u && !ui.menu && !ui.home && song.playing;
     sg.entry = 5;                                    /* OCT+ on an empty one: there */
@@ -9809,7 +9946,7 @@ static int test_song_shift(void)
     ok &= str_eq(song_act_name(), "NEW COPY") && act_ready();
     press(B_OCTUP);
     ok &= lists.cur[0] == 5u && msg_is("T1 F: COPY OF D");
-    bad += check("  SHIFT + OCT+: the loop copied into the next empty one, playing on; OCT+ on an empty one: there", ok);
+    bad += check("  the loop copied into the next empty one, playing on; OCT+ on an empty one: there", ok);
     for (k = 0, n = 0; k < 20u && !vary(0, NENT); k++)   /* (unwritten copies wait in RAM: PEND_N) */
         n++;
     ok = msg_is("PATTERNS FULL") && n + 2u >= 4u;
@@ -9849,7 +9986,7 @@ static int test_free_hint(void)
     ok = !ui.msg_t && !(layer_seen & 1u);
     free_note(TSEL, 67u, 100u); free_note(TSEL, 67u, 0u);
     frame();
-    ok &= msg_is("HOME + SAVE: FREE TAKE") && (layer_seen & 1u);
+    ok &= msg_is("OCT- + SAVE: FREE TAKE") && (layer_seen & 1u);
     bad += check("(2.5) 7 notes played stopped: nothing; the 8th: SHIFT + SAVE: FREE TAKE, once seen", ok);
     ui.msg_t = 0;
     free_n0 = free_n;
@@ -10339,6 +10476,8 @@ int main(void)
     bad += test_undo_levels();
     bad += test_pool();                               /* Skiff phase 5: SAVE > PATTERNS, the pool view */
     bad += test_perform();                            /* Skiff: the PERFORM layer (live switching) */
+    bad += test_button_map();
+    bad += test_order();
     bad += test_scenes();                             /* Skiff: scenes (the PERFORM layer's KEYS SCENE) */
     bad += test_song_page();                          /* Skiff phase 5: SEQ > SONG */
     bad += test_song_chain();                         /* (2.0, #44) a chain on SONG and NOTES */

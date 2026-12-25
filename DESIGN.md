@@ -21,8 +21,9 @@ Each rule comes from what FM-1 owners said about the stock firmware, Felucca and
    - **SELECT turns pages** (phase 8; `ui.c` `page_step`, `ui_input.c` `select_turn`): either way, a detent a page, in the order the family's button steps them, stopping at the first and the last (no wrap). GLO's MIXER, DELAY, REVERB, CHORUS and GLOBAL are one family (U3). The button still steps forward from wherever SELECT left you. On a sheet (DRUM-X's SOUND, FM6's OPERATOR and ALL OPS; `ui.c` `sheet_t`) SELECT moves the knobs down the sheet first, then on to the page beside it.
    - On HOME (no pages) SELECT still says BPM LOCKED; with a layer held it does nothing to the page under it. With BPM LOCK OFF, SELECT is the tempo everywhere, Felucca's way, except on the sheets, where nothing else reaches their rows (U1).
 4. **There is one modifier model: layers.** A button held for longer than the hold time (MENU > HOLD, every button's) shows its map, and SHIFT + the button keeps it open (U2: it was a double tap, which fast page flipping set off).
-   - HOME held is **SHIFT** (Skipp: the screens say HOME, never SHIFT, as no button has that name: `ui.c` `SHIFT_BTN`). Held alone a moment, its map covers the panel under the page's cards (U5, the review's A1; `ui_layer.c` `draw_shift`): what every control does on this page, 4 rows of 3 cells as the layer maps, this page's own jobs in TEXT (NOTES: PRESETS STEP, KEYS PICK, KEYS + REC WRITE, EDIT + REC CLEAR, + EDIT DELETE), the ones the same everywhere in MID, the SHIFT combos lit (+ SAVE TAKE, + REC REC SET, + BUTTON LOCK); the header's title says SHIFT, the footer LET GO: MENU. A combo ends it; HINTS OFF shows none.
-   - HOME held alone and then let go opens the MENU, on release, so it never races a combo.
+   - OCT− held is **SHIFT** (Skipp 0.8; it was HOME; the screens say OCT-: `ui.c` `SHIFT_BTN`, `sh_t0`). Held alone past HOLD, its map covers the panel under the page's cards (`ui_layer.c` `draw_shift`): what goes with it on this page, 3 rows of 3 cells, lit (NOTES: KNOB 2 START BY, KNOB 3 LEN BY, PRESETS RANGE, ENV COPY, LFO PASTE, EDIT DELETE, SAVE TAKE, REC REC SET, BUTTON LOCK), then what else is held on its own. A combo ends it; HINTS OFF shows none.
+   - OCT+ held is the **VARIATIONS** layer (`LAYER_VAR`; below), HOME held the MENU alone, there and then.
+   - **Let go after a long hold, no button taps** (Skipp 0.8): OCT− and OCT+ act when let go, within HOLD; ENV and LFO, with no layer, do nothing when held longer. PLAY and REC act on the press, so they have no tap to drop.
    - A tap never flashes a layer screen. (#40, #59, D#83; Sloop #1, #46)
 5. **Knobs change only what is on the screen.** A turn made while a layer opens or closes is ignored. (#39, #102)
 6. **LEDs tell the truth:**
@@ -60,9 +61,9 @@ Things to avoid:
 | EDIT | EDIT pages, on every page (U2; on NOTES with REC armed it clears the cursor step, with a step held its locks) | EDIT layer: engine on the keys | Lock |
 | SEQ | SEQ pages | SEQ TOOLS, on every page (U2) | Lock |
 | REC | Arm, on the press (U2); on an armed track every track disarmed (1.4.1) | — | REC layer, locked: CLEAR (held), CLICK, COUNT-IN, LEVEL, FEEL |
-| HOME | HOME (a locked layer closes); on HOME, the tracks or the scope; with a layer's button held: locks that layer (1.2.1, #13) | **SHIFT**. Let go alone: MENU (not over a dialog or NAME, U2) | — |
+| HOME | HOME (a locked layer closes); on HOME, the tracks or the scope; with a layer's button held: locks that layer (1.2.1, #13) | MENU, at once (not over a dialog or NAME, U2) | — |
 | PLAY | Start / stop | — | — |
-| OCT− / OCT+ | Octave. In dialogs and on action pages: OCT− cancel (or HOME, as its footer says), OCT+ do it. While the undo box (or message) shows: OCT− undo further, OCT+ redo (on action pages too, U2) | Both for 5 s: UPDATE MODE | — |
+| OCT− / OCT+ | Octave, when let go; both together: back to 0. In dialogs and on action pages: OCT− cancel (or HOME, as its footer says), OCT+ do it. While the undo box (or message) shows: OCT− undo further, OCT+ redo (on action pages too, U2) | OCT−: **SHIFT**. OCT+: **VARIATIONS**. Both for 5 s: UPDATE MODE | — |
 
 **SHIFT combos:**
 
@@ -70,11 +71,12 @@ Things to avoid:
 |---|---|---|
 | SHIFT + SAVE | **TAKE:** keep the last loop of notes and knob moves on the selected track (`take.c`, `ui_take.c`); (2.5) stopped, with notes played since the stop: **FREE TAKE** (below) | Phase 2 (done) |
 | SHIFT + PRESETS (NOTES, FEEL) | **RANGE:** the selection stretched from where it was (`ui_input.c` `sel_shift`) | 2.0 (D) |
-| SHIFT + OCT− / OCT+ (NOTES, FEEL) | **COPY / PASTE** the selection (`sel_copy`, `sel_paste`) | 2.0 (D) |
+| SHIFT + ENV / LFO (NOTES, FEEL) | **COPY / PASTE** the selection (`sel_copy`, `sel_paste`); it was + OCT− / OCT+ | 2.0 (D), Skipp 0.8 |
+| SHIFT + REC / EDIT (HOME, a SAMPLE track, stopped) | **RECORD** from USB / **TRIM** the slot (`ui_sample_record.c`); it was HOME + OCT+ / OCT− | Skipp 0.8 |
 | SHIFT + EDIT (NOTES, FEEL) | **DELETE** the selection, REC armed or not: the picked notes, else every note starting in it, with their ties; one undo (`sel_delete`). Elsewhere SHIFT + EDIT locks EDIT's layer, as any layer's button; here EDIT held + HOME does | 2.0 |
 | SHIFT + EDIT (SEQ › SONG) | **CLEAR** the entry KNOB 1 is on, at once, playing too, no dialog: its pattern stays in the pool; one undo of the lists (`ui_input.c` `song_del`, `lists_undo`) | 2.5 |
-| SHIFT + PLAY (SEQ › SONG) | **FROM HERE:** the song from the entry KNOB 1 is on, stopped or playing (`bank.c` `song_from`, below) | 2.5 |
-| HOME held alone, then let go | MENU (settings). It opens on release, so it never fights a SHIFT combo. | Phase 1 |
+| KNOB 2 / 3 with SHIFT (NOTES) | how far a detent of START / LENGTH goes (`move_turn`) | Skipp 7 |
+| OCT− held alone, then let go | Nothing. | Skipp 0.8 |
 
 **TAKE in detail:**
 - **What it keeps:** the last *complete* pass, notes and knob moves together.
@@ -87,7 +89,6 @@ Things to avoid:
   - **Views with no panel for the box** (a layer, LARGE's tall cards, the MIXER): TAKE T1 in the header, then HOLD [SAVE]: UNDO (U4: one wording for the undo hint).
   - **Partial:** TAKE PARTIAL (TAKE T1 PARTIAL in the header) when more than about 128 notes in the pass overflowed the log.
   - PLAY ONE LOOP FIRST, NOTHING PLAYED or DISARM REC FOR A TAKE when there is nothing to take (U4: the way out, not just the problem).
-- **Hint:** while HOME is held, the header says [SAVE] TAKE.
 
 **FREE TAKE in detail** (2.5; `take.c` `free_note`, `ui_take.c` `fr_*`; tests/freetake_test.c): a take of what was played
 while stopped, its tempo, length and first beat found by Skiff.
@@ -113,9 +114,18 @@ while stopped, its tempo, length and first beat found by Skiff.
   SHIFT + SAVE: FREE TAKE (SMK: SHIFT + BT) once, bit 0 of `layer_seen` (no layer has it); not over a message, a
   dialog or the menu, never with HINTS OFF.
 
-(Skipp) NOTES shows what a detent of START and LENGTH moves under the roll (START BY, LEN BY; HOME + KNOB 2 / 3 sets
-them). A variation is deleted with HOME + EDIT on VARIATIONS (its footer says so) or, with ARP held (PERFORM), EDIT held
-and its key; one undo.
+(Skipp) NOTES shows what a detent of START and LENGTH moves under the roll (START BY, LEN BY; SHIFT + KNOB 2 / 3 sets
+them).
+
+**VARIATIONS** (Skipp 0.8, Jason's pick; `ui_layer.c` `LAYER_VAR`, `var_key`, `layer_var`): OCT+ held, the white keys are
+the selected track's sixteen, A to P. The first pressed is launched (LAUNCH: SELECT or KNOB 4), an empty one takes a copy of
+the loop playing, EDIT held too deletes (SAVE held brings it back). ALGORITHM is the track. For 150 ms after OCT+ goes down
+the keys still play (`var_young`), so an octave tap over a run of notes copies nothing. It is held only, never locked.
+**PLAY ORDER** (`bank.c` `ord_*`, `song_poll`): keys pressed one after another in the same hold, up to eight, are played in
+that turn, one pass each, round and round; one pressed twice plays twice. KNOB 3 left takes the last off. A variation launched
+on its own ends it; a deleted one drops out. PLAY starts it from its first. A project keeps it (`project.c`
+`PROJ_ORD_MARK`, in the bytes of Skiff's DRUM-X kit: Skiff and earlier Skipps pass over it).
+**PERFORM** (ARP held) keeps mutes, throws and the scenes, on the white keys always (KEYS is gone).
 
 Add a combo here before adding it to the code. Every SHIFT combo has to appear on the SHIFT map.
 

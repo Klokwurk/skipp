@@ -245,7 +245,7 @@ static void smk_power_on(void)
     smk_kv_mode = SMK_KV_DYN;
     smk_master = 724;
     trs(); host_ut_n = 0;
-    smk_sh_t0 = 0;
+    sh_t0 = 0;
     last_note = 60;
 }
 /* one UI frame as main.c runs it on the SMK: the input, the SMK's own controls, the LEDs (and pads), the screen */
@@ -824,14 +824,14 @@ static int test_shift(void)
     int bad = 0, ok, i;
     smk_power_on();
     fm1_in.buttons |= 1u << SMK_BTN_KNOB_BANK;
-    frames(400);
+    frames(600);
     bad += check("SMK KNOB BANK held: SHIFT's map, its LED lit", ui.shift && host_led[SMK_BTN_KNOB_BANK]);
     {
-        smap_t m[12];
+        smap_t m[9];
         shift_map(m);
-        for (ok = 0, i = 0; i < 12; i++)
-            ok += str_eq(m[i].key, "K4") + str_eq(m[i].key, "K3") + str_eq(m[i].key, "+ BT") + str_eq(m[i].key, "PLAY");
-        bad += check("SMK SHIFT's map: the SMK's printed names (K4, K3, + BT; PLAY as PLAY: the SMK prints a play sign)", ok == 4);
+        for (ok = 0, i = 0; i < 9; i++)
+            ok += str_eq(m[i].key, "BT") + str_eq(m[i].key, "SEQ REC") + str_eq(m[i].key, "HOLD BT");
+        bad += check("SMK SHIFT's map: the SMK's printed names (BT, SEQ REC, HOLD BT)", ok == 3);
     }
     {   /* ((2.5) the hints too: GLO > DELAY's corner and footer, PATTERN's, MENU's, [ARP] PERFORM's (gfx.c kc_name) */
         char b[32];

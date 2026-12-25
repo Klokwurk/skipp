@@ -63,6 +63,11 @@ static uint32_t pool_alloc_after(uint32_t orig);   /* ((2.0, #34) a copy's numbe
 static uint32_t bank_cur(uint32_t k);
 static uint32_t bank_gen(void);
 static void entry_ui(uint32_t e);
+static int entry_go(uint32_t k, uint32_t e);
+static uint32_t ord_len(uint32_t k);              /* (Skipp) the PLAY ORDER (bank.c) */
+static int ord_add(uint32_t k, uint32_t e);
+static void ord_drop(uint32_t k);
+static uint8_t ord_pos[NTRK] __attribute__((section(".pool")));
 static uint32_t pool_len(uint32_t id);         /* (Skiff phase 5) SAVE > PATTERNS, the pool view (bank.c) */
 static uint32_t pool_refs(uint32_t id);
 static void pool_clear(uint32_t id);
@@ -72,12 +77,16 @@ static void pool_clear_unused(void);
 static void bank_poll(void);                   /* (Skiff) live switching (bank.c, launch.c) */
 static void song_poll(void);                   /* (Skiff phase 5) the song: each track's list in turn (bank.c) */
 static void song_top(void);
-/* (Skipp) what the screens call the button that is shift: HOME held (the SMK-37's KNOB BANK too, printed otherwise) */
+/* (Skipp) the button that is SHIFT while held, and what the screens call it: OCT- (the SMK-37: KNOB BANK). sh_t0: its
+ * press time | 1, | 2 once a combo used it, 0 not held (ui_input.c) */
 #if BOARD_SMK37
 #define SHIFT_BTN "SHIFT"
+#define SHIFT_BIT (1u << SMK_BTN_KNOB_BANK)
 #else
-#define SHIFT_BTN "HOME"
+#define SHIFT_BTN "OCT-"
+#define SHIFT_BIT (1u << panel.btn[B_OCTDN])
 #endif
+static uint32_t sh_t0;
 static int vary(uint32_t k, uint32_t e);         /* (Skipp) a loop's copy into an empty entry (bank.c) */
 static void song_oct(void);                    /* .. SEQ > SONG's OCT+ OCT- and its dialog (bank.c) */
 static void song_back(void);
@@ -260,10 +269,8 @@ static void rp_put(uint32_t f, uint32_t v)
 #define ui_launch (favorites.factory[15][26])
 static uint32_t launch_mode(void) { return ui_launch < LAUNCH_N ? ui_launch : LAUNCH_LOOP; }
 static const char *const LAUNCH_NAME[LAUNCH_N] = {"LOOP", "BAR", "BEAT", "NOW"};
-/* (Skiff) the PERFORM layer's KNOB 2, KEYS: its white keys the selected track's patterns (0) or the scenes (1)
- * (bank.c), saved with the settings, as LAUNCH; 0 in older settings */
-#define ui_perf_keys (favorites.factory[15][25])
-static uint32_t perf_scenes(void) { return ui_perf_keys == 1u; }
+/* (favorites.factory[15][25] held PERFORM's KEYS, TRACK or SCENE: (Skipp) its white keys are the scenes, the
+ * variations have OCT+'s layer) */
 
 static uint8_t sync_reload;                  /* engine / preset / project / user preset loaded: editor RELOAD push */
 
@@ -337,7 +344,7 @@ static struct {
     uint8_t act2;                /* (Skiff U2) the picked card's second action: USER's KNOB 3 NAME (not ERASE) */
     uint8_t ev_del;              /* (Skiff U2) AUTO LIST: VALUE turned past its lowest, DELETE picked */
     uint8_t edge_t;              /* (Skiff U4, F7) SELECT at a family's end: the footer's n/m flashes this many frames */
-    uint8_t shift;               /* (Skiff U5, A1) HOME held alone (SHIFT): its map of the page over the panel (ui_layer.c
+    uint8_t shift;               /* (Skiff U5, A1) SHIFT held alone: its map of the page over the panel (ui_layer.c
                                   * draw_shift) */
     uint8_t ev_top;              /* (Skiff U3, R5) AUTOMATION: the list's top row, the page's own (PLAY, CLEAR) */
     uint32_t save_t0;            /* SAVE press time (btn_hold: held = UNDO) */
@@ -607,7 +614,7 @@ static int32_t ink_w(const aafont_t *f, const char *s)
 }
 
 /* the quick layers (ui_layer.c): a button held, the keys and KNOB 1..4 are its shortcuts, its map over the page */
-enum { LAYER_NONE, LAYER_FX, LAYER_GLO, LAYER_SCL, LAYER_EDIT, LAYER_SEQ, LAYER_REC, LAYER_PERF, LAYER_N };   /* (Skiff:
+enum { LAYER_NONE, LAYER_FX, LAYER_GLO, LAYER_SCL, LAYER_EDIT, LAYER_SEQ, LAYER_REC, LAYER_PERF, LAYER_VAR, LAYER_N };   /* (Skiff:
                                    * PERF, ARP held: the bank's patterns live, ui_layer.c) */
 static void draw_layer(void);
 static void draw_shift(void);
@@ -1580,6 +1587,7 @@ static struct {
     uint8_t cur[NTRK];
     uint8_t song;                /* SONG_* (core.h): off, on, ((2.0, #47) once through) */
     uint8_t scene[PROJ_SCENES];
+    uint8_t ord[NTRK][1u + ORD_N];   /* (Skipp) each track's PLAY ORDER: how many places, then their entries (bank.c) */
 } lists __attribute__((section(".pool")));
 static uint8_t trk_pid[NTRK] __attribute__((section(".pool")));   /* (.pool: off the ISR's merged globals) */
 _Static_assert(sizeof lists <= sizeof ((undo_t *)0)->step, "(2.5) an undo copy holds the song's lists (UNDO_LISTS)");

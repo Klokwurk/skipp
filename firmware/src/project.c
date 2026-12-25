@@ -135,6 +135,7 @@ typedef struct {
     uint8_t cur[NTRK];                         /* (SKF2) the entry each track is on */
     uint8_t song;                              /* (SKF2) SONG on */
     uint8_t scene[PROJ_SCENES];                /* (SKF2) the scenes (bank.c) */
+    uint8_t ord[NTRK][1u + ORD_N];             /* (Skipp) the PLAY ORDERs (bank.c) */
     uint32_t sum;
 } project_t;
 #if FELUCCA_LEGACY
@@ -202,8 +203,10 @@ static const proj_fmt_t PROJ_SKF3 = {PROJ_MAGIC3, PROJ_STORE3, 6u, PROJ_SCENES, 
 #define PROJ_STORE4 2560u
 #define PROJ_LAYOUT4 1u
 #define PROJ_ENT4 10u
+#define PROJ_ORD_MARK 0x4Fu                   /* (Skipp: 'O') the PLAY ORDERs follow, in that kit's place */
 #define PROJ_DX_KIT 88u                       /* Skiff's DRUM-X kit: 8 lanes of 11 bytes after a mark ('X'); 0 here */
 static const proj_fmt_t PROJ_SKF4 = {PROJ_MAGIC4, PROJ_STORE4, 6u, PROJ_SCENES, 1u};
+_Static_assert(NTRK * (1u + ORD_N) <= PROJ_DX_KIT, "(Skipp) the PLAY ORDERs fit there");
 _Static_assert(PROJ_ENT4 + NTRK * (NENT * 4u + 1u) + PROJ_SCENES + 2u + 1u + PROJ_DX_KIT + NTRK * FM6_PACKED +
                1u + 2u * GSID_COUNT + NTRK * (4u + SID_COUNT) + PROJ_NAME_LEN + 4u <= PROJ_STORE4, "SKF4 holds it all");
 #define PROJ_SKF (&PROJ_SKF4)                  /* the format a save writes */
@@ -1032,6 +1035,12 @@ static int proj_pack4(project_store_t *out, const project_t *q)
     memcpy(b + pos, q->cur, NTRK); pos += NTRK;
     memcpy(b + pos, q->scene, PROJ_SCENES); pos += PROJ_SCENES;
     b[pos++] = q->sel; b[pos++] = q->song;
+    for (t = 0, n = 0; t < NTRK; t++)
+        n |= q->ord[t][0];
+    if (n) {                                 /* (Skipp) */
+        b[pos] = PROJ_ORD_MARK;
+        memcpy(b + pos + 1u, q->ord, sizeof q->ord);
+    }
     pos += 1u + PROJ_DX_KIT;                 /* (none: 0) */
     memcpy(b + pos, q->fm6, sizeof q->fm6); pos += sizeof q->fm6;
     pos += gsid_put(b + pos, q->g);
@@ -1066,6 +1075,13 @@ static int proj_unpack4(project_t *q, const uint8_t *b)
     memcpy(q->scene, b + pos, PROJ_SCENES); pos += PROJ_SCENES;
     q->sel = b[pos++]; q->song = b[pos++];
     if (!proj_ent_ok(q)) return 0;
+    if (b[pos] == PROJ_ORD_MARK) {           /* (Skipp) */
+        memcpy(q->ord, b + pos + 1u, sizeof q->ord);
+        for (t = 0; t < NTRK; t++)
+            for (e = 0, n = 0; e <= ORD_N && !n; e++)
+                if ((n = q->ord[t][e] > (e ? NENT - 1u : ORD_N)) != 0)
+                    memset(q->ord[t], 0, sizeof q->ord[t]);
+    }
     pos += 1u + PROJ_DX_KIT;                 /* (a kit of Skiff's DRUM-X there: gone with it) */
     for (t = 0; t < NTRK; t++)
         for (e = 0; e < FM6_PACKED; e++)
@@ -1370,6 +1386,7 @@ static void project_capture(project_t *p)
     memcpy(p->cur, lists.cur, sizeof p->cur);
     p->song = lists.song;
     memcpy(p->scene, lists.scene, sizeof p->scene);  /* (the scenes too: the project's) */
+    memcpy(p->ord, lists.ord, sizeof p->ord);      /* (Skipp) */
     p->sum = proj_sum(p);
 }
 
@@ -1509,6 +1526,7 @@ static int project_restore_runtime(const project_t *input)
     memcpy(lists.cur, p->cur, sizeof lists.cur);
     lists.song = p->song;
     memcpy(lists.scene, p->scene, sizeof lists.scene);
+    memcpy(lists.ord, p->ord, sizeof lists.ord);       /* (Skipp) */
     scene_forget();
     memset(trk_pid, 0, sizeof trk_pid);
     motion_lost = 0;

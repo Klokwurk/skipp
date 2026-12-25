@@ -1743,7 +1743,7 @@ static void lists_undo(const char *label)
     undo.keep = 0;
     memcpy(undo.step, &lists, sizeof lists);
 }
-/* (2.5) HOME + EDIT on VARIATIONS ((Skipp) PERFORM: EDIT + its key): entry e emptied there and then, playing too, without a dialog: its pattern
+/* (2.5) SHIFT + EDIT on VARIATIONS ((Skipp) OCT+ held: EDIT + its key): entry e emptied there and then, playing too, without a dialog: its pattern
  * stays in the pool (KNOB 2's CLEAR may erase it), a track on it plays on to its end; SAVE held brings it back */
 static void song_del(uint32_t e)
 {
@@ -1921,24 +1921,44 @@ static void act_do(void)
     }
 }
 
-/* OCT- / OCT+ where they answer (the dialogs, the menu, action pages): on release, and only a press
- * that began there; both down together (UPDATE MODE, main.c) is no tap. Bit 0 OCT-, bit 1 OCT+ */
-static uint32_t oct_taps(uint32_t pressed, int here)
+static uint32_t hold_ticks(void) { return (uint32_t)HOLD_MS[settings_hold % 4u] * 1000u * FM1_TICKS_PER_US; }
+static int var_down(void);                             /* (ui_layer.c) */
+/* OCT- / OCT+ let go: bit 0 OCT-, bit 1 OCT+ where they answer (here: the dialogs, the menu, action pages) when the
+ * press began there, bits 2 3 the same elsewhere (the octave), bit 4 both down together there (the octave back to 0; held
+ * on: UPDATE MODE, main.c), which is no tap. (Skipp) Held, OCT- is SHIFT and OCT+ the VARIATIONS layer: no tap once
+ * they were used or held past HOLD */
+static uint32_t oct_taps(uint32_t pressed, int here, uint32_t t)
 {
-    static uint8_t down, chord;
-    uint32_t dn = panel.btn[B_OCTDN], up = panel.btn[B_OCTUP];
+    static uint8_t down, free, chord;
+    static uint32_t t0;
+    uint32_t dn = panel.btn[B_OCTDN], up = panel.btn[B_OCTUP], r = 0;
     uint32_t now = ((fm1_in.buttons >> dn) & 1u) | ((fm1_in.buttons >> up) & 1u) << 1, tap;
+    uint8_t p = (uint8_t)(((pressed >> dn) & 1u) | ((pressed >> up) & 1u) << 1);
+    if (p & 1u)
+        t0 = t;
     if (here)
-        down |= (uint8_t)(((pressed >> dn) & 1u) | ((pressed >> up) & 1u) << 1);
-    if (now == 3u)
+        down |= p;
+    else
+        free |= p;
+    if (now == 3u) {
+        r = !chord && free && !here ? 16u : 0u;
         chord = 1;
-    tap = down & ~now;
+    }
+    tap = ~now & 3u;
+#if !BOARD_SMK37
+    if (sh_t0 && ((sh_t0 & 2u) || t - t0 >= hold_ticks()))
+        tap &= ~1u;
+#endif
+    if (var_down())
+        tap &= ~2u;
+    tap = (down & tap) | (free & tap) << 2;
     down &= (uint8_t)now;
+    free &= (uint8_t)now;
     if (chord) {
         tap = 0;
         chord = now != 0u;
     }
-    return tap;
+    return tap | r;
 }
 
 /* (2.0, #25) step entry opening on step i where notes go on (through it, or its own per note): its own notes go, with
@@ -2155,7 +2175,8 @@ static uint32_t layer_gesture(uint32_t now, uint32_t combo);
 static void layer_show(void);
 static void layer_tap(uint32_t l);
 static void layer_keys(uint32_t keys);
-static void perf_encoders(int32_t ls, int32_t lp); /* (Skiff) ui_layer.c */
+static void launch_turn(int32_t ls);               /* (Skiff) ui_layer.c */
+static void layer_var_off(void);
 static void layer_knob(uint32_t k, int32_t s);
 static int layer_play(void);
 static void free_hint(void);                        /* ((2.5) ui_layer.c) */
@@ -2274,28 +2295,29 @@ static void ui_notices(void)
 }
 
 #if BOARD_SMK37
-static uint32_t smk_sh_t0;                              /* KNOB BANK as SHIFT (ui_input) */
 static uint32_t smk_btn_seen __attribute__((section(".pool")));   /* the buttons ui_input's last pass saw (smk_ui.c smk_buttons:
                                                          * as the cast's T told them) */
 #endif
-/* (Skiff 2.0) SHIFT held (HOME; the SMK's KNOB BANK too), and a combo of it taken: no HOME tap, no MENU after (the
- * caller drops ui_input's home_long) */
-static int shift_held(void)
-{
-#if BOARD_SMK37
-    if (smk_sh_t0)
-        return 1;
-#endif
-    return ui.home_t0 != 0u;
-}
+/* (Skipp) SHIFT held: OCT- (the SMK's KNOB BANK), was HOME, whose hold is the MENU alone now; and a combo of it taken:
+ * let go, no octave */
+static int shift_held(void) { return sh_t0 != 0u; }
 static void shift_mark(void)
 {
+    if (sh_t0)
+        sh_t0 |= 2u;
+}
+/* each pass, before the buttons: SHIFT pressed. OCT- is not while something else has it (a layer held or locked: UNDO;
+ * MIDI LEARN, a FREE TAKE's picker; OCT+ down: the octave back to 0) */
+static void shift_poll(uint32_t pressed, uint32_t now)
+{
 #if BOARD_SMK37
-    if (smk_sh_t0)
-        smk_sh_t0 |= 2u;
+    if (((fm1_in.buttons & SHIFT_BIT) != 0u) && !sh_t0)
+#else
+    if ((pressed & SHIFT_BIT) && !sh_t0 && !ui.menu && !ui.confirm && !name_on() && !ui.ly && !ui.ml.on && !fr.on &&
+        !((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u))
 #endif
-    if (ui.home_t0)
-        ui.home_t0 |= 2u;
+        sh_t0 = (now | 1u) & ~2u;
+    (void)pressed;
 }
 static void ui_input(void)
 {
@@ -2306,12 +2328,11 @@ static void ui_input(void)
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
     static uint32_t lock_ms;                            /* BPM LOCK: the last locked SELECT turn (fm1_ms | 1; 0 none) */
-    static uint8_t home_long;                           /* Skiff: HOME held past 0.7 s, the menu closed: MENU when let go */
+    uint32_t ofree;                                     /* OCT- / OCT+ as the octave (oct_taps' bits 2..4) */
+    static uint32_t pg_t0;                              /* (Skipp) a page button's press: held past HOLD, no tap */
 #if FELUCCA_SAMPLER
-    if (sample_record_input(pressed, notes)) {
-        home_long = 0;
+    if (sample_record_input(pressed, notes))
         return;
-    }
 #endif
 #if BOARD_SMK37
     smk_btn_seen = fm1_in.buttons;
@@ -2352,8 +2373,8 @@ static void ui_input(void)
     }
     home = btn_hold(&ui.home_t0, B_HOME, now, !ui.confirm && !name_on());   /* ((Skiff U2) held over a dialog or NAME:
                                                          * no MENU, which threw them away) */
-    if (home_long && !((fm1_in.buttons >> panel.btn[B_HOME]) & 1u)) {   /* (Skiff) HOME let go after its hold: the */
-        home_long = 0;                                  /* MENU (first, so the layers see it this frame) */
+    if (home == BT_HOLD && !ui.menu) {                  /* HOME held: the MENU, there and then ((Skipp) SHIFT is */
+        home = BT_NONE;                                 /* OCT-); first, so the layers see it this frame */
         ui.msg_t = 0;
         ui.menu = 1;                                    /* (at the tab and row it was left at) */
         ui.confirm = 0;                                 /* (a clear dialog is cancelled, NAME too) */
@@ -2362,67 +2383,51 @@ static void ui_input(void)
         song.seq_mode = 0;
     }
     save = btn_hold(&ui.save_t0, B_SAVE, now, !ui.menu && !ui.confirm);   /* held: UNDO (ui.c undo_swap) */
-    if (ui.home_t0 && ((pressed >> panel.btn[B_SAVE]) & 1u) && !ui.menu && !ui.confirm && !name_on()) {
-        ui.home_t0 |= 2u;                               /* (Skiff) SHIFT (HOME held) + SAVE: TAKE (ui_take.c); no */
-        ui.save_t0 |= 2u;                               /* HOME tap, no MENU, no SAVE page, no undo */
-        home_long = 0;
+    shift_poll(pressed, now);
+    if (shift_held() && ((pressed >> panel.btn[B_SAVE]) & 1u) && !ui.menu && !ui.confirm && !name_on()) {
+        shift_mark();                                   /* (Skiff) SHIFT + SAVE: TAKE (ui_take.c); no SAVE page, no */
+        ui.save_t0 |= 2u;                               /* undo */
         take_commit(song.sel);
     }
-#if BOARD_SMK37
-    /* (SMK-37 Pro, SMK37_UX.md extra buttons A) KNOB BANK is SHIFT: HOME held, as a button of its own. Its combos are
-     * HOME's (+ SAVE TAKE, + a layer's button its lock, pressed with a layer's button held: that layer locked) and its
-     * map comes after the same moment; let go it does nothing (HOME still taps home, and held opens the MENU).
-     * smk_sh_t0: its press time | 1, | 2 once a combo used it */
-    if (!((fm1_in.buttons >> SMK_BTN_KNOB_BANK) & 1u))
-        smk_sh_t0 = 0;
-    else if (!smk_sh_t0)
-        smk_sh_t0 = (now | 1u) & ~2u;
-    if (smk_sh_t0 && !ui.home_t0 && ((pressed >> panel.btn[B_SAVE]) & 1u) && !ui.menu && !ui.confirm && !name_on()) {
-        smk_sh_t0 |= 2u;
-        ui.save_t0 |= 2u;
-        take_commit(song.sel);
-    }
-#endif
     rec_own = ui.lock == LAYER_REC;                     /* (its press closes the REC layer: no arming) */
     if (shift_held() && ((pressed >> panel.btn[B_EDIT]) & 1u) && !ui.menu && !ui.confirm && !name_on() &&
         song.seq_mode && !ui.home && (step_page(cur_page()->graph) || cur_page()->graph == GR_FEEL ||
                                       cur_page()->graph == GR_SONG)) {
         pressed &= ~(1u << panel.btn[B_EDIT]);          /* ((2.0) SHIFT + EDIT on NOTES, FEEL: the selection deleted, */
         shift_mark();                                   /* not EDIT's layer locked: EDIT held + HOME still locks it) */
-        home_long = 0;
         if (cur_page()->graph == GR_SONG)               /* ((2.5) on SONG: the entry emptied) */
             song_del(sg.entry % NENT);
         else
             sel_delete(TSEL);
     }
-    if (shift_held() && ((pressed >> panel.btn[B_OCTUP]) & 1u) && !ui.menu && !ui.confirm && !name_on() && !ui.home &&
-        cur_page()->graph == GR_SONG) {                 /* (Skipp) SHIFT + OCT+ on VARIATIONS: the loop copied into the */
-        pressed &= ~(1u << panel.btn[B_OCTUP]);         /* next empty one, played on (bank.c vary) */
-        shift_mark();
-        home_long = 0;
-        sg.pick = 0;
-        (void)vary(song.sel, NENT);
+    if (shift_held() && (pressed & (1u << panel.btn[B_ENV] | 1u << panel.btn[B_LFO])) && !ui.menu && !ui.confirm &&
+        !name_on() && song.seq_mode && !ui.home && (step_page(cur_page()->graph) || cur_page()->graph == GR_FEEL)) {
+        shift_mark();                                   /* ((2.0) on NOTES, FEEL the selection: (Skipp) SHIFT + ENV COPY, */
+        if ((pressed >> panel.btn[B_ENV]) & 1u)         /* + LFO PASTE) */
+            sel_copy(TSEL);
+        else
+            sel_paste(TSEL);
+        pressed &= ~(1u << panel.btn[B_ENV] | 1u << panel.btn[B_LFO]);
     }
-    if (ui.home_t0 && !ui.menu && !ui.confirm && !name_on() && (pressed & layer_bits_all())) {
+    if (shift_held() && !ui.menu && !ui.confirm && !name_on() && (pressed & layer_bits_all())) {
         uint32_t lb = pressed & layer_bits_all();       /* (Skiff U2) SHIFT + a layer's button: locked open (again: */
-        ui.home_t0 |= 2u;                               /* closed); no HOME tap, no MENU, the button no tap */
-        home_long = 0;
+        shift_mark();                                   /* closed); the button no tap */
         layer_shift_lock(lb, now);
         pressed &= ~lb;
     }
-#if BOARD_SMK37
-    if (smk_sh_t0 && !ui.home_t0 && !ui.menu && !ui.confirm && !name_on() && (pressed & layer_bits_all())) {
-        uint32_t lb = pressed & layer_bits_all();       /* (KNOB BANK as SHIFT + a layer's button: locked open) */
-        smk_sh_t0 |= 2u;
-        layer_shift_lock(lb, now);
-        pressed &= ~lb;
-    }
-#endif
     layer_lock_input(pressed);                          /* (a button closes a locked layer) */
     layer_arm(pressed, now);
     layer_oct_open(pressed);                            /* (OCT± with a SET layer's button down: it opens now) */
     oct = oct_taps(pressed, ui.menu || ui.confirm || act_cols() || name_on() || layer_set_open() || ui.ml.on ||
-                            fr.on);                     /* ((2.5) a free take's picker: OCT+ keeps, OCT- puts back) */
+                            fr.on, now);                /* ((2.5) a free take's picker: OCT+ keeps, OCT- puts back) */
+    if (!(fm1_in.buttons & SHIFT_BIT))
+        sh_t0 = 0;                                      /* (let go: after its tap was read) */
+    ofree = oct >> 2;
+    oct &= 3u;
+    if (ofree & 4u) {                                   /* both down: neither's hold */
+        shift_mark();
+        layer_var_off();
+    }
     oct = layer_oct(pressed, oct);                      /* (a SET layer's OCT-: put back) */
     layer_masks();                                      /* seq.c: keys pressed with a layer's button are its own */
     lay = layer_held();
@@ -2455,24 +2460,23 @@ static void ui_input(void)
             layer_home_lock();                         /* locked, as SHIFT + its button */
         }
 #if BOARD_SMK37
-        if (((pressed >> SMK_BTN_KNOB_BANK) & 1u) && !ui.lock) {   /* (KNOB BANK: as HOME there) */
-            smk_sh_t0 |= 2u;
+        if ((pressed & SHIFT_BIT) && !ui.lock) {        /* (KNOB BANK: as HOME there) */
+            shift_mark();
             layer_home_lock();
         }
 #endif
         for (k = 0; k < 4u; k++)                        /* KNOB 1..4: the layer's (ui_layer.c layer_knob) */
             if ((ks[k] = panel_enc(EN_K1 + k)) != 0)
                 combo = 1;
-        if (ui.ly == LAYER_PERF) {                      /* (Skiff) PERFORM: SELECT the LAUNCH point, PRESETS the */
-            int32_t ls = panel_enc(EN_SELECT), lp = panel_enc(EN_PRESET);   /* KEYS (ui_layer.c) */
-            if (ls || lp) {
+        if (ui.ly == LAYER_PERF || ui.ly == LAYER_VAR) {   /* (Skiff) PERFORM, (Skipp) VARIATIONS: SELECT the LAUNCH */
+            int32_t ls = panel_enc(EN_SELECT);          /* point (ui_layer.c) */
+            if (ls) {
                 combo = 1;
-                perf_encoders(ls, lp);
+                launch_turn(ls);
             }
-        } else {
-            panel_enc(EN_PRESET);                       /* (a stray turn would load another sound) */
         }
-        if ((s = panel_enc(EN_ALGO)) != 0 && (ui.ly == LAYER_PERF || ui.ly == LAYER_GLO)) {   /* (one read: #102) */
+        panel_enc(EN_PRESET);                           /* (a stray turn would load another sound) */
+        if ((s = panel_enc(EN_ALGO)) != 0 && (ui.ly == LAYER_PERF || ui.ly == LAYER_GLO || ui.ly == LAYER_VAR)) {   /* (one read: #102) */
             track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
             combo = 1;                                  /* (Skiff U1) PERFORM, GLO: ALGORITHM the track (its keys,
                                                          * GLO's four LEVELs follow; their OCT-: no one track's).
@@ -2499,28 +2503,19 @@ static void ui_input(void)
     if (home == BT_TAP && ui.menu) {                    /* HOME (pressed, or held) closes the menu, from ABOUT too; */
         menu_close();                                   /* the release of the hold that opened it is no tap */
         home = BT_NONE;                                 /* (menu_close went HOME already) */
-    } else if (home == BT_HOLD) {                       /* HOME held: leave the menu; or (Skiff, DESIGN.md: HOME held */
-        if (ui.menu)                                    /* is SHIFT) the menu opens when HOME is let go, so a SHIFT */
-            menu_close();                               /* combo never races it */
-        else
-            home_long = 1;
+    } else if (home == BT_HOLD) {                       /* HOME held in the menu: out of it */
+        menu_close();
     }
-    {                                                   /* (Skiff U5, A1) HOME held alone a moment: SHIFT's map of the
-                                                         * page (not over a layer; HINTS OFF: none); past the hold too
-                                                         * (home_long: let go, the MENU), a combo ends it */
-        uint8_t sh = ui.home_t0 && (!(ui.home_t0 & 2u) || home_long) && !ui.menu && !ui.confirm && !name_on() && !ui.layer &&
-                     !ui_hints_off && now - (ui.home_t0 & ~3u) > 250u * 1000u * FM1_TICKS_PER_US;
-#if BOARD_SMK37
-        sh = sh || (smk_sh_t0 && !(smk_sh_t0 & 2u) && !ui.menu && !ui.confirm && !name_on() && !ui.layer &&
-                    !ui_hints_off && now - (smk_sh_t0 & ~3u) > 250u * 1000u * FM1_TICKS_PER_US);
-#endif
+    {                                                   /* (Skiff U5, A1) SHIFT held alone a moment: its map of the page
+                                                         * (not over a layer; HINTS OFF: none), a combo ends it. (Skipp)
+                                                         * From HOLD on, as OCT-'s tap ends there */
+        uint8_t sh = sh_t0 && !(sh_t0 & 2u) && !ui.menu && !ui.confirm && !name_on() && !ui.layer && !ui_hints_off &&
+                     now - (sh_t0 & ~3u) >= hold_ticks();
         if (sh != ui.shift) {
             ui.shift = sh;
             ui.force = 1;
         }
     }
-    if (!ui.shift && home_long && ((fm1_in.buttons >> panel.btn[B_HOME]) & 1u) && !ui.menu && !ui.confirm && !name_on())
-        ui_say("LET GO: MENU", "");                     /* (held on: the hint stays; (U5) the map's footer says it) */
     if (((pressed >> panel.btn[B_PLAY]) & 1u) && (ui.menu || ui.confirm))
         play_press();                                   /* (Skiff U1) PLAY over the menu and a dialog too (they return
                                                          * before the buttons below) */
@@ -2658,42 +2653,27 @@ static void ui_input(void)
         case B_HOME:
             break;
         case B_OCTDN:
-        case B_OCTUP: {
-            uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
-            if (act_cols() || layer_set_open() || ui.ml.on)   /* action pages: enter / back (below); SET layers: OCT-;
-                                                         * ((1.3) MIDI LEARN: below) */
-                break;
-            if (shift_held() && song.seq_mode && !ui.home &&   /* ((2.0) SHIFT + OCT- / OCT+ on NOTES, FEEL: COPY, */
-                (step_page(cur_page()->graph) || cur_page()->graph == GR_FEEL)) {   /* PASTE (a SHIFT combo) */
-                shift_mark();
-                home_long = 0;
-                if (b == B_OCTDN)
-                    sel_copy(TSEL);
-                else
-                    sel_paste(TSEL);
-                break;
-            }
-            if (ui.undo_w) {                            /* (Skiff) the undo window: OCT- further back, OCT+ redo */
-                undo_step(b == B_OCTUP);
-                break;
-            }
-            if ((fm1_in.buttons & both) == both)
-                song.octave = 0;
-            else
-                song.octave += b == B_OCTDN ? (song.octave > -3 ? -1 : 0) : (song.octave < 3 ? 1 : 0);
+        case B_OCTUP:                                   /* (when let go: below) */
             break;
-        }
         default:                                        /* page buttons (GLO SCL ENV LFO EDIT ARP): when let go */
             if (!lay)                                   /* (with FX held: swallowed) */
-                ui.pg_down |= (uint16_t)(1u << id);
+                ui.pg_down |= (uint16_t)(1u << id), pg_t0 = now;
             break;
         }
     }
     b = ui.pg_down & ~fm1_in.buttons;
     ui.pg_down &= (uint16_t)~b;
+    if (now - pg_t0 >= hold_ticks())                    /* (Skipp) held long: letting go is no tap */
+        b = 0;
     for (id = 0; b; id++, b >>= 1)
         if (b & 1u)
             page_tap(panel_btn_of(id));
+    if (ofree & 4u)                                     /* OCT- and OCT+ together */
+        song.octave = 0;
+    else if ((ofree & 3u) && ui.undo_w)                 /* (Skiff) the undo window: OCT- further back, OCT+ redo */
+        undo_step((ofree & 2u) != 0u);
+    else if (ofree & 3u)
+        song.octave = clamp(song.octave + (ofree & 2u ? 1 : -1), -3, 3);
     if (act_cols() && oct && ui.undo_w) {               /* ((Skiff U2) the undo window first, as its box says:
                                                          * OCT- further back, OCT+ redo) */
         undo_step((oct & 2u) != 0u);
@@ -2744,7 +2724,6 @@ static void ui_input(void)
     if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
         if (shift_held() && sel_shift(s)) {             /* ((2.0) SHIFT + PRESETS on NOTES, FEEL: the selection, a */
             shift_mark();                               /* SHIFT combo) */
-            home_long = 0;
         } else {
             presets_turn(s);
         }
@@ -2777,7 +2756,6 @@ static void ui_input(void)
             continue;
         if (shift_held() && move_turn(k, s)) {          /* (Skipp) NOTES: SHIFT + KNOB 2 / 3, START's and LENGTH's */
             shift_mark();                               /* size (a SHIFT combo) */
-            home_long = 0;
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;
             continue;

@@ -42,7 +42,7 @@ static void sampler_open(void)
     TSEL->p[P_E0] = (int16_t)SMP_NSETS;                    /* SET USR1 */
     frames(320);
     go_home(); frame();
-    chord(B_HOME, B_OCTUP);
+    chord(B_OCTDN, B_REC);
     sample_record_usb(1);
 }
 static double tone(uint32_t note, double hz, double *rms)   /* the share of a held note's energy at hz */
@@ -84,7 +84,7 @@ int main(void)
     power_cycle();
 
     sampler_open();
-    check("HOME + OCT+ on a SAMPLE track opens the recorder", sample_modal && srec.state == SR_IDLE, "state %d", srec.state);
+    check("OCT- + REC on a SAMPLE track opens the recorder", sample_modal && srec.state == SR_IDLE, "state %d", srec.state);
     memcpy(before, nor, sizeof nor);
     erases = nor_erases;
     press(B_REC);
@@ -117,9 +117,14 @@ int main(void)
           "%.1f %% at 441 Hz, rms %.0f", share * 100, rms);
 
     go_home(); frame();
+    chord(B_OCTDN, B_EDIT);
+    check("OCT- + EDIT opens the bank to trim it; no octave", sample_modal && srec.state == SR_TAKE && srec.n && !song.octave, "state %d", srec.state);
+    press(B_HOME);
+    frames(500);
+    go_home(); frame();
     transport_req = 1;
     frames(100);
-    chord(B_HOME, B_OCTUP);
+    chord(B_OCTDN, B_REC);
     check("the recorder does not open while a pattern plays", song.playing && !sample_modal, 0);
     transport_req = 2;
     frames(100);
