@@ -717,6 +717,8 @@ static void draw_foot(void)
         }
         if (so[6])
             str_cpy(sn + str_len(sn), so, sizeof sn - str_len(sn));
+        if (!sn[0] && bank_used(song.sel, sg.entry))    /* (Skipp) .. nothing to say of it: how it goes (song_del) */
+            str_cpy(sn, SHIFT_BTN " + EDIT: DELETE", sizeof sn);
         if (!song_pick() && sn[0] && 8 + w + 10 < r)
             cv_free_text(8 + w + 10, ly, &AF_S, sn, T_MID, T_BG, r - (8 + w + 10));
     } else if (act_cols()) {                          /* the OCT+ / OCT- hint ((Skiff U2) EDIT's NAME / DELETE gone) */
@@ -759,7 +761,7 @@ static void draw_foot(void)
         } else {
             x = cv_key_hint(8, ly - KC_TY, KC_PRESETS, "STEP", 1, T_BG) + 10;   /* (the SMK-37's K4: gfx.c kc_name) */
             if (pg->graph == GR_ROLL && sel_note(t))   /* ((2.5, the user's 4A) a note there: how it goes, for */
-                cv_free_hint(x, ly, (song.rec >> song.sel) & 1u ? "[EDIT] DELETE" : "SHIFT + [EDIT] DELETE", T_MID,
+                cv_free_hint(x, ly, (song.rec >> song.sel) & 1u ? "[EDIT] DELETE" : SHIFT_BTN " + [EDIT] DELETE", T_MID,
                              T_BG, foot_hint_r(ti) - x);   /* KEYS'; armed: EDIT alone, the cursor's step) */
             else if (pg->graph == GR_ROLL)
                 cv_key_hint(x, ly - KC_TY, KC_KEYS, (song.rec >> song.sel) & 1u ? "WRITE" : "PICK", 1, T_BG);
@@ -778,7 +780,7 @@ static void draw_foot(void)
 #if FELUCCA_SAMPLER
                 TSEL->eng_req == ENGI_SAMPLE && !transport_busy() ? "HOME+OCT+ SAMPLE" :
 #endif
-                "HOLD [HOME] SHIFT", T_MID, T_BG, 160);
+                "HOLD [HOME] MORE", T_MID, T_BG, 160);
 #endif
         if ((home_lanes() && !ui_hints_off) || hints) {   /* (an action page's or a grid's hints: the title) */
             if (pi != ICON_NONE) {

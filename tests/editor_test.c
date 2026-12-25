@@ -1560,7 +1560,7 @@ static int custom_colors(void)
     reset();
     ok = colors_req(255, 0, 0, 0) == 0 && host_wire[6] == 0 && host_wire[7] == 0;
     ok &= palettes_listed() == NPALETTES && menu_n(MI_COLOR) == NPALETTES && (request(ED_UI_STATE, 0, 0), host_wire[5] & ED_UI_COLORS);
-    bad += check("(#27) COLORS: none stored (flags 0), the 22 bytes in pack7; THEME lists its eight; UI_STATE's caps say COLORS", ok);
+    bad += check("(#27) COLORS: none stored (flags 0), the 22 bytes in pack7; THEME lists its own; UI_STATE's caps say COLORS", ok);
 
     ok = colors_req(0, UI_HICON_INDEX, CC, 99) == 0 && tokens_are(CC) && !ux.skipp && settings.palette == 0u &&
          host_wire[6] == 0 && !CPAL_BYTE && !favorites.factory[14][8] && ui.force;

@@ -331,7 +331,7 @@ static void free_hint(void)
 #if BOARD_SMK37
     ui_message("SHIFT + BT: FREE TAKE");               /* (the SMK's SAVE: BT) */
 #else
-    ui_message("SHIFT + SAVE: FREE TAKE");
+    ui_message(SHIFT_BTN " + SAVE: FREE TAKE");
 #endif
     ui.msg_t = 130;                                     /* (as a layer's hint, ~2 s) */
 }
@@ -520,7 +520,9 @@ static void perf_encoders(int32_t ls, int32_t lp)
 static void perf_slot_key(uint32_t k, uint32_t p)
 {
     (void)k;
-    if (ent_on(song.sel % NTRK, p))
+    if ((fm1_in.buttons >> panel.btn[B_EDIT]) & 1u)     /* (Skipp) EDIT held too: deleted (SAVE held brings it back) */
+        song_del(p);
+    else if (ent_on(song.sel % NTRK, p))
         entry_ui(p);
     else                                                /* (Skipp) an empty one: the loop playing copied there, played on */
         (void)vary(song.sel, p);
@@ -1389,7 +1391,7 @@ static void draw_layer(void)
         if (rs) {                                       /* ((2.0) FX's macros, a throw out: LET GO .., OCT+: KEEP) */
             ret_hints(rs, foot_line_y());
         } else if (l == LAYER_PERF) {                   /* (Skiff) as the B mockup: what the keys do, on the names' */
-            const char *r = perf_scenes() ? "[SAVE] + WHITE: STORE" : "BLACK: MUTE";   /* line (SCENE: storing) */
+            const char *r = perf_scenes() ? "[SAVE] + WHITE: STORE" : "[EDIT] + WHITE: DELETE";   /* line (SCENE: storing) */
             cv_free_hint(8, foot_line_y(), perf_scenes() ? "WHITE: SCENE" : "WHITE: PLAY, COPY", T_MID, T_BG, 110);
             cv_free_hint(232 - head_hint_w(r, 120), foot_line_y(), r, T_MID, T_BG, 120);
         } else {
@@ -1452,7 +1454,7 @@ static void shift_map(smap_t *m)
         m[11] = (smap_t){"+ EDIT", "DELETE", 2};
     if (g == GR_SONG) {                              /* ((2.5) SONG: + PLAY the song from the entry, + EDIT empties it) */
         m[6] = (smap_t){"+ OCT+", "NEW COPY", 2};
-        m[11] = (smap_t){"+ EDIT", "CLEAR", 2};
+        m[11] = (smap_t){"+ EDIT", "DELETE", 2};
     }
 #if BOARD_SMK37
     {   /* (SMK-37 Pro, SMK37_UX.md question 10) the controls by the SMK's printed names: K2 SELECT, K3 ALGORITHM, K4

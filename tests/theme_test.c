@@ -43,9 +43,10 @@ int main(int argc, char **argv)
     static const uint8_t pd[] = {0x08, 0xf0};
     const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, pd, 0, 0, 0, 0, 0};
     double worst = 100;
-    /* (Skiff, R1) THEME: SKIPP the default, HI-CON and PAPER, then Lospec's five; the sea (ux.skipp) in all but HI-CON and PAPER */
-    static const char *const NAMES[8] = {"SKIPP", "HI-CON", "PAPER", "SAPPHIRE", "REEF", "PIRATE", "KELP", "DUSK"};
-    assert(NPALETTES == 8u && UI_SKIPP_INDEX == 0u && UI_HICON_INDEX == 1u && UI_PAPER_INDEX == 2u);
+    /* (Skiff, R1) THEME: SKIPP the default, HI-CON and PAPER, then Lospec's nine; the sea (ux.skipp) in all but HI-CON and PAPER */
+    static const char *const NAMES[12] = {"SKIPP", "HI-CON", "PAPER", "SAPPHIRE", "REEF", "PIRATE", "KELP", "DUSK",
+                                          "HORIZON", "ATARDECER", "SUNSET", "CALM"};
+    assert(NPALETTES == 12u && UI_SKIPP_INDEX == 0u && UI_HICON_INDEX == 1u && UI_PAPER_INDEX == 2u);
     for (unsigned p = 0; p < NPALETTES; p++) assert(!strcmp(UI_PALETTES[p].name, NAMES[p]));
     for (unsigned p = 0; p < NPALETTES; p++) {
         uint16_t *tok = &ux.bg;

@@ -815,7 +815,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
-       S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -849,7 +849,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "sample_part", "variations", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "sample_part", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1224,7 +1224,7 @@ static void setup(int s)
         else ui.home = 1;
         ui.shift = 1;
         break;
-    case S_HINT_FREE: go_home(); ui_message("SHIFT + SAVE: FREE TAKE"); ui.msg_t = 130; break;   /* ((2.5) once, free_hint) */
+    case S_HINT_FREE: go_home(); ui_message("HOME + SAVE: FREE TAKE"); ui.msg_t = 130; break;   /* ((2.5) once, free_hint) */
     case S_VOICE: go_title("VOICE"); break;
     case S_GLOBAL: go_title("GLOBAL"); break;
     case S_CHORUS: go_title("CHORUS"); break;   /* ((U3, N4) GLO's; SYSTEM gone, R2) */
@@ -1265,6 +1265,10 @@ static void setup(int s)
     }
     case S_VARIATIONS:                              /* .. VARIATIONS, no song on: SWITCH; an empty one picked */
         song_lists(1); lists.song = SONG_OFF; go_page(GR_SONG); sg.entry = 5; ui.msg_t = 0;
+        break;
+    case S_VARIATION_ON:                            /* .. one with a loop picked: OCT+ plays it, how it is deleted */
+        song_lists(1); lists.song = SONG_OFF; memset(lists.snd, 0, sizeof lists.snd); go_page(GR_SONG); sg.entry = 1;
+        ui.msg_t = 0;
         break;
     case S_SAMPLE_PART: {                           /* (Skipp) SAMPLE's START and END on a user slot: the rest DIM */
         uint32_t i;
@@ -2357,7 +2361,8 @@ int main(int argc, char **argv)
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     char path[600];
     uint32_t p, s;
-    static const char *const SHOW[] = {"SKIPP", "HI-CON", "PAPER", "SAPPHIRE", "REEF", "PIRATE", "KELP", "DUSK"};   /* ((Skiff, R1) THEME's) */
+    static const char *const SHOW[] = {"SKIPP", "HI-CON", "PAPER", "SAPPHIRE", "REEF", "PIRATE", "KELP", "DUSK",
+                                       "HORIZON", "ATARDECER", "SUNSET", "CALM"};   /* ((Skiff, R1) THEME's) */
     snprintf(path, sizeof path, "%s/report.txt", out);
     rep = fopen(path, "w");
     if (!rep) { fprintf(stderr, "cannot write %s\n", path); return 1; }
