@@ -120,6 +120,15 @@
   }
   .smp { margin: 0 0 14px; padding: 6px 0 0; border-top: 1px solid var(--line); }
   .smp.over { outline: 1px solid var(--fg); outline-offset: 2px; }
+  /* (Skipp) the sound libraries: what one slot can hold, a press away */
+  #smplib { margin: 0 0 18px; }
+  #smplib .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin: 8px 0; }
+  #smplib .card { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  #smplib .card.on { border-color: var(--fg); }
+  #smplib .card b { font: 500 17px "Barlow Condensed", sans-serif; letter-spacing: .03em; }
+  #smplib .card p { margin: 0; flex: 1; }
+  #smplib .card .bar { margin: 4px 0 0; flex: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #smplib .card small { color: var(--dim); }
   .smp .head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
   .smp .head b { font-weight: 600; min-width: 40px; }
   .smp canvas.trim { width: 100%; height: 56px; display: block; touch-action: none; cursor: ew-resize; }
@@ -583,6 +592,7 @@
   <section class="panel" id="p-samples" data-tab="samples" data-dev hidden>
     <h2 data-t="samples" data-ic="symbol_waves"></h2>
     <p class="dim" data-t="smpHelp"></p>
+    <div id="smplib" hidden></div>
     <div id="smpslots"></div>
   </section>
 
@@ -3788,7 +3798,9 @@ const TEXT = {
     lightRefused: "このトラックでは使えないエンジンです（T5、T6 は GRAIN と PHYS を使えません）: ",
     loadRefused: "本体が読み込みを断りました: スロット ",
     confirmClear: "シーケンスを全部消しますか？", confirmInit: "音色を初期化しますか？ シーケンスはそのままです（本体の SAVE 長押しで元に戻せます）。",
-    samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。", smpLib: "Skipp ライブラリ（SLICE 用）:",
+    samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。", smpLib: "音のライブラリ", smpLibHelp: "試聴してから、USR1〜3 のどれかに入れます。その枠の今の中身は消えます。戻すには元のファイルが要ります。",
+    smpLibKind_all: "すべて", smpLibKind_keys: "楽器", smpLibKind_kit: "ドラムキット", smpLibKind_loop: "ループ", smpLibOne_keys: "楽器", smpLibOne_kit: "ドラムキット", smpLibOne_loop: "ループ", smpLibHear: "試聴", smpLibTo: "書き込み先", smpLibOn: "本体の",
+    smpLibUse_keys: "SAMPLE の SET を USR{n} に", smpLibUse_kit: "DRUM の KIT を USR{n} に", smpLibUse_loop: "SLICE の SOURCE を USR{n} に",
     zones: "ゾーン", smpName: "名前", chooseFiles: "ファイルを選ぶ", upload: "書き込む", erase: "消去", clearList: "リストを消す",
     file: "ファイル", root: "ルート", keys: "鍵盤", length: "長さ", remove: "外す",
     record: "録音", stopRec: "停止", recInput: "入力", recDenied: "録音できません", recFull: "スロットがいっぱいです", recSilent: "無音でした。入力を確かめてください",
@@ -3959,7 +3971,9 @@ const TEXT = {
     lightRefused: "This track can't play that engine (T5 and T6 can't play GRAIN or PHYS): ",
     loadRefused: "The device refused to load slot ",
     confirmClear: "Clear the whole sequence?", confirmInit: "Reset the sound to the engine defaults? The sequence stays (hold SAVE on the device to undo).",
-    samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.", smpLib: "Skipp library (for SLICE's own sounds):",
+    samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.", smpLib: "Sound libraries", smpLibHelp: "Listen, then pick the slot to load it into. It replaces what the slot holds, and a slot can't be read back, so keep the files of your own sounds.",
+    smpLibKind_all: "All", smpLibKind_keys: "Instruments", smpLibKind_kit: "Drum kits", smpLibKind_loop: "Loops", smpLibOne_keys: "Instrument", smpLibOne_kit: "Drum kit", smpLibOne_loop: "Loop", smpLibHear: "Listen", smpLibTo: "Load into", smpLibOn: "now in",
+    smpLibUse_keys: "on a SAMPLE track, set SET to USR{n}", smpLibUse_kit: "on a DRUM track, set KIT to USR{n}", smpLibUse_loop: "on a SLICE track, set SOURCE to USR{n}",
     zones: "zones", smpName: "Name", chooseFiles: "Choose files", upload: "Upload", erase: "Erase", clearList: "Clear list",
     file: "File", root: "Root", keys: "Keys", length: "Length", remove: "Remove",
     record: "Record", stopRec: "Stop", recInput: "Input", recDenied: "Cannot record", recFull: "The slot is full", recSilent: "Silence: check the input",
@@ -6140,6 +6154,7 @@ function samplesLeave() {
   ++recEpoch;
   recStarting = false;
   if (rec) recStop();
+  smpLibStop();
   if (previewSrc) try { previewSrc.stop(); } catch (e) { /* already ended */ }
   previewSrc = null;
   if (previewCtx) previewCtx.close().catch(() => {});
@@ -6162,17 +6177,118 @@ function preview(f) {
   } catch (e) { /* no audio output: nothing to play */ }
 }
 
-/* (Skipp) the drum loops that are not in the firmware: a slot named BREAK or FUNK plays where SLICE's factory sounds ask
-   for one (eng_slice.c slc_get), and SLICE takes a slot whole, so a loop gets a slot to itself */
-const SMP_LIB = ["BREAK", "FUNK"];
-async function smpLibrary(k, name) {
+/* (Skipp) the sound libraries of the site this editor is on (library/index.json, web/make_site.py): each is what one
+   slot holds: "keys" (sounds on their notes, for SAMPLE), "kit" (a sound a lane, for DRUM) or "loop" (for SLICE; a slot
+   named BREAK or FUNK plays where its factory sounds ask for one, eng_slice.c slc_get). Loading one leaves the drafts be. */
+const SMP_LIB_URL = new URL("../../library/", location.href);
+const smpLib = { list: null, kind: "", asked: false, play: null, pending: "", files: new Map() };   /* play: the id heard; pending: the id loading */
+const smpLibKinds = ["keys", "kit", "loop"];
+async function smpLibLoad() {
+  if (smpLib.asked) return;
+  smpLib.asked = true;
   try {
-    const r = await fetch(new URL(`../../library/${name}.wav`, location.href));
+    const r = await fetch(new URL("index.json", SMP_LIB_URL));
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const d = smpDraft[k];
-    d.files = []; d.name = name; d.asKit = false;
-    await addFiles(k, [new File([await r.blob()], `${name}.wav`, { type: "audio/wav" })]);
-  } catch (e) { sayK("smpDecodeFail", `${name} (${e.message})`); }
+    const j = await r.json();
+    if (j.format !== "skipp-library" || j.version !== 1) throw new Error("format");
+    smpLib.list = smpLibKinds.flatMap((k) => j.libraries.filter((m) => m.kind === k));
+    renderSmpLib();
+  } catch (e) { smpLib.asked = false; console.warn("sound libraries:", e.message); }   /* (an editor without them; asked again next time) */
+}
+/* a library's sounds, decoded once: [{file, root | lane, s, raw}] */
+async function smpLibFiles(m) {
+  if (!smpLib.files.has(m.id))
+    smpLib.files.set(m.id, await Promise.all(m.files.map(async (f) => {
+      const r = await fetch(new URL(`${m.id}/${f.file}`, SMP_LIB_URL));
+      if (!r.ok) throw new Error(`${f.file}: HTTP ${r.status}`);
+      return { ...await decodeFile(new File([await r.blob()], f.file, { type: "audio/wav" })), ...f };
+    })));
+  return smpLib.files.get(m.id);
+}
+/* -> the zones of buildSlot */
+function smpLibZones(m, files) {
+  if (m.kind !== "kit") return files.map((f) => ({ s: f.s, root: f.root, mix: MIX0 }));
+  const rows = LANES.map((n) => { const f = files.find((x) => x.lane === n); return f ? { ...f, lvl: 1 } : null; });
+  return kitZones(rows);
+}
+async function smpLibPut(m, k) {
+  if (smpBusy || recActive() || smpLib.pending) return;
+  smpLibStop();
+  smpLib.pending = m.id;
+  renderSmpLib();
+  let files = null;
+  try { files = await smpLibFiles(m); }
+  catch (e) { sayK("smpDecodeFail", `${m.name} (${e.message})`); }
+  smpLib.pending = "";
+  renderSmpLib();
+  if (files && dev) await smpUpload(k, { name: m.name, zones: () => smpLibZones(m, files), after: t("smpLibUse_" + m.kind).replace("{n}", k + 1) });
+}
+/* heard before it is loaded: a keys library up its notes, a kit as a bar of drums, a loop twice */
+const SMP_LIB_BAR = [["KICK", 0], ["HATCL", 0], ["HATCL", 2], ["SNARE", 4], ["HATCL", 4], ["RIM", 7], ["KICK", 6], ["HATOP", 6], ["KICK", 8],
+  ["HATCL", 8], ["TOM", 11], ["SNARE", 12], ["CLAP", 12], ["HATCL", 12], ["BELL", 14], ["HATCL", 14]];
+function smpLibStop() {
+  const was = smpLib.play;
+  smpLib.play = null;
+  if (was) { clearTimeout(was.end); was.src.forEach((x) => { try { x.stop(); } catch (e) { /* already ended */ } }); }
+}
+async function smpLibHear(m) {
+  const same = smpLib.play && smpLib.play.id === m.id;
+  smpLibStop();
+  if (same) { renderSmpLib(); return; }
+  const play = smpLib.play = { id: m.id, src: [], end: 0 };
+  previewCtx = previewCtx || new AudioContext();    /* (in the click: a browser starts no sound later on its own) */
+  const ctx = previewCtx;
+  ctx.resume().catch(() => {});
+  renderSmpLib();
+  try {
+    const files = await smpLibFiles(m);
+    if (smpLib.play !== play || previewCtx !== ctx) return;
+    const t0 = ctx.currentTime + 0.05;
+    let end = 0;
+    const at = (f, when) => {
+      const b = ctx.createBuffer(1, f.raw.length, SMP.RATE), src = ctx.createBufferSource();
+      b.getChannelData(0).set(f.raw);
+      src.buffer = b;
+      src.connect(ctx.destination);
+      src.start(t0 + when);
+      play.src.push(src);
+      end = Math.max(end, when + b.duration);
+    };
+    if (m.kind === "keys") files.forEach((f, i) => at(f, i * 0.45));
+    else if (m.kind === "loop") { at(files[0], 0); at(files[0], files[0].raw.length / SMP.RATE); }
+    else for (const [lane, step] of SMP_LIB_BAR) { const f = files.find((x) => x.lane === lane); if (f) at(f, step * 0.125); }
+    play.end = setTimeout(() => { if (smpLib.play === play) { smpLib.play = null; renderSmpLib(); } }, (end + 0.1) * 1000);
+  } catch (e) {
+    if (smpLib.play === play) smpLib.play = null;
+    renderSmpLib();
+    sayK("smpDecodeFail", `${m.name} (${e.message})`);
+  }
+}
+function renderSmpLib() {
+  const box = $("smplib"), show = !!dev && !!dev.smp && isSkipp();
+  if (show) smpLibLoad();
+  box.hidden = !show || !smpLib.list;
+  if (box.hidden) { box.replaceChildren(); return; }
+  const off = smpBusy || recActive() || !!smpLib.pending;
+  const kindBtn = (k) => el("button", { type: "button", "aria-pressed": String(smpLib.kind === k), text: t("smpLibKind_" + (k || "all")),
+    onclick: () => { smpLib.kind = k; renderSmpLib(); } });
+  const card = (m) => {
+    const on = dev.smp.slots.map((u, k) => (u.zones && u.name.trim() === m.name ? k : -1)).filter((k) => k >= 0);
+    const playing = !!smpLib.play && smpLib.play.id === m.id;
+    return el("div", { class: on.length ? "card on" : "card" },
+      el("b", { text: m.title }),
+      el("small", { text: `${t("smpLibOne_" + m.kind)}, ${kib(m.bytes)} KiB` + (on.length ? `, ${t("smpLibOn")} ${on.map((k) => "USR" + (k + 1)).join(", ")}` : "") }),
+      el("p", { text: m.about }),
+      el("small", { text: `${m.author}, ${m.license}` }),
+      el("div", { class: "bar" },
+        el("button", { ic: playing ? "control_stop_f" : "control_play_f", "aria-label": `${t(playing ? "stopRec" : "smpLibHear")}: ${m.title}`, onclick: () => smpLibHear(m) }, t(playing ? "stopRec" : "smpLibHear")),
+        el("span", { class: "seg", role: "group", "aria-label": t("smpLibTo") }, ...dev.smp.slots.map((u, k) =>
+          el("button", { type: "button", disabled: off, title: `${t("smpLibTo")} USR${k + 1} (${u.zones ? u.name || "—" : t("empty")})`,
+            "aria-label": `${m.title}: ${t("smpLibTo")} USR${k + 1}`, text: `USR${k + 1}`, onclick: () => smpLibPut(m, k) })))));
+  };
+  box.replaceChildren(el("h3", { text: t("smpLib") }), el("p", { class: "dim", text: t("smpLibHelp") }),
+    el("span", { class: "seg", role: "group", "aria-label": t("smpLib") }, ...["", ...smpLibKinds].map(kindBtn)),
+    el("div", { class: "cards" }, ...smpLib.list.filter((m) => !smpLib.kind || m.kind === smpLib.kind).map(card)));
 }
 async function addFiles(k, list) {
   const d = smpDraft[k];
@@ -6225,7 +6341,7 @@ function kitPanel(k, d, tooBig, prog) {
   });
   const bytes = draftBytes(d), sec = (b) => (b * 2 / SMP.RATE).toFixed(1);
   const go = el("button", { class: "go", ic: "symbol_upload", disabled: off || tooBig || !d.name || !d.kit.some(Boolean),
-    onclick: () => smpUpload(k, prog) }, `${t("kitUpload").replace("{n}", k + 1)}  ${d.name}`);
+    onclick: () => smpUpload(k) }, `${t("kitUpload").replace("{n}", k + 1)}  ${d.name}`);
   return [el("p", { class: "dim", text: t("kitHelp").replace("{n}", k + 1) }), grid,
     el("div", { class: "kitlen" }, el("span", { class: tooBig ? "bad" : "dim",
       text: t("kitOf").replace("{a}", sec(bytes)).replace("{b}", sec(SMP.MAX_DATA)) + (tooBig ? " " + t("smpTooBig") : "") }),
@@ -6288,6 +6404,7 @@ async function smpMixSet(k, i, w, v) {
 }
 
 function renderSamples() {
+  renderSmpLib();
   const box = $("smpslots");                        /* the tab says when there are no slots (renderPanels) */
   if (!dev || !dev.smp) { box.replaceChildren(); return; }
   const max = SMP.MAX_DATA;
@@ -6316,12 +6433,10 @@ function renderSamples() {
       d.asKit ? el("div", { class: "head" }, el("span", { text: t("smpName") }), name, kitTog) :
       el("div", { class: "head" }, el("span", { text: t("smpName") }), name,
         el("button", { ic: "symbol_folder_open", disabled: smpBusy || recActive(), onclick: () => file.click() }, t("chooseFiles")), file,
-        el("button", { ic: "symbol_upload", disabled: smpBusy || recActive() || !d.files.length || tooBig || !d.name, onclick: () => smpUpload(k, prog) }, t("upload")),
+        el("button", { ic: "symbol_upload", disabled: smpBusy || recActive() || !d.files.length || tooBig || !d.name, onclick: () => smpUpload(k) }, t("upload")),
         d.files.length ? el("button", { text: t("clearList"), disabled: smpBusy || recActive(), onclick: () => { d.files = []; renderSamples(); } }) : "",
         kitTog, size, prog),
-      d.asKit ? "" : recRow(k),
-      d.asKit || !isSkipp() ? "" : el("div", { class: "head" }, el("span", { class: "dim", text: t("smpLib") }),
-        ...SMP_LIB.map((n) => el("button", { disabled: smpBusy || recActive(), onclick: () => smpLibrary(k, n) }, n))));
+      d.asKit ? "" : recRow(k));
     if (u.zones && u.mix && !d.asKit) blk.append(mixTable(k, u));   /* ((#21) the sounds on the device; (#35) DRUM's lanes have LANE MIX instead) */
     if (d.asKit) blk.append(...kitPanel(k, d, tooBig, prog));
     else if (d.files.length) {
@@ -6378,10 +6493,11 @@ async function smpInfo(d = dev) {
   d.smp = si;
 }
 
-async function smpUpload(k, prog) {
+/* from: a sound library's {name, zones(), after (how to play it)}; else the slot's draft */
+async function smpUpload(k, from = null) {
   const d = smpDraft[k];
   let built;
-  try { built = buildSlot(d.name, d.asKit ? kitZones(d.kit) : d.files.map((f) => ({ s: f.s, root: f.root, mix: f.mix || MIX0 }))); }
+  try { built = from ? buildSlot(from.name, from.zones()) : buildSlot(d.name, d.asKit ? kitZones(d.kit) : d.files.map((f) => ({ s: f.s, root: f.root, mix: f.mix || MIX0 }))); }
   catch (e) { sayK("smpFail", e.message); return; }
   if (!confirm(t("confirmUpload").replace("{n}", k + 1))) return;
   const { hdr, data } = built;
@@ -6389,7 +6505,7 @@ async function smpUpload(k, prog) {
   const releaseBusy = beginBusy();
   smpBusy = true;
   renderSamples();
-  prog = $("smpslots").querySelector(`[data-k="${k}"] progress[max="1"]`);
+  const prog = $("smpslots").querySelector(`[data-k="${k}"] progress[max="1"]`);
   prog.hidden = false;
   try {
     const t0 = performance.now();
@@ -6410,7 +6526,7 @@ async function smpUpload(k, prog) {
       if (m.rc === 1) throw new Error("mix rc 1");
       if (m.rc === 2 && mix.some((x) => x.join() !== MIX0.join())) note = " · " + t("smpMixTooLong");
     }
-    sayK("smpDone", `${k + 1}  ${((performance.now() - t0) / 1000).toFixed(1)} s${note}`);
+    sayK("smpDone", `${k + 1}  ${((performance.now() - t0) / 1000).toFixed(1)} s${note}${from ? " · " + from.after : ""}`);
   } catch (e) {
     if (e.message !== "closed") sayK("smpFail", e.message);
   } finally {
