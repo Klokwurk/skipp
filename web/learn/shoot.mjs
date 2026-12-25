@@ -75,26 +75,43 @@ const chapters = {
   async song() {
     const d = await unit();
     bass(d); d.tap("HOME"); d.tap("PLAY"); d.wait(900);
-    d.hold("ARP"); d.wait(400); d.shot("song/loop");
+    d.hold("OCTUP"); d.wait(700); d.shot("song/loop");
     d.key("G3"); d.wait(150); d.shot("song/vary");
-    d.free("ARP"); d.tap("SEQ"); d.turn("PRESETS", 4); d.turn("K1", 5); d.turn("PRESETS", 7); d.turn("K1", -3); settle(d);
+    d.free("OCTUP"); d.tap("SEQ"); d.turn("PRESETS", 4); d.turn("K1", 5); d.turn("PRESETS", 7); d.turn("K1", -3); settle(d);
     d.shot("song/change");
-    d.hold("ARP"); d.wait(300); d.key("A3"); d.wait(200); d.shot("song/more");
-    settle(d); d.key("F3"); d.wait(150); d.shot("song/switch");
-    d.free("ARP"); d.wait(2500);
+    d.hold("OCTUP"); d.wait(500); d.key("A3"); d.wait(200); d.shot("song/more"); d.free("OCTUP");
+    settle(d); d.hold("OCTUP"); d.wait(500); d.key("F3"); d.wait(150); d.shot("song/switch"); d.free("OCTUP"); d.wait(2500);
+    d.hold("OCTUP"); d.wait(500); for (const n of ["F3", "G3", "F3", "A3"]) { d.key(n); d.wait(120); } d.wait(200); d.shot("song/order");
+    d.free("OCTUP"); d.wait(2500); d.hold("OCTUP"); d.wait(500); d.key("F3"); d.free("OCTUP"); d.wait(2500);
     d.turn("SELECT", 4); d.wait(300); settle(d); d.shot("song/page");
-    d.turn("K1", 1); d.wait(300); d.hold("HOME"); d.wait(500); d.tap("OCTUP"); d.free("HOME"); d.wait(200); d.shot("song/new");
-    settle(d);
     d.turn("K4", 1); d.wait(250); d.shot("song/launch"); d.turn("K4", -1);
     d.turn("K1", -1); settle(d); d.turn("K3", 1); d.wait(250); d.shot("song/join");
     d.turn("K3", -1); settle(d);
-    d.turn("K1", 1); d.wait(300); d.hold("HOME"); d.wait(500); d.tap("EDIT"); d.free("HOME"); d.wait(200); d.shot("song/delete"); settle(d);
+    d.hold("OCTUP"); d.wait(500); d.key("B3"); d.wait(400); d.free("OCTUP"); d.wait(300); d.hold("OCTUP"); d.wait(500); d.key("F3"); d.wait(2600); d.hold("EDIT"); d.key("B3"); d.free("EDIT"); d.wait(150); d.shot("song/delete"); d.free("OCTUP"); settle(d);
     d.tap("PLAY"); d.wait(3500); d.tap("SAVE"); d.turn("SELECT", 1); settle(d); d.shot("song/kept");
+  },
+  async perform() {
+    const d = await unit();
+    bass(d); d.tap("HOME"); d.tap("PLAY"); d.wait(900);
+    d.hold("OCTUP"); d.wait(500); d.key("G3"); d.wait(300); d.free("OCTUP"); settle(d);
+    d.hold("ARP"); d.wait(700); d.shot("perform/layer"); d.free("ARP");
+    d.hold("OCTDN"); d.tap("ARP"); d.free("OCTDN"); d.wait(300); d.shot("perform/keep-open"); settle(d);
+    d.turn("SELECT", 1); d.wait(200); d.shot("perform/launch-point"); settle(d);
+    d.key("G#3"); d.wait(100); d.shot("perform/mutes"); d.wait(2600);
+    d.key("A#3"); d.wait(100); d.tap("OCTDN"); d.wait(100); d.shot("perform/cancel"); settle(d);
+    d.hold("SAVE"); d.key("F3"); d.wait(100); d.shot("perform/store"); d.free("SAVE"); settle(d); d.shot("perform/scenes");
+    d.key("G#3"); d.wait(2600); d.key("F3"); d.wait(100); d.shot("perform/recall"); d.wait(2600);
+    d.turn("K1", 14); d.wait(60); d.shot("perform/throws"); d.wait(4000);
+    d.tap("ARP"); d.wait(300); settle(d); d.shot("perform/close");
+  },
+  async find() {
+    const d = await unit();
+    d.hold("OCTDN"); d.wait(900); d.shot("find-your-way/shift");
   },
   async sampling() {
     const d = await unit();
     d.turn("ALGO", 4); d.wait(300); d.shot("sampling/track");
-    d.hold("HOME"); d.tap("OCTUP"); d.free("HOME"); d.wait(300);
+    d.hold("OCTDN"); d.tap("REC"); d.free("OCTDN"); d.wait(300);
     d.ex.shoot_usb(1); d.wait(300); d.shot("sampling/recorder");
     d.tap("REC"); feed(d, 900); d.shot("sampling/record");
     feed(d, 1090); d.tap("REC"); d.wait(500);
@@ -108,7 +125,7 @@ const chapters = {
     const img = fs.readFileSync(imgPath);
     new Uint8Array(d.ex.memory.buffer, d.ex.shoot_drive(), img.length).set(img);
     d.tap("OCTUP"); d.tap("OCTUP"); d.wait(300); d.shot("sampling/drive");
-    d.tap("HOME"); d.wait(300); d.hold("HOME"); d.tap("OCTUP"); d.free("HOME"); d.wait(300);
+    d.tap("HOME"); d.wait(300); d.hold("OCTDN"); d.tap("REC"); d.free("OCTDN"); d.wait(300);
     d.ex.shoot_plug(1); d.wait(500); d.shot("sampling/files");
     d.turn("PRESETS", 1); d.wait(200);
     d.tap("PLAY"); d.wait(1500); d.shot("sampling/loaded");
@@ -123,8 +140,8 @@ const chapters = {
     const d = await unit();
     bass(d);
     d.turn("PRESETS", 4); d.wait(200);
-    d.hold("HOME"); d.wait(500); d.turn("K2", -3); d.wait(200); d.shot("steps/skipp-size");
-    d.free("HOME"); d.turn("K2", 1); settle(d); d.shot("steps/skipp-fine");
+    d.hold("OCTDN"); d.wait(900); d.turn("K2", -3); d.wait(200); d.shot("steps/skipp-size");
+    d.free("OCTDN"); d.turn("K2", 1); settle(d); d.shot("steps/skipp-fine"); d.turn("PRESETS", -4); d.wait(200); d.hold("OCTDN"); d.wait(500); d.turn("PRESETS", 15); d.tap("ENV"); d.wait(100); d.shot("steps/clear");
   },
 };
 for (const [name, run] of Object.entries(chapters)) if (!only || only === name) await run();
