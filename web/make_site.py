@@ -10,6 +10,7 @@
   webapp/editor/index.html    editor.html (+ its fonts, conv/, and felucca_cast.wasm, the Screen tab's copy)
   learn/                      Learn Skipp, the manual in chapters
   try/                        the browser emulator (build/emu from web/emu/build.sh, EMU_PREVIEW=0)
+  library/index.json, ID/     the sound libraries (assets/library, tools/check_library.py)
   library/                    the loops that are not in the firmware (assets/breaks), their attribution, and a zip
   manifest.webmanifest, sw.js the site kept for use without a connection (web/site)
   panel.js, fonts/            the panel's drawing and the fonts the Learn page shares, at the paths it has in web/
@@ -132,6 +133,14 @@ def main(pkg, version, out, tested=False):
     with zipfile.ZipFile(lib / "skipp-library.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for f in ("BREAK.wav", "FUNK.wav", "ATTRIBUTION.txt"):
             z.write(lib / f, f)
+    sys.path.insert(0, str(HERE.parent / "tools"))
+    from check_library import ROOT, check_all        # the sound libraries the editor's Samples tab offers
+    libs, faults = check_all()
+    if faults:
+        raise SystemExit("assets/library: " + "; ".join(faults))
+    for m in libs:
+        shutil.copytree(ROOT / m["id"], lib / m["id"], ignore=shutil.ignore_patterns("library.json"))
+    (lib / "index.json").write_text(json.dumps({"format": "skipp-library", "version": 1, "libraries": libs}), encoding="utf-8")
     for f in (HERE / "site").iterdir():
         if f.is_file():
             shutil.copy(f, out / f.name)

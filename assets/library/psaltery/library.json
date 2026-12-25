@@ -1,0 +1,32 @@
+{
+ "id": "psaltery",
+ "name": "PSALTERY",
+ "title": "Plucked psaltery",
+ "about": "Thin bright strings, good for arpeggios.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "070.wav",
+   "root": 70
+  },
+  {
+   "file": "074.wav",
+   "root": 74
+  },
+  {
+   "file": "078.wav",
+   "root": 78
+  },
+  {
+   "file": "082.wav",
+   "root": 82
+  },
+  {
+   "file": "086.wav",
+   "root": 86
+  }
+ ]
+}

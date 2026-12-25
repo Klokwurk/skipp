@@ -11,7 +11,7 @@
 // - fm1ota.js: a full install and an unplug during the write against a simulated FM-1
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import vm from "node:vm";
@@ -2112,6 +2112,18 @@ function samplesMatch() {
        pk(zs[0].s) === 30000 && Math.abs(pk(zs[1].s) - 15000) <= 2 && Math.abs(pk(zs[2].s) - 15000) <= 2 && zs[2].s.length === 2000 &&
        slot.map((z) => `${z.lo}-${z.hi}`).join() === "36-36,37-37,42-42",
       "samples: (#35) a drum kit: each lane's file on its note only, one gain (levels kept, times the lane's level)");
+    /* (Skipp) every sound library (assets/library) fits a slot, as the Samples tab builds it */
+    const libs = join(HERE, "../assets/library");
+    for (const id of readdirSync(libs)) {
+      const m = JSON.parse(readFileSync(join(libs, id, "library.json"), "utf8"));
+      const fs = m.files.map((f) => { const w = E.parseWav(new Uint8Array(readFileSync(join(libs, id, f.file))).buffer);
+        return { ...f, sr: w.sr, raw: w.x, a: 0, b: w.x.length, lvl: 1, s: E.takeSample(w.x, 0, w.x.length) }; });
+      const z = m.kind === "kit" ? E.kitZones(E.LANES.map((n) => fs.find((f) => f.lane === n) || null))
+        : fs.map((f) => ({ s: f.s, root: f.root }));
+      const b = E.buildSlot(m.name, z);
+      ok(fs.every((f) => f.sr === E.SMP.RATE) && b.zones.length === m.files.length && b.data.length <= E.SMP.MAX_DATA
+        && (m.kind !== "kit" || b.zones.every((x) => x.lo === x.root && x.hi === x.root)), `samples: the library ${m.name} fits a slot`);
+    }
   }
 
   /* the trimming view: zoom at the pointer, at least 256 samples, inside the input; pan; out to all */

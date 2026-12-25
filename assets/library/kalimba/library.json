@@ -1,0 +1,32 @@
+{
+ "id": "kalimba",
+ "name": "KALIMBA",
+ "title": "Kalimba from Tanzania",
+ "about": "Soft metal tines, a little buzz.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "049.wav",
+   "root": 49
+  },
+  {
+   "file": "058.wav",
+   "root": 58
+  },
+  {
+   "file": "065.wav",
+   "root": 65
+  },
+  {
+   "file": "073.wav",
+   "root": 73
+  },
+  {
+   "file": "082.wav",
+   "root": 82
+  }
+ ]
+}

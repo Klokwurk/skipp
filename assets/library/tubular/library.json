@@ -1,0 +1,24 @@
+{
+ "id": "tubular",
+ "name": "TUBULAR",
+ "title": "Tubular bells",
+ "about": "Big orchestral chimes with a long tail.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "060.wav",
+   "root": 60
+  },
+  {
+   "file": "068.wav",
+   "root": 68
+  },
+  {
+   "file": "076.wav",
+   "root": 76
+  }
+ ]
+}

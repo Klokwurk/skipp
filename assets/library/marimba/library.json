@@ -1,0 +1,40 @@
+{
+ "id": "marimba",
+ "name": "MARIMBA",
+ "title": "Marimba",
+ "about": "Short wooden notes for busy patterns.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "041.wav",
+   "root": 41
+  },
+  {
+   "file": "048.wav",
+   "root": 48
+  },
+  {
+   "file": "059.wav",
+   "root": 59
+  },
+  {
+   "file": "065.wav",
+   "root": 65
+  },
+  {
+   "file": "072.wav",
+   "root": 72
+  },
+  {
+   "file": "083.wav",
+   "root": 83
+  },
+  {
+   "file": "089.wav",
+   "root": 89
+  }
+ ]
+}

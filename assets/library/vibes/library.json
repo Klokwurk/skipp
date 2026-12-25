@@ -1,0 +1,36 @@
+{
+ "id": "vibes",
+ "name": "VIBES",
+ "title": "Vibraphone",
+ "about": "Soft mallets, warm and round.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "053.wav",
+   "root": 53
+  },
+  {
+   "file": "060.wav",
+   "root": 60
+  },
+  {
+   "file": "067.wav",
+   "root": 67
+  },
+  {
+   "file": "074.wav",
+   "root": 74
+  },
+  {
+   "file": "081.wav",
+   "root": 81
+  },
+  {
+   "file": "088.wav",
+   "root": 88
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "id": "balafon",
+ "name": "BALAFON",
+ "title": "Balafon",
+ "about": "West African gourd xylophone, dry and woody.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "065.wav",
+   "root": 65
+  },
+  {
+   "file": "072.wav",
+   "root": 72
+  },
+  {
+   "file": "077.wav",
+   "root": 77
+  },
+  {
+   "file": "084.wav",
+   "root": 84
+  },
+  {
+   "file": "089.wav",
+   "root": 89
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "id": "break",
+ "name": "BREAK",
+ "title": "Breakbeat loop",
+ "about": "One bar at 120 BPM. SLICE's BREAK sounds play it.",
+ "author": "Skiff",
+ "license": "GPL-3.0-only",
+ "source": "https://github.com/illuminus5/skiff",
+ "kind": "loop",
+ "files": [
+  {
+   "file": "break.wav"
+  }
+ ]
+}

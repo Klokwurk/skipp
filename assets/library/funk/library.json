@@ -1,0 +1,15 @@
+{
+ "id": "funk",
+ "name": "FUNK",
+ "title": "Funk loop",
+ "about": "Two beats at 86 BPM. SLICE's FUNK sounds play it.",
+ "author": "Skiff",
+ "license": "GPL-3.0-only",
+ "source": "https://github.com/illuminus5/skiff",
+ "kind": "loop",
+ "files": [
+  {
+   "file": "funk.wav"
+  }
+ ]
+}

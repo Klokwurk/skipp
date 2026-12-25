@@ -1,0 +1,36 @@
+{
+ "id": "harp",
+ "name": "HARP",
+ "title": "Concert harp",
+ "about": "Plucked strings with a long ring.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "035.wav",
+   "root": 35
+  },
+  {
+   "file": "041.wav",
+   "root": 41
+  },
+  {
+   "file": "059.wav",
+   "root": 59
+  },
+  {
+   "file": "062.wav",
+   "root": 62
+  },
+  {
+   "file": "079.wav",
+   "root": 79
+  },
+  {
+   "file": "086.wav",
+   "root": 86
+  }
+ ]
+}

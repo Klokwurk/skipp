@@ -1,0 +1,32 @@
+{
+ "id": "upbass",
+ "name": "UPBASS",
+ "title": "Upright bass",
+ "about": "Plucked double bass for bass lines.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VSCO-2-CE",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "028.wav",
+   "root": 28
+  },
+  {
+   "file": "034.wav",
+   "root": 34
+  },
+  {
+   "file": "038.wav",
+   "root": 38
+  },
+  {
+   "file": "045.wav",
+   "root": 45
+  },
+  {
+   "file": "052.wav",
+   "root": 52
+  }
+ ]
+}

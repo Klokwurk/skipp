@@ -1,0 +1,28 @@
+{
+ "id": "pizz",
+ "name": "PIZZ",
+ "title": "Plucked violins",
+ "about": "A violin section, short and bouncy.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VSCO-2-CE",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "057.wav",
+   "root": 57
+  },
+  {
+   "file": "059.wav",
+   "root": 59
+  },
+  {
+   "file": "069.wav",
+   "root": 69
+  },
+  {
+   "file": "083.wav",
+   "root": 83
+  }
+ ]
+}

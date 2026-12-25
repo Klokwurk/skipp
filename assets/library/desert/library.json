@@ -1,0 +1,44 @@
+{
+ "id": "desert",
+ "name": "DESERT",
+ "title": "Desert",
+ "about": "Frame drums and darbuka with cabasa and triangle.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "kit",
+ "files": [
+  {
+   "file": "kick.wav",
+   "lane": "KICK"
+  },
+  {
+   "file": "snare.wav",
+   "lane": "SNARE"
+  },
+  {
+   "file": "clap.wav",
+   "lane": "CLAP"
+  },
+  {
+   "file": "hatcl.wav",
+   "lane": "HATCL"
+  },
+  {
+   "file": "hatop.wav",
+   "lane": "HATOP"
+  },
+  {
+   "file": "tom.wav",
+   "lane": "TOM"
+  },
+  {
+   "file": "rim.wav",
+   "lane": "RIM"
+  },
+  {
+   "file": "bell.wav",
+   "lane": "BELL"
+  }
+ ]
+}

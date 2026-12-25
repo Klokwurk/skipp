@@ -1,0 +1,36 @@
+{
+ "id": "upright",
+ "name": "UPRIGHT",
+ "title": "Old upright piano",
+ "about": "A Knight upright, plainer than the built-in piano.",
+ "author": "Versilian Studios",
+ "license": "CC0-1.0",
+ "source": "https://github.com/sgossner/VCSL",
+ "kind": "keys",
+ "files": [
+  {
+   "file": "029.wav",
+   "root": 29
+  },
+  {
+   "file": "041.wav",
+   "root": 41
+  },
+  {
+   "file": "053.wav",
+   "root": 53
+  },
+  {
+   "file": "065.wav",
+   "root": 65
+  },
+  {
+   "file": "077.wav",
+   "root": 77
+  },
+  {
+   "file": "089.wav",
+   "root": 89
+  }
+ ]
+}
