@@ -112,6 +112,12 @@ const chapters = {
     d.turn("PRESETS", 1); d.wait(200);
     d.tap("PLAY"); d.wait(1500); d.shot("sampling/loaded");
   },
+  async settings() {
+    const d = await unit();
+    d.hold("HOME"); d.wait(800); d.free("HOME"); d.wait(300);
+    d.turn("K1", 3); d.wait(300); d.shot("settings/theme");
+    d.turn("K1", 1); d.wait(300); d.tap("HOME"); d.tap("HOME"); d.tap("PLAY"); d.wait(900); settle(d); d.shot("settings/every-screen");
+  },
   async steps() {
     const d = await unit();
     bass(d);

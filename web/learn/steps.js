@@ -133,8 +133,6 @@ const LEARN = {"chapters": {"first-beat":{"dur":146.5,"poster":true},"find-your-
   "engines/fm6": {"t":43,"ctrl":{"EDIT":"press","KNOB3":"turn"}},
   "engines/kit": {"t":52,"ctrl":{"ALGORITHM":"turn","KNOB1":"turn"}},
   "engines/lanes": {"t":59.5,"ctrl":{"EDIT":"press","KNOB3":"turn","KNOB4":"turn"}},
-  "engines/drum-x": {"t":72,"ctrl":{"EDIT":"hold","KEY23":"press"}},
-  "engines/sound": {"t":79,"ctrl":{"EDIT":"press","KNOB1":"turn"}},
   "engines/slice": {"t":88,"ctrl":{"ALGORITHM":"turn","EDIT":"hold","KEY19":"press","KEY0":"press","KEY1":"press","KEY2":"press","KEY3":"press","KEY4":"press","KEY5":"press","KEY6":"press","KEY7":"press"}},
   "engines/slices": {"t":101,"ctrl":{"EDIT":"press","KNOB1":"turn"}},
   "engines/sources": {"t":110,"ctrl":{"SELECT":"turn","KNOB1":"turn","KEY0":"press","KEY1":"press","KEY2":"press","KEY3":"press","KEY4":"press","KEY5":"press","KEY6":"press","KEY7":"press"}},

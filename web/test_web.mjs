@@ -59,7 +59,7 @@ const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, songReply, req, Link, parseWav, resample, normalize, takeSample, kitZones, LANES, portPairs, apcPorts, apcAction, apcLeds, apcNear, APC, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, bankPlan, capturePatch, auditionPatch, lightRefuses, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, TC_NAMES, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6, enumShown, F,
-   FM4, fromDigital, fromPerc, DRUM_KIT_E, DX_KIT_DEF, DX_KITS, DRUMX_PKIT,
+   FM4, fromDigital, fromPerc, DRUM_KIT_E,
    PAL_BUILTIN, PAL_ROLES, colorWarnings, customTokens, hex565, from565hex, mix565, luma565,
    MENU: typeof MENU === "undefined" ? null : MENU, MENU_TABS: typeof MENU_TABS === "undefined" ? null : MENU_TABS,
    readDeviceMenu: typeof readDeviceMenu === "undefined" ? null : readDeviceMenu,
@@ -73,7 +73,7 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  ok(info.nengines === 15 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "SLICE" && info.engines[14] === "DRUM-X"
+  ok(info.nengines === 15 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "SLICE" && info.engines[14] === "-"
  && info.engines[5] === "VOICE" && info.engines[6] === "TRIO" && info.engines[7] === "WHEEL" && info.engines[8] === "GRAIN" && info.engines[9] === "PHYS" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 148 && info.pe0 === 140 && info.engines[4] === "SAMPLE",
     "editor: INFO ((2.5) P_COUNT 148, P_E0 140 from its wide-ids tag)");
   {
@@ -205,11 +205,11 @@ async function editorMock() {
   const names = [];
   for (let e = 0; e < info.nengines; e++) names.push(E.parse[E.CMD.NAMES](await rq(E.req.names(e))).names);
   let prefs = await E.readDevicePreferences(rq, info, names);
-  ok(info.uiCaps === 25 && prefs.palettes.length === 6 && prefs.palettes[0] === "SKIPP" && prefs.palettes[1] === "HI-CON" && prefs.palettes[2] === "PAPER" && prefs.palettes[3] === "CRYPT" && prefs.palettes[4] === "NEON" && prefs.palettes[5] === "QUARK",
+  ok(info.uiCaps === 25 && prefs.palettes.join() === "SKIPP,HI-CON,PAPER,SAPPHIRE,REEF,PIRATE,KELP,DUSK",
      "editor: preference capabilities (palette, favorites, (#27) COLORS) and palette names");
   const pal = E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 2)));
   ok(pal.rc === 0 && pal.palette === 2, "editor: display preference 0 (palette) round trip");
-  ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 6))).rc === 1, "editor: out-of-range palette refused");   /* (5: QUARK) */
+  ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 8))).rc === 1, "editor: out-of-range palette refused");   /* (7: DUSK) */
   ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(1, 1))).rc === 2, "editor: the retired font weight answers not supported");
   ok(E.parse[E.CMD.FAV_SET](await rq(E.req.favSet(info.nengines, 31, true))).rc === 1, "editor: empty user slot cannot be favorited");
   await rq(E.req.favSet(0, 0, true));
@@ -229,18 +229,18 @@ async function editorMock() {
   await rq(E.req.upErase(31));
   prefs = await E.readDevicePreferences(rq, info, names, prefs);
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
-  {   /* the lists in the device's order (engines.c ENGINE_ORDER): FM6 second, DRUM then (Skiff) DRUM-X last, "-" never;
+  {   /* the lists in the device's order (engines.c ENGINE_ORDER): FM6 second, DRUM last, "-" never;
          the numbers stay */
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "ANALOG,FM6,PHASE,LOFI,SAMPLE,VOICE,TRIO,WHEEL,GRAIN,PHYS,NOISE,SLICE,DRUM,DRUM-X" &&
-       E.engineOrder(info.engines)[1] === 12 && E.engineOrder(info.engines)[12] === 10 && E.engineOrder(info.engines)[13] === 14,
-       "editor: engines listed FM6 second, DRUM then DRUM-X last (indices kept)");
+    ok(shown.join() === "ANALOG,FM6,PHASE,LOFI,SAMPLE,VOICE,TRIO,WHEEL,GRAIN,PHYS,NOISE,SLICE,DRUM" &&
+       E.engineOrder(info.engines)[1] === 12 && E.engineOrder(info.engines)[12] === 10,
+       "editor: engines listed FM6 second, DRUM last (indices kept)");
     ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "0,4,3,1", "editor: an unknown engine follows the known ones");
     m.state.favorites[10][0] = m.state.favorites[12][0] = true;
     await rq(E.req.uiSet(3, 0));
     prefs = await E.readDevicePreferences(rq, info, names, prefs);
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
-    ok(eng[0] === 0 && eng[1] === 12 && eng[eng.length - 2] === 10 && eng[eng.length - 1] === 14,
+    ok(eng[0] === 0 && eng[1] === 12 && eng[eng.length - 1] === 10,
        "editor: device presets in the device's engine order");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
@@ -255,28 +255,28 @@ async function editorMock() {
        "editor: COLORS op 0 shows a set in a look, stores nothing");
     c = E.parse[E.CMD.COLORS](await rq(E.req.colors(1, 4, set)));
     ok(c.rc === 0 && c.stored && c.active && c.look === 4 && c.c.join() === set.join() && m.state.palette === 4,
-       "editor: COLORS op 1 stores the set and uses it, in its look (NEON)");
+       "editor: COLORS op 1 stores the set and uses it, in its look (REEF)");
     let pr = await E.readDevicePreferences(rq, info, names, prefs, true);
-    ok(pr.palettes.length === 7 && pr.palettes[6] === "CUSTOM" && pr.state.palette === 6 && pr.colors.stored && pr.colors.look === 4,
+    ok(pr.palettes.length === 9 && pr.palettes[8] === "CUSTOM" && pr.state.palette === 8 && pr.colors.stored && pr.colors.look === 4,
        "editor: THEME CUSTOM listed last, in use after a store");
     await rq(E.req.uiSet(0, 1));
     pr = await E.readDevicePreferences(rq, info, names, pr);
-    ok(pr.state.palette === 1 && pr.palettes.length === 7 && pr.colors.stored && !pr.colors.active,
+    ok(pr.state.palette === 1 && pr.palettes.length === 9 && pr.colors.stored && !pr.colors.active,
        "editor: another THEME keeps the set (CUSTOM still listed)");
-    ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 6))).palette === 6 && m.state.palette === 4,
-       "editor: UI_SET 6 is CUSTOM again, in its look");
+    ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 8))).palette === 8 && m.state.palette === 4,
+       "editor: UI_SET 8 is CUSTOM again, in its look");
     const long = E.req.colors(1, 0, set);
     long[1].push(0);                                        /* (a byte more) */
     ok(E.req.colors(1, 0, set)[1].length === 28 && E.parse[E.CMD.COLORS](await rq([E.CMD.COLORS, [1, 0, 3]])).rc === 1 &&
-       E.parse[E.CMD.COLORS](await rq(E.req.colors(1, 6, set))).rc === 1 &&
+       E.parse[E.CMD.COLORS](await rq(E.req.colors(1, 8, set))).rc === 1 &&
        E.parse[E.CMD.COLORS](await rq(long)).rc === 1 &&
        E.parse[E.CMD.COLORS](await rq([E.CMD.COLORS, [2, 0]])).rc === 1 && m.state.custom.flags === 3,
        "editor: a short or long COLORS, a look past the themes, op 2 with a byte more: rc 1, the set kept");
     c = E.parse[E.CMD.COLORS](await rq(E.req.colors(2)));
     pr = await E.readDevicePreferences(rq, info, names, pr, true);
-    ok(c.rc === 0 && !c.stored && pr.palettes.length === 6 && pr.state.palette === 4,
+    ok(c.rc === 0 && !c.stored && pr.palettes.length === 8 && pr.state.palette === 4,
        "editor: COLORS op 2 removes the set: CUSTOM gone, THEME the look's own");
-    ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 6))).rc === 1, "editor: no set, no CUSTOM (UI_SET 6: rc 1)");
+    ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 8))).rc === 1, "editor: no set, no CUSTOM (UI_SET 8: rc 1)");
     await rq(E.req.uiSet(0, prefs.state.palette));
     /* each theme's colours to start from == the firmware's: tools/gen_ui_palettes.py's own output, made here (a build/gen is only
        as new as the last build in its tree; an old one failed this check on a clean checkout) */
@@ -304,11 +304,11 @@ async function editorMock() {
   }
   if (!E.readDeviceMenu) console.log(`${"editor: MENU settings (this editor has none)".padEnd(64)} skip`);
   else {   /* the MENU settings (1.0.4): INFO 4E 01 count, MENU_DESC (72), MENU_SET (73) */
-    ok(info.menuCount === 19 && info.menuCount === E.MENU.length,
-       "editor: INFO advertises the MENU settings (4E 01 19: Skiff's; STYLE and FX LATCH gone, (#27) PLAYHEAD, (2.0) RETURN, (2.5) KEEP SENDS)");
+    ok(info.menuCount === 18 && info.menuCount === E.MENU.length,
+       "editor: INFO advertises the MENU settings (4E 01 18: Skiff's; STYLE, FX LATCH and PLAYHEAD gone, (2.0) RETURN, (2.5) KEEP SENDS)");
     const items = await E.readDeviceMenu(rq, info);
     const byName = (n) => items.find((d) => d.name === n);
-    ok(items.length === 19 && items.map((d) => d.id).join() === E.MENU.map((x) => x.id).join() &&
+    ok(items.length === 18 && items.map((d) => d.id).join() === E.MENU.map((x) => x.id).join() &&
        items.map((d) => d.name).join() === E.MENU.map((x) => x.name).join() &&
        items.every((d) => d.kind === 0 && d.min === 0 && d.names.length === d.max - d.min + 1) &&
        items[0].name === "THEME" && eq(items[0].names, prefs.palettes) && items[0].value === m.state.palette &&
@@ -317,14 +317,14 @@ async function editorMock() {
        "editor: MENU_DESC lists every setting, its value names and value");
     ok(items.every((d, i) => d.tab === E.MENU[i].tab && d.tabName === E.MENU_TABS[d.tab]),
        "editor: MENU_DESC gives each setting's tab on the device, after its names");
-    ok(E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(19))).id === 127, "editor: MENU_DESC past the list answers id 127");
+    ok(E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(18))).id === 127, "editor: MENU_DESC past the list answers id 127");
     let r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(4, 3)));
     ok(r.rc === 0 && r.id === 4 && r.value === 3 && E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(3))).value === 3,
        "editor: MENU_SET round trip (LEDS INV)");
     const pal = m.state.palette;
     r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(0, 50)));
-    ok(r.rc === 0 && r.value === 5 && E.parse[E.CMD.UI_STATE](await rq(E.req.uiState())).palette === 5,
-       "editor: MENU_SET clamps (THEME 50 -> 5, QUARK), the same setting as UI_SET 0");
+    ok(r.rc === 0 && r.value === 7 && E.parse[E.CMD.UI_STATE](await rq(E.req.uiState())).palette === 7,
+       "editor: MENU_SET clamps (THEME 50 -> 7, DUSK), the same setting as UI_SET 0");
     r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(17, 9)));
     ok(r.rc === 0 && r.id === 17 && r.value === 4, "editor: MENU_SET clamps (SCREEN OFF 9 -> 60 MIN)");
     await rq(E.req.menuSet(17, 3));
@@ -521,9 +521,6 @@ function mockTables() {
   cmp("FM6 patches (init, factory, bank size)", T.FM6, fw.FM6);
   cmp("DRUM grid: the lanes' GM notes", [...E.LANE_NOTE], fw.LANE_NOTE);
   cmp("DRUM grid: the lane of GM 35..81", E.LANE_OF, fw.LANE_OF);
-  cmp("DRUM-X factory kit", E.DX_KIT_DEF, fw.DX_KIT);
-  cmp("DRUM-X preset kits (phase 9)", E.DX_KITS, fw.DX_KITS);
-  cmp("DRUM-X preset -> kit", E.DRUMX_PKIT, fw.DRUMX_PKIT);
   const mj = join(DESC, "../menu.json");
   if (E.MENU && existsSync(mj)) {                   /* the MENU settings: tests/editor_test.c's MENU_DESC replies */
     const fm = JSON.parse(readFileSync(mj, "utf8"));
@@ -1019,35 +1016,13 @@ async function editorStepTies() {
   o.done();
 }
 
-/* (Skiff W3) the DRUM-X kit (INFO 4B 01 08 after the step extras): KIT_GET reads a lane, KIT_PUT sets one, whole */
-async function editorKit() {
-  const C = E.CMD;
-  const { rq, done } = attachMock({});
-  const info = E.parse[C.INFO](await rq(E.req.info()));
-  ok(info.kitLanes === 8 && info.stepx === E.TC_NAMES.length, "kit: INFO 4B 01 08 after the step extras");
-  let k = E.parse[C.KIT_GET](await rq(E.req.kitGet(6)));
-  ok(k.lane === 6 && k.wave === 3 && k.filt === 2 && k.snap && k.pmod === 0 && !k.drive && k.a.join() === "63,10,14,16,46" &&
-     k.b.join() === "70,24,20,30,60", "kit: KIT_GET reads the factory RIM (BELL, HP, SNAP)");
-  const x = { lane: 2, wave: 3, filt: 1, snap: true, pmod: 2, drive: true, a: [10, 20, 30, 40, 50], b: [60, 70, 80, 90, 127] };
-  ok(E.req.kitPut(x)[1].join() === "2,3,1,1,2,1,10,20,30,40,50,60,70,80,90,127", "kit: KIT_PUT sends the lane and its 15 values");
-  k = E.parse[C.KIT_PUT](await rq(E.req.kitPut(x)));
-  ok(JSON.stringify(k) === JSON.stringify(x), "kit: KIT_PUT replies with the lane as set");
-  k = E.parse[C.KIT_GET](await rq(E.req.kitGet(2)));
-  ok(JSON.stringify(k) === JSON.stringify(x) && E.parse[C.KIT_GET](await rq(E.req.kitGet(3))).wave === 2,
-     "kit: KIT_GET reads it back, the other lanes as they were");
-  done();
-  const o = attachMock({ noKit: true });
-  ok(!E.parse[C.INFO](await o.rq(E.req.info())).kitLanes, "kit: firmware without it (no 4B): the editor shows none");
-  o.done();
-}
-
-/* (Skiff W3) TRANSPORT (INFO 57 01 03 after the kit): PLAY, STOP, REC as the device's button; PROJ_NAME: the names,
+/* (Skiff W3) TRANSPORT (INFO 57 01 03 after the step extras): PLAY, STOP, REC as the device's button; PROJ_NAME: the names,
    SAVE AS (upper case), changed since, RENAME (the music's too), an empty slot refused */
 async function editorTransportNames() {
   const C = E.CMD;
   const { rq, done } = attachMock({});
   const info = E.parse[C.INFO](await rq(E.req.info()));
-  ok((info.skiff & 3) === 3 && info.kitLanes === 8, "transport: INFO 57 01 caps (TRANSPORT, PROJ_NAME) after the kit");
+  ok((info.skiff & 3) === 3, "transport: INFO 57 01 caps (TRANSPORT, PROJ_NAME) after the step extras");
   let x = E.parse[C.TRANSPORT](await rq(E.req.transport()));
   ok(!x.playing && !x.rec && !x.pending, "transport: the state (stopped, none armed)");
   ok(E.parse[C.TRANSPORT](await rq(E.req.transport(1))).playing && !E.parse[C.TRANSPORT](await rq(E.req.transport(2))).playing,
@@ -1401,7 +1376,7 @@ async function preferenceReplies() {
 const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
 const NOT_HERE = (eng) => new Set([8,                                     /* ENV DEST's FX: nothing reads it */
   ...(eng === "DIGITAL" ? [] : range(61, 81)),                            /* the FM operator ENVs: DIGITAL's (retired) */
-  ...(["DRUM", "DRUM-X"].includes(eng) ? [] : [...range(83, 91), ...range(127, 135)]),   /* the lanes' levels, pans */
+  ...(eng === "DRUM" ? [] : [...range(83, 91), ...range(127, 135)]),   /* the lanes' levels, pans */
   ...(eng === "DRUM" ? [] : range(101, 117))]);                           /* the lanes' tunes, decays: DRUM's */
 function layoutCover(info, pdesc, gdesc, eng, layout = E.LAYOUT(info.pe0, eng)) {   /* [what is wrong] */
   const n = new Map(), mark = (s, id) => n.set(s + ":" + id, (n.get(s + ":" + id) || 0) + 1), bad = [];
@@ -1435,12 +1410,12 @@ async function soundLayout() {
        `Sound: ${what} (P_COUNT 148, P_E0 140, G_COUNT 28): the grouped layout, not the plain list's note`);
     const engs = info.engines.filter((e) => e && e !== "-"), bad = engs.flatMap((e) => layoutCover(info, pdesc, gdesc, e));
     bad.slice(0, 8).forEach((b) => console.log("  " + b));
-    ok(engs.length >= 14 && !bad.length, `Sound: ${what}: every value each of ${engs.length} engines uses, exactly once`);
+    ok(engs.length >= 13 && !bad.length, `Sound: ${what}: every value each of ${engs.length} engines uses, exactly once`);
     const cut = E.LAYOUT(info.pe0, "ANALOG").map((g) => g.pages ?   /* (mutation: CHORUS's send out of FX) */
       { ...g, pages: g.pages.map(([t, s, ids]) => [t, s, t === "FX" ? ids.filter((id) => id !== 34) : ids]) } : g);
     ok(layoutCover(info, pdesc, gdesc, "ANALOG", cut).some((b) => / track 34 /.test(b)),
        `Sound: ${what}: mutation, a value taken out of the groups, fails`);
-    /* DRUM's PAN, TUNE, DECAY pages and DRUM-X's PAN pages: each lane's row by its drum, the LANES row's own label */
+    /* DRUM's PAN, TUNE, DECAY pages: each lane's row by its drum, the LANES row's own label */
     const drums = E.P_LANES.map((i) => pdesc[i].label);
     const lanes = (eng, label = E.rowLabel) => {        /* [what is wrong, the pages seen] */
       const bad = [], seen = [];
@@ -1453,13 +1428,13 @@ async function soundLayout() {
       }
       return { bad, seen };
     };
-    const dr = lanes("DRUM"), dx = lanes("DRUM-X");
-    [...dr.bad, ...dx.bad].forEach((b) => console.log("  " + b));
-    ok(drums.join() === "KICK,SNARE,CLAP,CL HAT,OP HAT,TOM,RIM,BELL" && !dr.bad.length && !dx.bad.length &&
-       dr.seen.join() === "PAN,PAN 2,TUNE,TUNE 2,DECAY,DECAY 2" && dx.seen.join() === "PAN,PAN 2",
-       `Sound: ${what}: DRUM's PAN, TUNE, DECAY pages, DRUM-X's PAN pages: each row its drum (KICK .. BELL), eight different`);
+    const dr = lanes("DRUM");
+    dr.bad.forEach((b) => console.log("  " + b));
+    ok(drums.join() === "KICK,SNARE,CLAP,CL HAT,OP HAT,TOM,RIM,BELL" && !dr.bad.length &&
+       dr.seen.join() === "PAN,PAN 2,TUNE,TUNE 2,DECAY,DECAY 2",
+       `Sound: ${what}: DRUM's PAN, TUNE, DECAY pages: each row its drum (KICK .. BELL), eight different`);
     const plain = (p, pe0, id) => (id === 130 ? p[id].label : E.rowLabel(p, pe0, id));   /* (mutation: CL HAT's PAN plain) */
-    ok(lanes("DRUM", plain).bad.length && lanes("DRUM-X", plain).bad.length,
+    ok(lanes("DRUM", plain).bad.length,
        `Sound: ${what}: mutation, one lane row back to its plain label (PAN), fails`);
   }
   ok(E.rowLabel({ 101: { label: "WAVE" }, 83: { label: "KICK" } }, 101, 101) === "WAVE",
@@ -2525,7 +2500,6 @@ await editorGrid();
 await editorRatchet();
 await editorStepExtras();
 await editorStepTies();
-await editorKit();
 await editorTransportNames();
 await editorLists();
 await editorSong2();

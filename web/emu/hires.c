@@ -13,8 +13,7 @@
  *     panel pixel), so the whole screen can be drawn again at another size without the firmware drawing anything;
  *   - a piece is drawn at s: rectangles as they are, a slanted line as a line of the same width, text and icons from
  *     their outlines (build/gen/ui_outlines.h, tools/gen_outlines.py) at the glyph's true pen position, a knob's ring
- *     as a ring. A bitmap without an outline (the pixel faces of THEME CRYPT and NEON, and (2.8) those themes' icons,
- *     a sprite) keeps its pixels: the ones it changed, as rectangles.
+ *     as a ring. A bitmap without an outline (a sprite) keeps its pixels: the ones it changed, as rectangles.
  * The 240 x 240 picture is untouched by all of this: it stays what the unit shows, pixel for pixel, and the cast's
  * frame check (cast.c cast_px) is still made on it. Layout is the firmware's: where a text starts, its advances and
  * kerning come from the same tables, so nothing moves; only the shapes are finer.
@@ -111,21 +110,19 @@ static void hi_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, 
     hi_push(1);
 }
 /* cv_line_t: thick lines one below the other, a curve's chord. Here one stroke of that width down their middle, so a
- * curve is as wide where it climbs as where it runs flat; NEON's glow (gfx.c): a wider one under it, on the
- * background only */
+ * curve is as wide where it climbs as where it runs flat */
 static void hi_stroke(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t thick)
 {
-    int32_t *q, pass;
-    for (pass = ux.neon && thick >= 2 ? 0 : 1; pass < 2 && !hi_mute; pass++) {
-        if (!(q = hi_put(9)))
-            break;
+    int32_t *q = hi_mute ? 0 : hi_put(9);
+    if (q) {
         q[0] = HO_LINE, q[1] = 2 * x0 + 1, q[2] = 2 * (y0 + cv_oy) + thick, q[3] = 2 * x1 + 1, q[4] = 2 * (y1 + cv_oy) + thick;
-        q[5] = pass ? thick : thick + 2, q[6] = pass ? c : ux_mix(c, cv_bg, 62), q[7] = !pass, q[8] = cv_bg;
+        q[5] = thick, q[6] = c, q[7] = 0, q[8] = cv_bg;
     }
     hi_push(1);
 }
 
-/* text_run: a glyph of one of Barlow's faces (the pixel faces have no outline: their bitmaps' pixels). One with
+static const aafont_t *const HI_FACE[4] = {&AF_S, &AF_M, &AF_L, &AF_V};   /* (OL_TEXT's order) */
+/* text_run: a glyph of one of Barlow's faces. One with
  * phases sits at its true pen; a figure or a point (one phase) at the rounded pen, where the firmware puts it, so a
  * number drawn a character at a time (the rolling digits) stays in one piece */
 static void hi_glyph(const void *fv, uint32_t ch, int32_t x, int32_t pen, int32_t pos, int32_t y, const uint16_t *rv)
@@ -134,7 +131,7 @@ static void hi_glyph(const void *fv, uint32_t ch, int32_t x, int32_t pen, int32_
     const aag_t *g;
     uint32_t k, gi;
     int32_t *q;
-    for (k = 0; k < 4u && UF_FACE[0][k] != f; k++)
+    for (k = 0; k < 4u && HI_FACE[k] != f; k++)
         ;
     if (!rv || hi_mute || k == 4u || (gi = glyph(f, ch) >> f->psh) >= OL_TEXT[k]->n || gi >= 128u ||
         !OL_TEXT[k]->g[gi].n || !(q = hi_put(9))) {
@@ -150,13 +147,10 @@ static void hi_glyph(const void *fv, uint32_t ch, int32_t x, int32_t pen, int32_
     hi_push(1);
 }
 
-/* (2.8) THEME CRYPT and NEON: an icon as their text, the pixels the unit draws (hi_bitmap). Their icons are inked
- * through a ramp from fg to a bg that is not the colour under them (NEON's cyan eye, CRYPT's two-tone gear): an
- * outline in fg alone lost both the second colour and the themes' pixel look */
 static void hi_icon(int32_t x, int32_t y, uint32_t size, uint32_t id, uint16_t fg)
 {
     int32_t *q;
-    if (hi_mute || ux.crypt || ux.neon || id >= OL_ICON.n || !OL_ICON.g[id].n || !(q = hi_put(10))) {
+    if (hi_mute || id >= OL_ICON.n || !OL_ICON.g[id].n || !(q = hi_put(10))) {
         hi_push(0);
         return;
     }
@@ -216,8 +210,8 @@ static void hi_bitmap_end(void)
 typedef struct {
     int16_t x, y, w, h;                             /* the panel pixels it covers */
     int16_t cx, cy;                                 /* its canvas's top-left on the panel */
-    uint16_t bg, vhs, prev, next;                   /* bg: what its canvas was cleared to; prev, next: + 1 */
-    uint8_t used, vhs_on;                           /* vhs_on: NEON's paused page (gfx.c cv_vhs), towards vhs */
+    uint16_t bg, prev, next;                        /* bg: what its canvas was cleared to; prev, next: + 1 */
+    uint8_t used;
     uint32_t live, n;                               /* pixels still on top; command words */
     int32_t *cmd;
 } hi_piece_t;
@@ -243,7 +237,7 @@ static void hi_drop(uint32_t i)                     /* out of the list, its comm
 
 static void hi_draw(const hi_piece_t *p);
 static void hi_piece(int32_t x, int32_t y, int32_t w, int32_t h, int32_t cx, int32_t cy, uint16_t bg,
-                     const int32_t *cmd, uint32_t n, uint32_t vhs)
+                     const int32_t *cmd, uint32_t n)
 {
     hi_piece_t *p;
     uint32_t i, k;
@@ -272,8 +266,6 @@ static void hi_piece(int32_t x, int32_t y, int32_t w, int32_t h, int32_t cx, int
     p->x = (int16_t)x, p->y = (int16_t)y, p->w = (int16_t)w, p->h = (int16_t)h;
     p->cx = (int16_t)cx, p->cy = (int16_t)cy;
     p->bg = bg;
-    p->vhs_on = vhs != 0u;
-    p->vhs = ux.bg;
     p->used = 1;
     p->live = (uint32_t)(w * h);
     p->cmd = n ? malloc(n * sizeof *cmd) : 0;
@@ -296,17 +288,17 @@ static void hi_piece(int32_t x, int32_t y, int32_t w, int32_t h, int32_t cx, int
     hi_draw(p);
 }
 
-static void hi_blit(uint32_t x, uint32_t y, uint32_t r0, uint32_t vhs)
+static void hi_blit(uint32_t x, uint32_t y, uint32_t r0)
 {
     if (r0 < hi_cv.h)
         hi_piece((int32_t)x, (int32_t)(y + r0), hi_cv.w, (int32_t)(hi_cv.h - r0), (int32_t)x, (int32_t)y, hi_cv.bg,
-                 hi_c, hi_cn, vhs);
+                 hi_c, hi_cn);
 }
 static void hi_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     if (x < 240u && y < 240u)
         hi_piece((int32_t)x, (int32_t)y, (int32_t)(w > 240u ? 240u : w), (int32_t)(h > 240u ? 240u : h), (int32_t)x,
-                 (int32_t)y, c, 0, 0, 0);
+                 (int32_t)y, c, 0, 0);
 }
 
 /* ------------------------------------------------------------ the picture --- */
@@ -684,13 +676,6 @@ static void hi_draw(const hi_piece_t *p)
         } else {
             hi_ring(q[1], q[2], q[3], q[4], q[5], hi_rgba((uint32_t)q[6]), hi_rgba((uint32_t)q[7]), (uint32_t)q[8]);
         }
-    }
-    if (p->vhs_on) {                                /* (gfx.c cv_vhs_rows: every other panel row 55 % towards BG) */
-        uint32_t c = hi_rgba(p->vhs);
-        for (y = hi_k[1]; y < hi_k[3]; y++)
-            if ((y / S) & 1)
-                for (x = hi_k[0]; x < hi_k[2]; x++)
-                    hi_fb[y * W + x] = hi_mix(hi_fb[y * W + x], c, 141u);
     }
     if (hi_d[2] <= hi_d[0]) {
         memcpy(hi_d, hi_k, sizeof hi_d);
