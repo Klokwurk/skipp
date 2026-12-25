@@ -41,11 +41,11 @@ int main(void)
     assert(settings_import(&p, sizeof p) == 1); settings_init();
     assert(settings.palette == UI_SKIPP_INDEX && fx_lowcut && settings.zoom && panel.enc[0] == 3);
     assert(p.palette == palette_to_stored(UI_SKIPP_INDEX));       /* migrated in place */
-    {   /* (Skiff, R1) THEME: SKIPP HI-CON PAPER CRYPT NEON QUARK. Every old id maps to one (the eleven before THEME: PAL_TAG +
+    {   /* (Skiff, R1) THEME: SKIPP HI-CON PAPER, then Lospec's five. Every old id maps to one (the eleven before THEME: PAL_TAG +
          * index; Felucca's twenty: below 20; a palette gone: SKIPP); THEME's ids round trip; anything else is SKIPP */
         persist_t q = original;
-        assert(NPALETTES == 6u && !strcmp(UI_PALETTES[0].name, "SKIPP") && !strcmp(UI_PALETTES[1].name, "HI-CON") &&
-               !strcmp(UI_PALETTES[2].name, "PAPER") && !strcmp(UI_PALETTES[UI_CRYPT_INDEX].name, "CRYPT"));
+        assert(NPALETTES == 8u && !strcmp(UI_PALETTES[0].name, "SKIPP") && !strcmp(UI_PALETTES[1].name, "HI-CON") &&
+               !strcmp(UI_PALETTES[2].name, "PAPER") && !strcmp(UI_PALETTES[3].name, "SAPPHIRE"));
         for (uint32_t i = 0; i < 20u; i++) assert(palette_from_stored(i) < NPALETTES);
         assert(palette_from_stored(13) == 2u && palette_from_stored(11) == 1u && palette_from_stored(19) == 1u &&
                palette_from_stored(0) == UI_SKIPP_INDEX);
@@ -55,12 +55,10 @@ int main(void)
         for (uint32_t i = 0; i < NPALETTES; i++) assert(palette_from_stored(palette_to_stored(i)) == i);
         assert(palette_from_stored(40) == UI_SKIPP_INDEX && !palette_stored_ok(40) && palette_stored_ok(3) &&
                !palette_stored_ok(UI_THEME_TAG + NPALETTES));
-        q.palette = palette_to_stored(UI_CRYPT_INDEX);
-        assert(settings_import(&q, sizeof q) == 1 && settings.palette == UI_CRYPT_INDEX);
-        q.palette = palette_to_stored(UI_NEON_INDEX);
-        assert(settings_import(&q, sizeof q) == 1 && settings.palette == UI_NEON_INDEX);
-        q.palette = palette_to_stored(UI_QUARK_INDEX);
-        assert(settings_import(&q, sizeof q) == 1 && settings.palette == UI_QUARK_INDEX);
+        for (uint32_t i = 3; i < NPALETTES; i++) {     /* (3..5: what Skiff's CRYPT, NEON and QUARK were stored as) */
+            q.palette = palette_to_stored(i);
+            assert(settings_import(&q, sizeof q) == 1 && settings.palette == i);
+        }
         settings.magic = SETTINGS_MAGIC_OLD; settings.palette = 13; settings_init();   /* retained SET3 */
         assert(settings.magic == SETTINGS_MAGIC && settings.palette == 2u);
         p = original; assert(settings_import(&p, sizeof p) == 1); settings_init();

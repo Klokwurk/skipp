@@ -27,7 +27,7 @@ SIZE_FILES = ["ui_sample_record.c", "sample_record_store.c", "sample_record.c", 
               "ui_layer.c", "ui_name.c", "ui_slice.c", "ui_events.c", "main.c", "libc.c", "storage_hw.c", "engines.c", "fm4_convert.c",
               # (Skiff) its own main-loop files: the cards, the page graphs, the themes, FM6 LAB, DRUM-X's pages, HOME,
               # TAKES, SEQ TOOLS, the pool and its editor commands (what an interrupt reaches of them stays -Os)
-              "ui_blocks.c", "ui_pgraph.c", "ui_crypt.c", "ui_neon.c", "ui_quark.c", "ui_skipp.c", "ui_fm6.c", "ui_dx.c", "ui_home.c",
+              "ui_blocks.c", "ui_pgraph.c", "ui_skipp.c", "ui_fm6.c", "ui_dx.c", "ui_home.c",
               "ui_take.c", "ui_tools.c", "bank.c", "take.c", "editor_project.c", "editor_song.c",
               # (#92) control code, not sound: MIDI LEARN, the launches' main-loop side, THROW, the chord follow, main()
               "midi_learn.c", "launch.c", "throw.c", "follow.c", "felucca.c"]

@@ -7,9 +7,6 @@
  * graph_signature() changes. The look:
  * curves THEME (2 px), guides and empty marks RAISE, captions MID / DIM, the active thing ACCENT,
  * bars rounded; a list's selected row is a THEME bar with INK text. */
-#include "ui_crypt.c"                                 /* (Skiff C3) THEME CRYPT's stone, frames and sprites */
-#include "ui_neon.c"                                  /* (Skiff N3) THEME NEON's glass, dusk, neon and sprites */
-#include "ui_quark.c"                                 /* (Skiff Q2) THEME QUARK's cells, nuclei, tracks, the hazard sign */
 #include "ui_skipp.c"                                 /* (Skipp) THEME SKIPP's waves and the skipper */
 #define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
 #define PANEL_W 220
@@ -17,65 +14,10 @@
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
 
-/* (Skiff 2.0) the envelope graphs' one buffer (ENV in every theme, ENV DEST: one is drawn at a time) */
-static int16_t eg_lv[217] __attribute__((section(".pool")));
-/* (Skiff 2.0) a column under a curve from (x, y) to the foot: NEON the sun's bands (from top), QUARK a Monte Carlo fill,
- * else fill */
-static void pg_under(int32_t x, int32_t y, int32_t top, int32_t foot, uint16_t fill)
+/* (Skiff 2.0) a column under a curve from (x, y) to the foot */
+static void pg_under(int32_t x, int32_t y, int32_t foot, uint16_t fill)
 {
-    if (ux.neon)
-        ne_band_col(x, y, top, foot);
-    else if (ux.quark)
-        qk_mc(x, y, foot);
-    else
-        cv_rect(x, y, 1, foot - y, fill);
-}
-
-/* (Skiff C4) the envelope of ATTACK DECAY SUSTAIN RELEASE (0..127) over w + 1 px, 0..1000 a px, as graph_adsr draws it:
- * attack linear, decay and release exponential, the release at the end; *xa *xd *xr: the attack's peak, the decay's end,
- * the release's start */
-static void env_fill4(int32_t at, int32_t de, int32_t su, int32_t re, int16_t *lv, int32_t w, int32_t *xa, int32_t *xd,
-                      int32_t *xr)
-{
-    int32_t a = 4 + at * 50 / 127, d = 6 + de * 50 / 127, r = 6 + re * 60 / 127;
-    int32_t sus = su * 1000 / 127, x3 = w - r, e = 32768, x;
-    for (x = 0; x <= w; x++) {
-        if (x <= a)
-            lv[x] = (int16_t)(x * 1000 / a);
-        else if (x <= a + d) {
-            e = (e * (32768 - 150733 / d)) >> 15;
-            lv[x] = (int16_t)(sus + ((1000 - sus) * e >> 15));
-        } else if (x <= x3) {
-            lv[x] = (int16_t)sus;
-            e = 32768;
-        } else {
-            e = (e * (32768 - 150733 / r)) >> 15;
-            lv[x] = (int16_t)(sus * e >> 15);
-        }
-    }
-    *xa = a;
-    *xd = a + d;
-    *xr = x3;
-}
-
-/* (Skiff C4) CRYPT's ENV: the envelope as ASCII art (36 columns of 6 px) over its ':' shade, its three points skulls
- * (the knob just turned's the flame's colour) */
-static void cr_adsr(const track_t *t)
-{
-    int16_t *const lv = eg_lv;
-    const page_t *pg = cur_page();
-    uint8_t L[37];
-    int32_t rows = (graph_ht - 6) / 9, i, pt[3], hc = ui.hot_t ? (int32_t)ui.hot_col : -1;
-    env_fill4(t->p[pg->id[0]], t->p[pg->id[1]], t->p[pg->id[2]], t->p[pg->id[3]], lv, 216, &pt[0], &pt[1], &pt[2]);
-    for (i = 0; i < 37; i++)
-        L[i] = (uint8_t)(rows - (lv[i * 6] * rows + 500) / 1000);
-    cr_dots(12, 3, 6, 9, L, 37, rows, T_DIM);
-    cr_art(12, 3, 6, 9, L, 37, T_THEME);
-    for (i = 0; i < 3; i++) {
-        int32_t c = (pt[i] + 3) / 6;
-        int hot = hc == i || (i > 0 && hc == i + 1);      /* (as graph_adsr: DECAY, SUSTAIN light the decay's end ..) */
-        cr_skull(12 + c * 6 - 4, 3 + L[c > 36 ? 36 : c] * 9 - 4, hot ? CR_FLAME : T_TEXT, T_SURF, 0);
-    }
+    cv_rect(x, y, 1, foot - y, fill);
 }
 
 /* (Skiff) the LFO over time, as it runs (the graphs of LFO, LFO DEST): LFO_WIN of control ticks (2 s) from its retrigger
@@ -105,20 +47,6 @@ static int32_t lfo_view_now(const track_t *t, int32_t w)
     return (int32_t)((t->lfo_t - lfo_view_t0(t)) * (uint32_t)w / LFO_WIN);
 }
 
-/* (Skiff C4) CRYPT's LFO: its 2 s as ASCII art, faint, and as a snake up to where the LFO is now, its head there (past
- * 2 s the path scrolls under it) */
-static void cr_lfo(const track_t *t)
-{
-    uint8_t L[37];
-    int32_t rows = (graph_ht - 8) / 10, i, now = lfo_view_now(t, 210) / 6;
-    if (rows > 10)
-        rows = 10;
-    for (i = 0; i < 37; i++)
-        L[i] = (uint8_t)(rows / 2 - lfo_view_at(t, i * 6, 216) * (rows / 2) / 32768);
-    cr_art(12, 4, 6, 10, L, 37, T_LINE);
-    cr_snake(12, 4, 6, 10, L, (uint32_t)now + 1u, T_THEME, CR_EMBER);   /* (its head at most at column 35: in the frame) */
-}
-
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
  * axis is the parameter value (the times themselves are exponential). */
@@ -129,23 +57,7 @@ static void graph_adsr(const track_t *t, uint16_t c)
     int32_t top = 6 * graph_ht / 100, bot = 88 * graph_ht / 100, sus = t->p[pg->id[2]] * 1000 / 127;   /* 0..1000 */
     int32_t x0 = 12, x1 = x0 + a, x3 = 226 - r, i, px, py;
     int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
-    if (ux.crypt) {                                  /* (Skiff C4) CRYPT: its own */
-        cr_adsr(t);
-        return;
-    }
 #define EGY(lvl) (bot - (lvl) * (bot - top) / 1000)
-    if (ux.neon || ux.quark) {                       /* (Skiff N4) NEON: the sun's bands under the curve; (Q4) QUARK: a
-                                                      * Monte Carlo fill */
-        int32_t xa, xd, xr;
-        env_fill4(t->p[pg->id[0]], t->p[pg->id[1]], t->p[pg->id[2]], t->p[pg->id[3]], eg_lv, 214, &xa, &xd, &xr);
-        for (i = 0; i <= 214; i++)
-            eg_lv[i] = (int16_t)EGY(eg_lv[i]);     /* (the rows) */
-        if (ux.neon)
-            ne_bands(x0, eg_lv, 215, top, bot);
-        else
-            for (i = 0; i <= 214; i++)
-                qk_mc(x0 + i, eg_lv[i], bot);
-    }
     cv_rect(PANEL_X0, top, PANEL_W, 1, T_LINE);      /* (Skiff) as the B mockup: three guides, its top, middle, foot */
     cv_rect(PANEL_X0, (top + bot) / 2, PANEL_W, 1, T_LINE);
     cv_rect(PANEL_X0, bot, PANEL_W, 1, T_LINE);
@@ -177,28 +89,7 @@ static void graph_adsr(const track_t *t, uint16_t c)
         for (i = 0; i < 3; i++) {                    /* (the peak lit by ATK; the decay's end by DEC, SUS; the release's
                                                       * start by SUS, REL) */
             int hot = hc == i || (i && hc == i + 1);
-            if (ux.quark)                            /* ((Skiff Q4) QUARK: nuclei, the knob just turned's gold) */
-                qk_nucleus(hx[i], hy[i], hot ? T_ACCENT : T_THEME, hot ? 9 : 7);
-            else if (ux.neon)                        /* ((Skiff N4) NEON: sparkles, the knob just turned's big) */
-                ne_spark(hx[i], hy[i], hot ? T_THEME : T_ACCENT, hot ? 2 : 1);
-            else
-                cv_rect(hx[i] - 2, hy[i] - 2, 5, 5, hot ? T_ACCENT : c);
-        }
-        if (ux.quark) {                              /* ((Skiff Q4) QUARK: DECAY's and RELEASE's half-lives over the
-                                                      * sustain (under it near the top) */
-            char hb[16];
-            int32_t ly = EGY(sus) - 14 < 2 ? EGY(sus) + 6 : EGY(sus) - 14, lx = x1 + d + 10, rx;
-            if (pg->id[1] == P_DEC) {                /* (the ENV page's own envelope: its times' table) */
-                qk_halflife(hb, t->p[P_DEC]);
-                if (lx + text_w(&AF_S, hb) <= 230)   /* (in the panel, or none) */
-                    lx = cv_text(lx, ly, &AF_S, hb, hc == 1 ? T_ACCENT : T_MID) + 6;
-                else
-                    lx = 240;
-                qk_halflife(hb, t->p[P_REL]);
-                rx = x3 - 8 - text_w(&AF_S, hb);
-                if (rx >= lx && rx > x1 + d)
-                    cv_text(rx, ly, &AF_S, hb, hc == 3 ? T_ACCENT : T_MID);
-            }
+            cv_rect(hx[i] - 2, hy[i] - 2, 5, 5, hot ? T_ACCENT : c);
         }
     }
 #undef EGY
@@ -207,66 +98,15 @@ static void graph_adsr(const track_t *t, uint16_t c)
 static void graph_lfo(const track_t *t, uint16_t c)
 {
     int32_t x, cy = graph_ht / 2, a = 38 * graph_ht / 100, py = cy;
-    if (ux.crypt) {                                  /* (Skiff C4) CRYPT: the snake */
-        cr_lfo(t);
-        return;
-    }
     int32_t now = lfo_view_now(t, PANEL_W - 1);
-    if (ux.quark) {                                  /* (Skiff Q4) QUARK: the orbit and its projection: the electron's
-                                                      * height drawn out as the wave (its 2 s, lfo_view_at), the electron
-                                                      * where the LFO is now, a dashed line to it on the wave */
-        int32_t ox = 46, r = 34 * graph_ht / 100, x0 = 92, w = PANEL_X0 + PANEL_W - x0, nx = lfo_view_now(t, w - 1);
-        int32_t ey = cy - lfo_view_at(t, nx, w) * r / 32768, dy = ey - cy, k = r, i;
-        while (k > 0 && k * k > r * r - dy * dy)
-            k--;
-        qk_ellipse(ox, cy, r, r * 34 / 100, 0x15555555u, T_LINE, 32);
-        qk_ellipse(ox, cy, r, r * 34 / 100, 0xEAAAAAABu, T_LINE, 32);
-        qk_ellipse(ox, cy, r, r, 0, c, 48);
-        cv_rect(ox - 2, cy - 2, 2, 2, T_TRK(0));
-        cv_rect(ox + 1, cy - 2, 2, 2, T_TRK(1));
-        cv_rect(ox - 1, cy + 1, 2, 2, T_TRK(2));
-        cv_rect(x0, 4, 1, graph_ht - 8, T_LINE);
-        cv_rect(x0, cy, w, 1, T_LINE);
-        for (x = 0; x < w; x++) {
-            int32_t y = cy - lfo_view_at(t, x, w) * r / 32768;
-            if (x)
-                cv_line_t(x0 + x - 1, py, x0 + x, y, c, 2);
-            py = y;
-        }
-        for (i = ox + k + 4; i < x0 + nx - 3; i += 3)
-            cv_rect(i, ey, 1, 1, T_ACCENT);
-        qk_disc(ox + k, ey, 3, T_ACCENT);
-        qk_disc(x0 + nx, ey, 2, T_ACCENT);
-        return;
-    }
-    if (ux.neon) {                                   /* ((Skiff N4) NEON: the wave up in the panel, a floor under it) */
-        cy = 40 * graph_ht / 100;
-        a = 30 * graph_ht / 100;
-    }
     cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
-    if (ux.neon) {                                   /* (Skiff N4) NEON: the wave a ridge of vector mountains on a grid */
-        int32_t hy = cy + a + 6;                     /* floor (design/mock_neon.py a_lfo) */
-        for (x = 0; x < PANEL_W; x += 4) {
-            int32_t y = cy - lfo_view_at(t, x, PANEL_W) * a / 32768 + 4;
-            if (y < hy)
-                cv_rect(PANEL_X0 + x, y, 1, hy - y, ux_mix(NE_VIOLET, T_SURF, 55));
-        }
-        if (graph_ht - 1 - hy >= 8)
-            ne_grid(PANEL_X0, PANEL_X0 + PANEL_W, hy, graph_ht - 1, NE_VIOLET, T_SURF);
-    }
     for (x = 0; x < PANEL_W; x++) {                  /* (Skiff) its 2 s as it runs (lfo_view_at): RATE, PHASE, FADE */
         int32_t y = cy - lfo_view_at(t, x, PANEL_W) * a / 32768;
         if (x)
-            cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, ux.neon && x > now ? ux_mix(c, T_SURF, 55) : c, 2);
+            cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, c, 2);
         py = y;
     }
     x = now;                                         /* .. and where it is now */
-    if (ux.neon) {                                   /* (NEON: a white-hot light trail into it, a sparkle) */
-        int32_t i;
-        for (i = 0; i < 36 && x - i > 0; i++)
-            cv_rect(PANEL_X0 + x - i, cy - lfo_view_at(t, x - i, PANEL_W) * a / 32768, 1, 2, ux_mix(T_TEXT, c, i * 100 / 36));
-        ne_spark(PANEL_X0 + x, cy - lfo_view_at(t, x, PANEL_W) * a / 32768 + 1, T_ACCENT, 2);
-    } else
     cv_rect(PANEL_X0 + x - 2, cy - lfo_view_at(t, x, PANEL_W) * a / 32768 - 2, 5, 5, T_TEXT);
 }
 
@@ -322,35 +162,16 @@ static void graph_steps(const track_t *t, uint16_t c)
             continue;
         if (i % 16u == 0u && i + 16u <= len)
             GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_CELLS | AL_N(16), "step bars' row centred");
-        if (ux.crypt) {                              /* (Skiff S1) CRYPT: ASCII, # a note, - a tie, . nothing */
-            int32_t base = y + bh / 2 + 4;
-            if (step_on(st))
-                cr_ch(x + 2, base, &AF_S, '#', (st->flags & SF_ACCENT) ? T_ACCENT : c);
-            else if (step_tie(st))
-                cr_ch(x + 3, base, &AF_S, '-', T_MID);
-            else
-                cr_ch(x + 4, base, &AF_S, '.', T_DIM);
-        } else if (ux.quark) {                       /* (Skiff Q4) QUARK: a bunch, a tie its trail, nothing a dot */
-            if (step_on(st))
-                qk_disc(x + 4, y + bh / 2, bh > 10 ? 4 : 3, (st->flags & SF_ACCENT) ? T_ACCENT : c);
-            else if (step_tie(st))
-                cv_rect(x, y + bh / 2, 9, 1, T_MID);
-            else
-                cv_rect(x + 4, y + bh / 2, 1, 1, T_DIM);
-        } else if (ux.neon && step_on(st))           /* (Skiff S1) NEON: a lit tube */
-            ne_tube(x, y, 9, bh, (st->flags & SF_ACCENT) ? T_ACCENT : c, T_SURF);
-        else if (step_on(st))
+        if (step_on(st))
             cv_rrect(x, y, 9, bh, 2, (st->flags & SF_ACCENT) ? T_ACCENT : c, T_SURF);
         else if (step_tie(st))
             cv_rrect(x, y + bh - 6, 9, 6, 1, T_MID, T_SURF);
         else
             cv_rrect(x, y + bh - 3, 9, 3, 1, T_RAISE, T_SURF);
-        if (i == cur && ux.neon)                     /* ((Skiff S1) NEON: the cursor a laser, glowing) */
-            cv_rect(x - 1, y + bh + 1 - sm, 11, 4, ux_mix(T_ACCENT, T_SURF, 60));
         if (i == cur)
             cv_rect(x, y + bh + 2 - sm, 9, 2, T_ACCENT);
         else if (song.playing && i == t->seq_idx)
-            cv_rect(x, y + bh + 2 - sm, 9, 2, ux.crypt ? CR_GOLD : T_TEXT);
+            cv_rect(x, y + bh + 2 - sm, 9, 2, T_TEXT);
     }
     if (!sm && !fr.on) {                             /* ((Skiff 2.0) the track's DIR, PRESETS': (2.5, 5B) its card, under
                                                       * the rows, right (a short pattern: where the rows' fourth is) */
@@ -498,16 +319,6 @@ static void pr_bars(const step_t *st, int32_t x, int32_t w, uint16_t c, int acc_
             pr_split(x, PR_Y0, w, 1, c, hits);
         else if (y >= ybot)
             pr_split(x, ybot - 1, w, 1, c, hits);
-        else if (ux.quark && hits == 1u) {           /* ((Skiff Q4) QUARK: a bubble track from its vertex, thinning) */
-            int32_t k2;
-            uint16_t cc = acc && c != T_ACCENT ? T_TEXT : c;
-            qk_disc(x + 1, y + 2, 1, cc);
-            for (k2 = x + 4; k2 < x + w; k2 += 2)
-                cv_rect(k2, y + 2, 1, 1, ux_mix(cc, T_SURF, 50 * (k2 - x) / (w > 1 ? w : 1)));
-        } else if (ux.crypt && hits == 1u)           /* ((Skiff S1) CRYPT: a sword; accented: bone) */
-            cr_blade(x, y + 1, w, PR_RH - 2, acc && c != T_ACCENT ? T_TEXT : c);
-        else if (ux.neon && hits == 1u)              /* ((Skiff N5) NEON: a lit tube; accented: white-hot) */
-            ne_tube(x, y + 1, w, PR_RH - 2, acc && c != T_ACCENT ? T_TEXT : c, T_SURF);
         else if (acc)
             pr_split(x, y, w, PR_RH, c == T_ACCENT ? c : T_TEXT, hits);
         else
@@ -541,13 +352,7 @@ static void graph_tiles(const track_t *t, uint16_t c)
         uint16_t fill = cur ? T_TEXT : on ? (st->time == ST_REST ? ux_mix(c, empty, 70) : c) : tie ? ux_mix(c, empty, 50) :
                         empty;
         char nb[8];
-        if (ux.neon && (on || cur))                   /* ((Skiff N5) NEON: a note a lit tube, the edited one white) */
-            ne_tube(x, y, TL_W, TL_H, fill, g);
-        else
         cv_rrect(x, y, TL_W, TL_H, 3, fill, g);
-        if (ux.crypt && (on || cur))                  /* ((Skiff S1) CRYPT: a plaque, its border engraved; the edited
-                                                       * one's gold) */
-            cv_frame(x + 2, y + 2, TL_W - 4, TL_H - 4, cur ? CR_GOLD : ux_mix(fill, T_INK, 45));
         if (on) {
             (void)feel_text(nb, st, nsel.view);
             GFX_HOOK_ALIGN(x, 0, x + TL_W, 0, AL_H, "step tile note centred");
@@ -610,20 +415,14 @@ static void graph_roll(const track_t *t, uint16_t c)
         a = a < 0 ? 0 : a;
         b = b >= (int32_t)ncol ? (int32_t)ncol - 1 : b;
         w = (b - a + 1) * PR_CW + 1;
-        if (a <= b && ux.neon)                        /* ((Skiff N5) NEON: a laser) */
-            ne_laser(PR_X0 + a * PR_CW, PR_Y0 - 2, w, ybot - PR_Y0 + 4, T_SURF);
-        else if (a <= b && ux.quark)                  /* ((Skiff Q4) QUARK: gold corners) */
-            qk_corners(PR_X0 + a * PR_CW, PR_Y0 - 2, w, ybot - PR_Y0 + 4, T_ACCENT, 4);
-        else if (a <= b)                              /* ((Skiff S1) CRYPT: a gold frame) */
-            cv_frame(PR_X0 + a * PR_CW, PR_Y0 - 2, w, ybot - PR_Y0 + 4, ux.crypt ? CR_GOLD : T_TEXT);
+        if (a <= b)
+            cv_frame(PR_X0 + a * PR_CW, PR_Y0 - 2, w, ybot - PR_Y0 + 4, T_TEXT);
     }
     for (i = 0; i < ncol; i++) {
         uint32_t si = base + i;
         int32_t x = PR_X0 + (int32_t)i * PR_CW;
-        if (song.playing && si == t->seq_idx && ux.neon)   /* ((Skiff S1) NEON: the playhead a laser, glowing) */
-            cv_rect(x + 5, PR_Y0, 3, ybot - PR_Y0, ux_mix(T_ACCENT, T_SURF, 60));
         if (song.playing && si == t->seq_idx)
-            cv_rect(x + 6, PR_Y0, 1, ybot - PR_Y0, ux.crypt ? CR_GOLD : T_ACCENT);
+            cv_rect(x + 6, PR_Y0, 1, ybot - PR_Y0, T_ACCENT);
         if ((locks >> si) & 1u)                       /* a parameter lock: a mark under the step */
             cv_rect(x + 3, ybot + 3, 7, 2, T_ACCENT);
     }
@@ -723,23 +522,14 @@ static void graph_grid(const track_t *t, uint16_t c)
             uint16_t ink = (grid_accents(t, st) & b) ? T_ACCENT : c;
             if (step_ratchet(st) > 1u)
                 pr_split(hx, y + 2, 10, 10, ink, step_ratchet(st));
-            else if (ux.crypt)
-                cr_ch(hx + 2, y + 11, &AF_S, '#', ink);
-            else if (ux.quark) {
-                qk_disc(hx + 5, y + 7, 4, ink);
-                cv_rect(hx + 3, y + 5, 1, 1, ux_mix(ink, T_TEXT, 60));
-            } else if (ux.neon)
-                ne_tube(hx, y + 2, 10, 10, ink, row);
-            else
-                cv_rrect(hx, y + 2, 10, 10, 2, ink, row);
+            else cv_rrect(hx, y + 2, 10, 10, 2, ink, row);
         }
-        if (sel) {                                     /* the cursor ((2.0) the range): a 1 px frame ((Skiff N5) NEON: in
-                                                       * the accent) */
+        if (sel) {                                     /* the cursor ((2.0) the range): a 1 px frame */
             int32_t a = (int32_t)sel_lo() - (int32_t)base, b = (int32_t)sel_hi() - (int32_t)base;
             a = a < 0 ? 0 : a;
             b = b > 15 ? 15 : b;
             if (a <= b && base + (uint32_t)a < len)
-                cv_frame(39 + a * 12, y + 1, (b - a) * 12 + 12, 12, ux.neon ? T_ACCENT : ux.crypt ? CR_GOLD : T_TEXT);
+                cv_frame(39 + a * 12, y + 1, (b - a) * 12 + 12, 12, T_TEXT);
         }
     }
     if (song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank)
@@ -765,8 +555,7 @@ static void panel_note(const char *a, const char *b, const char *c);
 static void panel_alert(uint32_t id, const char *a);
 /* (2.5, the user's 7B) CHORD with STRUM on (a POLY track): the chord's name, then its notes in time: a row a note (low at
  * the bottom, named), its bar from when the strum plays it (0 .. 120 ms across), the root's ACCENT; the stroke a line
- * through their starts in the order played; NEON tubes, QUARK a particle and its trail, CRYPT # rows, the stroke in
- * blood. Top right "DOWN 40 ms" ("ALT: DOWN, THEN UP": the downstroke drawn) */
+ * through their starts in the order played. Top right "DOWN 40 ms" ("ALT: DOWN, THEN UP": the downstroke drawn) */
 static void graph_strum(const track_t *t, uint16_t c, const uint8_t *nn, uint32_t n, int32_t r, uint16_t mask)
 {
     int32_t i, pitch, th, sx[CHORD_MAX], sy[CHORD_MAX], ms = clamp(t->p[P_STRUM], 0, 100), dir = clamp(t->p[P_SDIR], 0, 2);
@@ -787,26 +576,17 @@ static void graph_strum(const track_t *t, uint16_t c, const uint8_t *nn, uint32_
     cv_rect(43, 30, 1, 82, T_LINE);                  /* (when the chord is played: 0 ms) */
     for (i = 0; i < (int32_t)n; i++) {
         int32_t o = dir == 1 ? (int32_t)n - 1 - i : i, d = n > 1u ? ms * o / ((int32_t)n - 1) : 0;
-        int32_t y = 104 - i * pitch - th / 2, xs = 44 + d * 182 / 120, x;
+        int32_t y = 104 - i * pitch - th / 2, xs = 44 + d * 182 / 120;
         uint16_t col = (uint32_t)nn[i] % 12u == (uint32_t)r % 12u ? T_ACCENT : c;
         char nb[8];
         note_name(nb, nn[i]);
         cv_text(12, y + th - 1 - AF_S.asc, &AF_S, nb, T_MID);
-        if (ux.crypt)
-            for (x = xs; x + 6 <= 226; x += 7)
-                cr_ch(x, y + th, &AF_S, '#', col);
-        else if (ux.neon)
-            ne_tube(xs, y, 226 - xs, th, col, T_SURF);
-        else if (ux.quark) {
-            cv_rect(xs + 6, y + th / 2, 226 - xs - 6, 1, ux_mix(col, T_SURF, 45));
-            qk_disc(xs + 4, y + th / 2, 4, col);
-        } else
-            cv_rrect(xs, y, 226 - xs, th, 3, col, T_SURF);
+        cv_rrect(xs, y, 226 - xs, th, 3, col, T_SURF);
         sx[o] = xs;
         sy[o] = y + th / 2;
     }
     for (i = 1; i < (int32_t)n; i++)                 /* (the stroke, in the order played) */
-        cv_line_t(sx[i - 1], sy[i - 1], sx[i], sy[i], ux.crypt ? CR_BLOOD : ux.neon ? T_ACCENT : T_TEXT, 1);
+        cv_line_t(sx[i - 1], sy[i - 1], sx[i], sy[i], T_TEXT, 1);
 }
 static void graph_chord(const track_t *t, uint16_t c)
 {
@@ -918,18 +698,6 @@ static void graph_fx(const track_t *t, uint16_t c)
     for (i = 0; i < 4u; i++) {
         int32_t h = t->p[P_DIST + i] * 76 / 127, x = CARD_X(i) + 26;
         cv_rrect(x, 6, 4, 82, 2, T_RAISE, T_SURF);
-        if (ux.crypt) {                              /* (Skiff) CRYPT: the send a torch (the MIXER's) */
-            cr_meter(x - 1, 88, h, !h);
-            continue;
-        }
-        if (ux.quark) {                              /* (Skiff Q4) QUARK: a calorimeter tower (the MIXER's) */
-            qk_tower(x - 3, 88, 10, 80, h, c, T_ACCENT);
-            continue;
-        }
-        if (ux.neon) {                               /* (Skiff N4) NEON: a VU column (the MIXER's), its cap white */
-            ne_vu(x - 3, 88, 10, 80, h, 0, ux_mix(T_SURF, T_TEXT, 8), T_TEXT);
-            continue;
-        }
         if (h > 3)
             cv_rrect(x, 88 - h, 4, h, 2, c, T_RAISE);
         cv_rrect(x - 4, 85 - h, 12, 6, 3, c, T_SURF);
@@ -942,17 +710,9 @@ static void lane_fader(int32_t x, int32_t y1, int32_t len, int32_t h, int sel, u
 {
     uint16_t col = sel ? T_THEME : c;
     cv_rrect(x + 12, y1 - len, 4, len, 2, T_RAISE, T_SURF);
-    if (ux.crypt)                                    /* (Skiff) CRYPT: the level a torch (the MIXER's) */
-        cr_meter(x + 11, y1, h, !h);
-    else if (ux.quark)                               /* (Skiff Q4) QUARK: a calorimeter tower, the picked lane's capped */
-        qk_tower(x + 9, y1, 10, len, h, c, sel ? T_ACCENT : 0);
-    else if (ux.neon)                                /* (Skiff N4) NEON: a VU column, the picked lane's cap the accent */
-        ne_vu(x + 9, y1, 10, len, h, 0, ux_mix(T_SURF, T_TEXT, 8), sel ? T_ACCENT : T_TEXT);
-    else {
-        if (h > 3)
-            cv_rrect(x + 12, y1 - h, 4, h, 2, col, T_RAISE);
-        cv_rrect(x + 8, y1 - 3 - h, 12, 6, 3, col, T_SURF);
-    }
+    if (h > 3)
+        cv_rrect(x + 12, y1 - h, 4, h, 2, col, T_RAISE);
+    cv_rrect(x + 8, y1 - 3 - h, 12, 6, 3, col, T_SURF);
 }
 /* (2.0, #35, design/mockups/v2_kits.png A) .. a lane of a user kit with no sample: its track empty, its name DIM */
 static void lane_fader_of(const track_t *t, uint32_t i, int32_t x, int32_t y1, int32_t len, int32_t h, int sel, uint16_t c)
@@ -993,32 +753,19 @@ static void pan_txt(char *v, int32_t pan)
 }
 /* (2.0, #36, the user's pick 1A) EDIT > LANE MIX (DRUM, DRUM-X): LANES' faders 20 px shorter, under each its PAN: a
  * row 20 px from x + 4, C its middle, the pan a mark on it, and as the MIXER writes it; the names 2 px lower
- * (design/mock_v2_feats.py lanes_graph). CRYPT: a skull on a dotted leader; NEON: a spark on a glass line; QUARK: a
- * nucleus on its energy levels */
+ * (design/mock_v2_feats.py lanes_graph). */
 static void graph_lmix(const track_t *t, uint16_t c)
 {
     uint32_t i, l = page_lane();
     for (i = 0; i < 8u; i++) {
-        int32_t x = 3 + 29 * (int32_t)i, pan = clamp(t->p[P_LPAN0 + i], -64, 63), px = x + 13 + pan * 9 / 64, k;
+        int32_t x = 3 + 29 * (int32_t)i, pan = clamp(t->p[P_LPAN0 + i], -64, 63), px = x + 13 + pan * 9 / 64;
         int sel = i == l;
         uint16_t col = sel ? T_THEME : c;
         char v[6];
         lane_fader_of(t, i, x, 62, 56, t->p[P_LN0 + i] * 53 / 127, sel, c);   /* (100 %: the cap on the track's top) */
-        if (ux.crypt) {
-            cr_leader(x + 4, x + 24, 72);
-            cr_skull(px - 4, 68, col, T_SURF, 0);
-        } else if (ux.neon) {
-            cv_rect(x + 4, 72, 20, 1, ux_mix(T_SURF, T_TEXT, 25));
-            ne_spark(px, 72, col, 1);
-        } else if (ux.quark) {
-            for (k = 0; k < 20; k += 4)
-                cv_rect(x + 4 + k, 72, 2, 2, ux_mix(T_SURF, T_TEXT, 12));
-            qk_nucleus(px, 72, col, 5);
-        } else {
-            cv_rect(x + 4, 71, 20, 2, T_RAISE);
-            cv_rect(x + 13, 69, 1, 7, T_RAISE);
-            cv_rect(px - 2, 69, 5, 7, col);
-        }
+        cv_rect(x + 4, 71, 20, 2, T_RAISE);
+        cv_rect(x + 13, 69, 1, 7, T_RAISE);
+        cv_rect(px - 2, 69, 5, 7, col);
         pan_txt(v, pan);
         GFX_HOOK_ALIGN(x, 0, x + 28, 0, AL_H, "lane pan centred under its fader");
         cv_text_in(x, 78 + CAP_IN(S, 12), 28, &AF_S, v, sel ? T_TEXT : T_MID, T_SURF);
@@ -1034,17 +781,7 @@ static void graph_slicer(const track_t *t, uint16_t c)
     uint16_t col = mode == SL_OFF ? T_DIM : c;
     for (i = 0; i < 16u; i++) {
         int32_t x = bar_x(i), y;
-        if (ux.crypt) {                              /* (Skiff) CRYPT: # columns: an 'x' step full, a GATE step ':' as
-                                                       * high as it stays open, STUT '=' (it repeats the last 'x') */
-            int32_t hit = (pat >> i) & 1u, n = hit || mode == SL_STUT ? 8 : (open + 4) / 9, r;
-            for (r = 0; r < n; r++)
-                cr_ch(x + 2, 79 - r * 9, &AF_S, hit ? '#' : mode == SL_STUT ? '=' : ':', hit || mode == SL_STUT ? col : T_DIM);
-        } else if (ux.quark && mode != SL_STUT) {    /* (Skiff Q4) QUARK: towers: an 'x' step full, a GATE step as high as
-                                                      * it stays open, dim */
-            qk_tower(x, 80, 9, 72, (pat >> i) & 1u ? 72 : open, (pat >> i) & 1u ? col : T_DIM, 0);
-        } else if ((pat >> i) & 1u) {
-            if (ux.neon && mode != SL_OFF)           /* ((Skiff N4) NEON: a lit tube, its glow) */
-                cv_rect(x - 1, 7, 11, 74, ux_mix(col, T_SURF, 65));
+        if ((pat >> i) & 1u) {
             cv_rrect(x, 8, 9, 72, 2, mode == SL_OFF ? T_RAISE : col, T_SURF);
         } else if (mode == SL_STUT) {
             for (y = 8; y < 80; y += 4)
@@ -1067,12 +804,8 @@ static void graph_duck(const track_t *t, uint16_t c)
     uint32_t src = (uint32_t)t->p[P_DKSRC], k = (uint32_t)(t - trk), i, x, nh = 0;
     uint32_t bar = 4u * beat_samples(), per, len, nb, rel, hit[NSTEP];
     const track_t *s;
-    uint8_t L[37] = {0};                              /* (Skiff) CRYPT: its levels, a 6 px column each */
-    if (!ux.crypt)
-        cv_rect(8, 10, 224, 62, T_RAISE);
+    cv_rect(8, 10, 224, 62, T_RAISE);
     if (!src || src > NTRK || src - 1u == k) {
-        if (ux.crypt)                                /* (no ducking: the level full, dim) */
-            cr_art(10, 11, 6, 10, L, 37, T_DIM);
         return;
     }
     s = &trk[src - 1u];
@@ -1084,10 +817,7 @@ static void graph_duck(const track_t *t, uint16_t c)
         uint32_t l = step_lanes(&s->step[i % len]);
         if (drum_track(s) ? l & 1u : l) {
             hit[nh++] = i * per;
-            if (ux.crypt)
-                cr_ch(7 + (int32_t)(i * per / (bar / 224u)), 88, &AF_S, '^', T_TRK(src - 1u));
-            else
-                cv_rect(8 + (int32_t)(i * per / (bar / 224u)), 78, 3, 8, T_TRK(src - 1u));
+            cv_rect(8 + (int32_t)(i * per / (bar / 224u)), 78, 3, 8, T_TRK(src - 1u));
         }
     }
     for (x = 0; x < 224u; x++) {
@@ -1099,21 +829,7 @@ static void graph_duck(const track_t *t, uint16_t c)
             if (dt < rel)
                 dip = 62u * (uint32_t)t->p[P_DKAMT] * ((rel - dt) / (rel / 1024u + 1u)) / (127u * 1024u);
         }
-        if (ux.crypt) {
-            if (x % 6u == 2u && x / 6u < 37u)
-                L[x / 6u] = (uint8_t)((dip * 6u + 31u) / 62u);
-        } else if (ux.quark) {                       /* ((Skiff Q4) QUARK: a Monte Carlo fill under its level) */
-            qk_mc(8 + (int32_t)x, 10 + (int32_t)dip, 72);
-            cv_rect(8 + (int32_t)x, 10 + (int32_t)dip, 1, 2, c);
-        } else if (ux.neon) {                        /* ((Skiff N4) NEON: the sun's bands under its level, lit on top) */
-            ne_band_col(8 + (int32_t)x, 7 + (int32_t)dip, 10, 72);
-            cv_rect(8 + (int32_t)x, 10 + (int32_t)dip, 1, 2, c);
-        } else
-            cv_rect(8 + (int32_t)x, 10 + (int32_t)dip, 1, 62 - (int32_t)dip, c);
-    }
-    if (ux.crypt) {                                  /* (Skiff) CRYPT: the level as ASCII art over its ':' shade (ENV's) */
-        cr_dots(10, 11, 6, 10, L, 37, 6, T_DIM);
-        cr_art(10, 11, 6, 10, L, 37, c);
+        cv_rect(8 + (int32_t)x, 10 + (int32_t)dip, 1, 62 - (int32_t)dip, c);
     }
 }
 /* MOD page: the four slots as rows "1 LFO > CUT +50%", the one KNOB 2..4 edit selected, slots that do
@@ -1340,21 +1056,9 @@ static void graph_wheel(const track_t *t, uint16_t c)
         if (t->p[P_E4] && k == 8u) level = 0; /* DSP's percussion cancels the 1-foot bar. */
         int hot = ui.hot_t && cur_page()->id[0] == P_E0 &&
                   (ui.hot_col == 0u || ui.hot_col == (k < 2u ? 1u : k < 4u ? 2u : 3u));
-        if (ux.quark)                                /* (Skiff Q4) QUARK: a drawbar a calorimeter tower */
-            qk_tower(x + 4, 75, 10, 72, level * 9, hot ? T_ACCENT : c, 0);
-        else if (ux.neon)                            /* (Skiff N4) NEON: a drawbar a VU column as far out as it is */
-            ne_vu(x + 4, 75, 10, 72, level * 9, hot ? T_ACCENT : 0, ux_mix(T_SURF, T_TEXT, 8), 0);
-        else if (ux.crypt) {                         /* (Skiff) CRYPT: a drawbar a # column as far out as it is */
-            int32_t r;
-            for (r = 0; r < level; r++)
-                cr_ch(x + 7, 74 - r * 8, &AF_S, '#', hot ? T_ACCENT : c);
-            if (!level)
-                cr_ch(x + 7, 74, &AF_S, '.', hot ? T_ACCENT : T_DIM);
-        } else {
         cv_rrect(x + 7, 2, 4, 73, 2, T_RAISE, T_SURF);
-        if (level) cv_rrect(x + 3, 75 - level * 8, 12, level * 8, 3, hot ? T_ACCENT : c, T_SURF);
-        else cv_rrect(x + 3, 73, 12, 2, 1, hot ? T_ACCENT : T_DIM, T_SURF);
-        }
+    if (level) cv_rrect(x + 3, 75 - level * 8, 12, level * 8, 3, hot ? T_ACCENT : c, T_SURF);
+    else cv_rrect(x + 3, 73, 12, 2, 1, hot ? T_ACCENT : T_DIM, T_SURF);
         GFX_HOOK_ALIGN(x + 7, 0, x + 11, 0, AL_H, "wheel footage under its drawbar");
         cv_text_in(x + 3, 82, 12, &AF_S, names[k], T_MID, T_SURF);   /* under the bar, by its ink */
     }
@@ -1476,12 +1180,6 @@ static void graph_fm6(const track_t *t, uint16_t c)
     if (sheet_of(cur_page()->graph)) {               /* ((FM6 LAB T) ALL OPS: the theme's mark round the operator picked,
                                                       * under the chart: a gold frame, a laser, a cell's brackets) */
         k = fm_ui[0] % 6u;
-        if (ux.crypt)
-            cv_frame(x[k] - 12, y[k] - 2, 25, FM_BH + 4, CR_GOLD);
-        else if (ux.neon)
-            ne_laser(x[k] - 12, y[k] - 2, 25, FM_BH + 4, T_SURF);
-        else if (ux.quark)
-            qk_corners(x[k] - 13, y[k] - 3, 27, FM_BH + 6, T_ACCENT, 4);
     }
     for (k = 0; k < 6u; k++) {                       /* into k: its sources down to its jog row, across, down */
         for (j = 0; j < 6u; j++)
@@ -1664,8 +1362,7 @@ static void graph_title(void)
 
 #include "ui_home.c"                                  /* Skiff: HOME's four tracks (graph_tracks, home_sig) */
 /* (2.5, #97, the user's 8C) MENU > LARGE on HOME: the strip under the tall cards names the six tracks' sounds, two
- * columns of three, the selected one a band of its colour (the themes' lanes as HOME's: CRYPT's stone, NEON's sign,
- * QUARK's beam); HOME tapped: the scope, as before */
+ * columns of three, the selected one a band of its colour; HOME tapped: the scope, as before */
 static void graph_names(void)
 {
     uint32_t k;
@@ -1674,21 +1371,11 @@ static void graph_names(void)
     cv_rect(0, 0, 240, (int32_t)graph_h(), T_BG);
     for (k = 0; k < NTRK; k++) {
         const track_t *t = &trk[k];
-        int sel = k == song.sel, ib = sel && !ux.quark;
+        int sel = k == song.sel, ib = sel;
         int32_t x = 3 + (int32_t)(k / 3u) * 118, y = 2 + (int32_t)(k % 3u) * (rh + 2);
-        uint16_t col = t->p[P_MUTE] ? T_DIM : T_TRK(k), lane = sel ? (ux.quark ? ux_mix(col, T_BG, 80) : col) :
-                                                                ux.quark ? T_BG : T_SURF;
-        if (ux.crypt && !sel)
-            cr_stone(x, y, 116, rh, lane);
-        else if (ux.neon && sel) {
-            uint16_t st[2] = {col, ux_mix(col, NE_VIOLET, 70)};
-            ne_hgrad(x, y, 116, rh, st, 2);
-        } else
-            cv_rect(x, y, 116, rh, lane);
-        if (ux.quark && sel) {
-            cv_rect(x, y, 116, 1, col);
-            cv_rect(x, y + rh - 1, 116, 1, col);
-        }
+        uint16_t col = t->p[P_MUTE] ? T_DIM : T_TRK(k), lane = sel ? col :
+                                                                T_SURF;
+        cv_rect(x, y, 116, rh, lane);
         d[0] = (char)('1' + k);
         cv_text_on(x + 6, y + CAP_IN(M, rh), &AF_M, d, ib ? T_INK : col, lane);
         sound_name(t, name);
@@ -1837,14 +1524,10 @@ static const char *eng_abbr(const char *name)
     return name;
 }
 
-/* a list's selected row: a THEME bar ((Skiff S1) NEON: a sunset, as the MENU's) */
+/* a list's selected row: a THEME bar */
 static void list_bar(int32_t y)
 {
-    if (ux.neon) {
-        uint16_t st[3] = {T_THEME, NE_VIOLET, ux_mix(NE_VIOLET, T_ACCENT, 50)};
-        ne_hgrad(6, y, 228, 16, st, 3);
-    } else
-        cv_rrect(6, y, 228, 16, 4, T_THEME, T_SURF);
+    cv_rrect(6, y, 228, 16, 4, T_THEME, T_SURF);
 }
 /* a list row (17 px): the selected one a THEME bar with INK text; tag at x 14, free text from x 54 to x1 */
 #define LIST_Y(k) (3 + 17 * (int32_t)(k))
@@ -1999,10 +1682,7 @@ static void graph_bank(void)
             continue;
         }
         n = pool_refs(id);
-        if (ux.neon && pick)                         /* ((Skiff S1) NEON: the pick a dusk; the others glass, CRYPT's */
-            ne_vgrad(x, y, PV_W, th, NE_HOT, 3);     /* stone (cv_rrect)) */
-        else
-            cv_rrect(x, y, PV_W, th, 0, fill, T_BG);
+        cv_rrect(x, y, PV_W, th, 0, fill, T_BG);
         if (!n)                                      /* nothing uses it: it can be cleared ((2.0, #46) lit while KNOB 4 */
             cv_frame(x, y, PV_W, th, pick || ui.bact == BA_UNUSED ? T_TEXT : T_DIM);   /* is CLEAR UNUSED) */
         pat_num(s, id);
@@ -2042,7 +1722,7 @@ static void graph_song(void)
                  b0 = 0, b1 = 0, cm = 0, cs = 0, c0, c1;
         uint8_t ci[NENT];                            /* ((2.0, #33) COPY+: where its copies go ((#44) a chain's, part by
                                                       * part), their numbers */
-        uint16_t st[2] = {col, ux_mix(col, NE_VIOLET, 70)}, bx = ux_mix(g0, col, 35);
+        uint16_t bx = ux_mix(g0, col, 35);
         char d[2] = {(char)('1' + k), 0};
         if (cp < NENT) {
             cn = copy_ids(k, ce, ci);
@@ -2055,9 +1735,7 @@ static void graph_song(void)
             ;                                                      /* these two are rests; (#28) a REST is one too */
         for (last = first < NENT ? NENT - 1u : 0u; last > first && !ent_on(k, last); last--)
             ;
-        if (cb && ux.neon)                           /* ((Skiff S1) NEON: the band its colour into violet) */
-            ne_hgrad(0, y, SG_BAND_W, SG_H, st, 2);
-        else if (cb)
+        if (cb)
             cv_rect(0, y, SG_BAND_W, SG_H, col);
         else if (band)
             cv_rrect(3, y, 234, SG_H, 3, T_RAISE, g0);
@@ -2110,10 +1788,7 @@ static void graph_song(void)
                 fill = ux_mix(col, T_INK, 35), ink = T_INK;
             else
                 fill = T_SURF, ink = T_MID;
-            if (ux.neon && !cb && on)                /* ((Skiff S1) NEON: the entry playing a lit tube; SURF ones glass, */
-                ne_tube(x, ty, SG_W, SG_TH, fill, gi);   /* CRYPT's stone (cv_rrect)) */
-            else
-                cv_rrect(x, ty, SG_W, SG_TH, 0, fill, gi);
+            cv_rrect(x, ty, SG_W, SG_TH, 0, fill, gi);
             if (rt)
                 cv_rect(x + 3, ty + SG_TH / 2 - 1, SG_W - 6, 2, ink);
             else {
@@ -2125,8 +1800,7 @@ static void graph_song(void)
             if (lists.snd[k][src][0])                /* ((2.0, #30, the user's pick 2A) an entry with a sound: its tile's
                                                       * top right corner cut, a 4 px step, to the ground) */
                 for (r = 0; r < 4u; r++)
-                    cv_rect(x + 9 + (int32_t)r, ty, 1, (int32_t)r + 1,
-                            cb && ux.neon && !in ? ne_ramp(st, 2, (x + 9 + (int32_t)r) * 1000 / (SG_BAND_W - 1)) : gi);
+                    cv_rect(x + 9 + (int32_t)r, ty, 1, (int32_t)r + 1, gi);
             if (p == nx || cpy)                      /* staged: comes in at its launch point; ((2.0) COPY+'s: TEXT) */
                 cv_frame(x - 1, ty - 1, SG_W + 2, SG_TH + 2, cpy ? T_TEXT : mk);
             for (r = 0; lists.song && r + 1u < reps && r < 3u; r++)
@@ -2186,12 +1860,10 @@ static void graph_events(void)
             ev_name(t, id, nm);
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
             {
-                int32_t nx = cv_free_text(80, y + CAP_IN(S, 16), &AF_S, nm, sel ? T_INK : T_TEXT, bg,
+                (void)cv_free_text(80, y + CAP_IN(S, 16), &AF_S, nm, sel ? T_INK : T_TEXT, bg,
                                           226 - text_w(&AF_S, b) - 8 - 80);
                 GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
-                cv_text_r(226, y + CAP_IN(S, 16), &AF_S, b, sel ? T_INK : ux.neon ? T_ACCENT : T_TEXT, bg);
-                if ((ux.crypt || ux.neon || ux.quark) && !sel)   /* ((Skiff S1) a dotted leader to the value) */
-                    cr_leader(nx + 4, 226 - text_w(&AF_S, b) - 4, y + 11);
+                cv_text_r(226, y + CAP_IN(S, 16), &AF_S, b, sel ? T_INK : T_TEXT, bg);
             }
         }
     }
@@ -2342,33 +2014,19 @@ static void track_strip(uint32_t c, uint32_t pos, uint32_t sel, uint32_t st, uin
 static void mix_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,
                       const char *b, int large)
 {
-    int ib = sel && !ux.quark;                       /* (the selected strip a band, INK on it; (Skiff Q3) QUARK: a tint) */
-    uint16_t col = T_TRK(c), g = sel ? (ux.quark ? ux_mix(col, T_BG, 82) : col) : T_SURF, line = ib ? ux_mix(col, T_INK, 55) : T_RAISE;
+    int ib = sel;                       /* (the selected strip a band, INK on it) */
+    uint16_t col = T_TRK(c), g = sel ? col : T_SURF, line = ib ? ux_mix(col, T_INK, 55) : T_RAISE;
     uint16_t vc = ib ? T_INK : hot == 1u ? T_ACCENT : mute ? T_DIM : T_THEME, nc = ib ? T_INK : mute ? T_DIM : col;
     int32_t h = (int32_t)graph_h(), m = ts.meter[c], i;
     char d[2] = {(char)('1' + c), 0}, nm[8], v[8];
     cv_begin(MS_W, (uint32_t)h, T_BG);
-    if (ux.crypt && !sel)                            /* (Skiff C3) CRYPT: the strips stone */
-        cr_stone(0, 0, MS_W, h, g);
-    else if (ux.neon && sel) {                       /* (Skiff N3) NEON: the selected one its colour into violet, the */
-        uint16_t st[2] = {col, ux_mix(col, NE_VIOLET, 75)};   /* others glass */
-        ne_vgrad(0, 0, MS_W, h, st, 2);
-    } else if (ux.neon)
-        ne_glass(0, 0, MS_W, h, g);
-    else if (ux.quark) {                             /* (Skiff Q3) QUARK: the selected one in its colour's corners */
-        cv_rect(0, 0, MS_W, h, g);
-        if (sel)
-            qk_corners(0, 0, MS_W, h, col, 6);
-    } else
-        cv_rect(0, 0, MS_W, h, g);
+    cv_rect(0, 0, MS_W, h, g);
     GFX_HOOK_ALIGN(0, 3, 0, 27, AL_V, "mixer strip number on its line");
     cv_text_on(4, 3 + CAP_IN(V, 24), &AF_V, d, nc, g);
     if (st == 1u)                                    /* REC (recording) / armed, stopped / muted */
         cv_rect(MS_W - 11, 10, 7, 7, ib ? T_INK : T_REC);
     else if (st == 2u)
         cv_frame(MS_W - 11, 10, 7, 7, ib ? T_INK : T_ACCENT);
-    else if (st == 3u && ux.crypt)                   /* (Skiff C3) CRYPT: muted, a crossed skull */
-        cr_skull(MS_W - 12, 10, ib ? T_INK : hot == 4u ? T_ACCENT : T_MID, g, 1);
     else if (st == 3u) {
         GFX_HOOK_ALIGN(0, 3, 0, 27, AL_V, "mixer strip number on its line");
         cv_text_r(MS_W - 4, 3 + CAP_IN(S, 24), &AF_S, "M", ib ? T_INK : hot == 4u ? T_ACCENT : T_MID, g);
@@ -2389,44 +2047,13 @@ static void mix_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint
     }
     {   /* LEVEL: the fader from its foot, its cap; the meter beside it */
         int32_t fh = (int32_t)lvl * (MS_FY1 - MS_FY0) / 127, mh = m * (MS_FY1 - MS_FY0) / (TS_MH - 2);
-        if (ux.quark && mute) {                       /* (Skiff Q3) QUARK: muted, dark matter: there, nothing shows */
-            qk_dotframe(10, MS_FY0, 16, MS_FY1 - MS_FY0, T_DIM);
-            GFX_HOOK_ALIGN(0, 0, MS_W, 0, AL_H, "mixer strip value centred across");
-            cv_text_in(0, MS_FY0 + 20, MS_W, &AF_S, "DARK", T_DIM, g);
-        } else if (ux.quark) {                        /* (Skiff Q3) QUARK: a calorimeter tower, its cells the energy
-                                                       * deposited (the level), a gold cap; the meter beside it */
-            int32_t n = 12, lit = (fh * n + 25) / (MS_FY1 - MS_FY0), s;
-            for (s = 0; s < n; s++)
-                cv_rect(10, MS_FY1 - (s + 1) * 4, 14, 3, s < lit ? ux_mix(col, T_TEXT, s * 50 / n) : ux_mix(T_SURF, T_TEXT, 10));
-            cv_rect(8, MS_FY1 - lit * 4 - 2, 18, 1, hot == 1u ? T_TEXT : T_ACCENT);
-            if (mh)
-                cv_rect(27, MS_FY1 - mh, 2, mh, T_THEME);
-        } else if (ux.neon && mute) {                        /* (Skiff N3) NEON: muted, no signal (selected: dark snow on its
-                                                       * band) */
-            ne_snow(3, MS_FY0, MS_W - 6, MS_FY1 - MS_FY0, c * 7u + 3u, sel ? col : T_BG, ib ? T_INK : T_MID);
-            GFX_HOOK_ALIGN(0, 0, MS_W, 0, AL_H, "mixer strip value centred across");
-            cv_text_in(0, MS_FY0 + 22, MS_W, &AF_S, "MUTE", ib ? T_INK : T_THEME, g);
-        } else if (ux.neon) {                         /* (Skiff N3) NEON: VU columns, LEVEL (its cap white; turned: the
-                                                       * accent) and the meter */
-            ne_vu(8, MS_FY1, 9, MS_FY1 - MS_FY0, fh, ib ? T_INK : 0, sel ? line : ux_mix(T_SURF, T_TEXT, 10),
-                  sel ? 0 : hot == 1u ? T_ACCENT : T_TEXT);
-            ne_vu(19, MS_FY1, 9, MS_FY1 - MS_FY0, mh, ib ? T_INK : 0, sel ? line : ux_mix(T_SURF, T_TEXT, 10), 0);
-        } else
         cv_rect(13, MS_FY0, 6, MS_FY1 - MS_FY0, line);
-        if (ux.neon || ux.quark)
-            ;
-        else if (ux.crypt && !sel) {                  /* (Skiff) CRYPT: a torch as tall as the level (muted: out) */
-            cr_meter(13, MS_FY1, fh, mute);
-        } else {
         if (fh)
-            cv_rect(13, MS_FY1 - fh, 6, fh, vc);
-        cv_rect(10, MS_FY1 - fh - 1, 12, 2, ib ? T_INK : T_TEXT);
-        }
-        if (!ux.neon && !ux.quark) {
+        cv_rect(13, MS_FY1 - fh, 6, fh, vc);
+    cv_rect(10, MS_FY1 - fh - 1, 12, 2, ib ? T_INK : T_TEXT);
         cv_rect(23, MS_FY0, 2, MS_FY1 - MS_FY0, line);
-        if (mh)
-            cv_rect(23, MS_FY1 - mh, 2, mh, ib ? T_INK : T_MID);
-        }
+    if (mh)
+        cv_rect(23, MS_FY1 - mh, 2, mh, ib ? T_INK : T_MID);
     }
     if (lvl) {                                       /* its dB (OFF at 0), the PAN */
         int32_t dd = LEVEL_DB_X10(lvl);
@@ -2553,12 +2180,10 @@ static void draw_tracks(void)
     }
 }
 /* the scope's own state (.pool: not among the globals the audio ISR reaches): the tracks' levels, 0..1000, falling
- * (QUARK's towers, CRYPT's creatures, SKIFF's sea); (2.5, QUARK) each voice's note as last seen (its age's low bits)
- * and when (fm1_ms's) */
+ * (Skipp's sea) */
 static struct {
     uint32_t last;                                  /* the last draw's fm1_ms */
     int16_t lv[NTRK];
-    uint16_t id[NTRK][NVOICE], t0[NTRK][NVOICE];
 } scd __attribute__((section(".pool")));
 static void scope_levels(void)
 {
@@ -2573,86 +2198,6 @@ static void scope_levels(void)
     }
 }
 
-/* (Skiff Q6) QUARK: the scope as the 1.2 tour video's event display, live: each note a track plays is a collision at
- * the vertex, three particles flying out of it in the track's colour and curling in the field (ANIM OFF: they appear
- * whole); (2.5) they live as long as the note sounds: lit while it plays, fading with its envelope as it is released
- * (a hit's as its track's level falls), gone with its voice. Round the beam pipe's rings the calorimeter, eight towers
- * a track, as loud as it is (muted: dark); the vertex gold, brighter just after a hit */
-static void qk_detector(int32_t cx, int32_t cy)
-{
-    int32_t R = cy - 3, k, j;
-    uint32_t now = fm1_ms, newest = 1000u;
-    qk_disc(cx, cy, R * 58 / 100, ux_mix(T_THEME, T_SURF, 93));   /* (the glow round the beam) */
-    qk_ellipse(cx, cy, R * 19 / 100, R * 19 / 100, 0, ux_mix(T_THEME, T_SURF, 78), 24);
-    qk_dotring(cx, cy, R * 37 / 100, 40, ux_mix(T_THEME, T_SURF, 66));
-    qk_ellipse(cx, cy, R * 58 / 100, R * 58 / 100, 0, ux_mix(T_THEME, T_SURF, 70), 48);
-    qk_dotring(cx, cy, R * 76 / 100, 72, ux_mix(T_THEME, T_SURF, 50));
-    for (k = 0; k < 48; k++) {                       /* the calorimeter: the six tracks' towers in turn */
-        uint32_t ph = (uint32_t)k * (0xFFFFFFFFu / 48u), r = (uint32_t)k * 2654435761u >> 24;   /* (r: its own reach) */
-        int32_t lv = scd.lv[k % NTRK], r0 = R * 78 / 100, h = 1 + lv * (R * 22 / 100) * (600 + (int32_t)r * 400 / 255) / 1000000;
-        int32_t co = QK_COS(ph), si = QK_SIN(ph);
-        cv_line_t(cx + r0 * co / 32767, cy + r0 * si / 32767, cx + (r0 + h) * co / 32767, cy + (r0 + h) * si / 32767,
-                  ux_mix(T_TRK(k % NTRK), T_SURF, 65 - lv * 65 / 1000), 2);
-    }
-    for (k = 0; k < NTRK; k++)
-        for (j = 0; j < (int32_t)NVOICE; j++) {      /* a sounding voice an event (UNISON's, MONO's: its first) */
-            const track_t *t = &trk[k];
-            const voice_t *v = &t->v[j];
-            uint32_t age, seed = (v->age * 2654435761u ^ (uint32_t)k * 0x9E3779B9u) | 1u, u, i;
-            int32_t g, fade = 100 - scd.lv[k] / 8;  /* (the track's level: a hit fades as it rings out; the voice's */
-            uint16_t col;                           /* envelope, 0 dB .. -54 dB: a note as it is released) */
-            if (!v->active || v->stage == 4u || (j && trk_vmode(t) != V_POLY))
-                continue;
-            if (scd.id[k][j] != (uint16_t)v->age) {  /* a new note on it: flying out from now */
-                scd.id[k][j] = (uint16_t)v->age;
-                scd.t0[k][j] = (uint16_t)now;
-            }
-            age = (uint16_t)(now - scd.t0[k][j]);
-            if (age > 250u)                          /* (out: kept there, a long note's never wraps round) */
-                scd.t0[k][j] = (uint16_t)(now - 250u);
-            newest = age < newest ? age : newest;
-            g = 100 - meter_px(v->env >> 9) * 15 / 4;
-            if ((fade = g > fade ? g : fade) >= 95)
-                continue;
-            u = age >= 250u ? 0u : 1000u - age * 4u;       /* (flying out over 250 ms, slowing) */
-            g = ui_prefs & PREF_ANIM_OFF ? 1000 : 1000 - (int32_t)(u * u / 1000u);
-            col = ux_mix(T_TRK(k), T_SURF, fade < 0 ? 0 : fade);
-            for (i = 0; i < 3u; i++) {               /* three particles, each its own way */
-                uint32_t dir, e;
-                int32_t len, rc, curl, n;
-                seed = seed * 1103515245u + 12345u;
-                dir = seed * 2654435761u;
-                len = R * (34 + (int32_t)(seed >> 16) % 46) / 100;
-                rc = R * (15 + (int32_t)(seed >> 24) % 136) / 100;
-                curl = seed >> 3 & 1u ? 1 : -1;
-                n = len * g / 1000;
-                qk_track(cx + 1, cy, dir, rc, len, curl, ux_mix(col, T_SURF, 60), T_SURF, n);   /* (its glow) */
-                e = qk_track(cx, cy, dir, rc, len, curl, col, T_SURF, n);
-                if (n)
-                    cv_rect((int16_t)(e >> 16), (int16_t)e - 1, 2, 2, col);   /* (the particle) */
-            }
-        }
-    qk_disc(cx, cy, newest < 150u ? 4 : 3, ux_mix(T_ACCENT, T_SURF, 60));
-    qk_disc(cx, cy, newest < 150u ? 3 : 2, T_ACCENT);
-}
-
-/* (2.5) CRYPT: the scope as six creatures in a row, a track's each, always the same (ui_crypt.c cr_creature), on the
- * floor, its number under it */
-static void cr_creatures(void)
-{
-    static const uint8_t *const ART[NTRK] = {SPR_CR_SKULL, SPR_CR_GHOST, SPR_CR_CANDLE, SPR_CR_WITCH, SPR_CR_MONK,
-                                             SPR_CR_DEMON};
-    uint32_t k;
-    for (k = 0; k < NTRK; k++) {
-        int32_t x = 9 + (int32_t)k * 37, muted = trk[k].p[P_MUTE] != 0;
-        char d[2] = {(char)('1' + k), 0};
-        cr_creature(x, (int32_t)cv_h - 22 - ART[k][1] * 6, ART[k], scd.lv[k], T_TRK(k), muted,
-                    (ui.frame / 2u + k) * 2654435761u);
-        GFX_HOOK_ALIGN(x, (int32_t)cv_h - 19, x + 35, (int32_t)cv_h - 7, AL_HV, "scope creature's number under it");
-        cv_text_in(x, (int32_t)cv_h - 19 + CAP_IN(S, 12), 35, &AF_S, d, muted ? T_DIM : T_TRK(k), T_SURF);
-    }
-}
-
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
  * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
 static void graph_scope(uint16_t c)
@@ -2662,14 +2207,9 @@ static void graph_scope(uint16_t c)
     int32_t cy = (int32_t)cv_h / 2, py = cy, x, peak = 1500, a = cv_h >= H_GRAPH ? 46 : cy - 6;   /* (LARGE: the strip) */
     CAST_READ();                                     /* (Skiff Studio: the sound read here, the copy's at the same block) */
     w = scope_w;
-    if (cv_h >= H_GRAPH && (ux.quark || ux.crypt || ux.skipp)) {   /* (2.5) the tracks' levels: their themes' own */
+    if (cv_h >= H_GRAPH && ux.skipp) {   /* (2.5) the tracks' levels: their themes' own */
         scope_levels();
-        if (ux.quark)
-            qk_detector(120, cy);
-        else if (ux.crypt)
-            cr_creatures();
-        else
-            sk_sea(4, 236, (int32_t)cv_h * 36 / 100, (int32_t)cv_h - 1, scd.lv, fm1_ms, 2);
+        sk_sea(4, 236, (int32_t)cv_h * 36 / 100, (int32_t)cv_h - 1, scd.lv, fm1_ms, 2);
         return;
     }
     for (i = 0; i < SCOPE_N; i++) {
@@ -2684,37 +2224,6 @@ static void graph_scope(uint16_t c)
             trig = i;
             break;
         }
-    if (ux.crypt) {                                  /* (Skiff N8) CRYPT, MENU > LARGE's strip: the sound burns: fire up
-                                                      * from the foot as tall as the wave there (ember, amber, gold, its
-                                                      * tips flame), flickering */
-        int32_t foot = (int32_t)cv_h - 3, top = 6, k;
-        for (x = 0; x < PANEL_W; x += 2) {
-            int32_t s = snap[trig + (uint32_t)x], v = (s < 0 ? -s : s) * (foot - top) / peak;
-            v += (int32_t)((((uint32_t)x * 7u + ui.frame * 13u) >> 1) % 5u) - 2;   /* (the flicker) */
-            if (v < 2)
-                v = 2;
-            for (k = 0; k < 4; k++) {                /* its four bands, the foot's first */
-                int32_t y0 = foot - v * (k + 1) / 4, y1 = foot - v * k / 4;
-                cv_rect(PANEL_X0 + x, y0, 2, y1 - y0, k == 0 ? CR_EMBER : k == 1 ? T_THEME : k == 2 ? CR_GOLD : CR_FLAME);
-            }
-        }
-        return;
-    }
-    if (ux.neon && cv_h >= H_GRAPH) {                /* (Skiff N8) NEON: the sound as the skyline: the wave a ridge of
-                                                      * vector mountains over the horizon, the striped sun behind it
-                                                      * swelling with how loud it is, the floor running toward the viewer */
-        int32_t hy = (int32_t)cv_h * 64 / 100, my = hy / 2 + 2, ma = hy / 2 - 6;
-        ne_sun(120, hy, 14 + (peak > 24000 ? 24000 : peak) * 22 / 24000, 30);
-        ne_grid_run(PANEL_X0, PANEL_X0 + PANEL_W, hy, (int32_t)cv_h - 2, T_THEME, T_SURF, (int32_t)(ui.frame * 125u % 1000u));
-        cv_rect(PANEL_X0, hy, PANEL_W, 1, ux_mix(T_THEME, T_SURF, 30));
-        for (x = 0; x < PANEL_W; x += 4) {
-            int32_t y = my - snap[trig + (uint32_t)x] * ma / peak + 3;
-            if (y < hy)
-                cv_rect(PANEL_X0 + x, y, 1, hy - y, ux_mix(NE_VIOLET, T_SURF, 45));
-        }
-        cy = my;
-        a = ma;
-    } else
     cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
     for (x = 0; x < PANEL_W; x++) {
         int32_t y = cy - snap[trig + (uint32_t)x] * a / peak;    /* auto-scaled */
@@ -2730,8 +2239,7 @@ static void draw_graph(void)
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
-    uint16_t c = ux.quark ? T_THEME : T_TRK(song.sel);   /* Skiff: BLOCKS draws in the track's colour ((Skiff Q5) QUARK:
-                                                      * cyan, an instrument's readouts, as the mockup) */
+    uint16_t c = T_TRK(song.sel);   /* Skiff: BLOCKS draws in the track's colour */
     uint32_t sig;
     int32_t pad = graph_pad();                       /* (Skiff) BLOCKS: the panel 16 px taller (ui.c foot_less): ADSR and
                                                       * LFO grow into it, the fixed layouts sit centred, pad lower */
@@ -2747,13 +2255,7 @@ static void draw_graph(void)
         return;
     ui.graph_sig = sig;
     cv_begin(240, graph_h(), T_BG);
-    if (ux.crypt) {                                  /* (Skiff C3) CRYPT: stone in a double frame */
-        cr_stone(3, 0, 234, (int32_t)graph_h(), T_SURF);
-        cr_frame2(3, 0, 234, (int32_t)graph_h(), T_LINE);
-    } else
-        cv_rrect(3, 0, 234, graph_h(), 5, T_SURF, T_BG);   /* the panel (MENU > LARGE: the strip) */
-    if (ux.quark)                                    /* ((Skiff Q2) QUARK: an instrument's bracket corners) */
-        qk_corners(3, 0, 234, (int32_t)graph_h(), T_DIM, 7);
+    cv_rrect(3, 0, 234, graph_h(), 5, T_SURF, T_BG);   /* the panel (MENU > LARGE: the strip) */
     cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
     cv_oy = GOY + pad;                               /* graphs on a 100 px scale */
     if (fr.on && strip_kind() == SK_NONE) {

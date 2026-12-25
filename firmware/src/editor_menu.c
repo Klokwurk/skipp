@@ -30,7 +30,7 @@ static const uint8_t ED_MENU[][2] = {
 #if BOARD_SMK37
     {MI_KVEL, 18},                                     /* (SMK-37) KEY VELOCITY, a row of CONTROL */
 #endif
-    {MI_PHEAD, 19},                                    /* (Skiff #27) PLAYHEAD, a row of DISPLAY */
+    /* (Skipp: id 19, PLAYHEAD, retired) */
     {MI_RETURN, 20},                                   /* (2.0, D 2A) RETURN, a row of CONTROL */
     {MI_KEEPS, 21},                                    /* (2.5) KEEP SENDS, a row of CONTROL */
 };

@@ -1,8 +1,28 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* (Skipp) THEME SKIPP's own drawing: water where Skiff has blocks. HOME's scope is the sea at dusk, a layer of waves a
+/* (Skipp) Skipp's own drawing: water where Skiff has blocks. HOME's scope is the sea at dusk, a layer of waves a
  * track, back to the horizon, and the skipper at the wheel looking out over it; HOME's steps are crests on a waterline;
  * the cards' gauges and the footer's rule have a wave's edge. Our own pixel drawings (tools/gen_sprites.py), on the
- * canvas (cv_*) when ux.skipp; with any other THEME as before. Included by ui_graph.c. */
+ * canvas (cv_*) when ux.skipp: every THEME but HI-CON and PAPER, which stay as before. Included by ui_graph.c. */
+
+/* a sprite (tools/gen_sprites.py): {w, h, bits a pixel, the pixels MSB first}. spr_px: pixel i's key (1..), 0 none;
+ * ui_sprite draws keys 1..nk each z x z in its colour (cols[key - 1]), leaving the rest as they are */
+#include "ui_sprites.h"
+static uint32_t spr_px(const uint8_t *art, uint32_t i)
+{
+    uint32_t b = art[2], k = i * b;
+    return (uint32_t)(art[3u + (k >> 3)] << 8 | art[4u + (k >> 3)]) >> (16u - b - (k & 7u)) & ((1u << b) - 1u);
+}
+static void ui_sprite(int32_t x, int32_t y, const uint8_t *art, uint32_t nk, const uint16_t *cols, int32_t z)
+{
+    uint32_t w = art[0], j, i;
+    for (j = 0; j < art[1]; j++)
+        for (i = 0; i < w; i++) {
+            uint32_t v = spr_px(art, j * w + i);
+            if (v && v <= nk)
+                cv_rect(x + (int32_t)i * z, y + (int32_t)j * z, z, z, cols[v - 1u]);
+        }
+}
+#define SK_SIN(ph) sine_i((uint32_t)(ph))              /* (dsp.c sine_i: a turn is 2^32, +-32767) */
 
 /* the skipper at the wheel, 68 x 62, z times that, his coat's foot at the scene's (x, foot) */
 static void sk_skipper(int32_t x, int32_t foot, int32_t z)
@@ -67,7 +87,7 @@ static void sk_sea(int32_t x0, int32_t x1, int32_t hy, int32_t foot, const int16
         uint16_t top = l > 30 ? ux_mix(T_TRK(k), T_TEXT, 20) : ux_mix(calm, T_TEXT, 22);
         for (x = x0; x < x1; x += 2) {
             uint32_t a = (uint32_t)(x - x0) * q - ph + (uint32_t)k * 0x35000000u;
-            int32_t s = QK_SIN(a), w = QK_SIN(a * 2u / 5u + ph / 8u), y, e = y1 + (k ? 10 : 0);
+            int32_t s = SK_SIN(a), w = SK_SIN(a * 2u / 5u + ph / 8u), y, e = y1 + (k ? 10 : 0);
             s = 32767 - 2 * (s < 0 ? -s : s);        /* (a crest sharp, a trough wide, as water's; every few one higher) */
             y = y0 - amp * ((s * 3 + w) / 4) / 32767;
             cv_rect(x, y, 2, st, top);

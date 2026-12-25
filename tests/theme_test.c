@@ -41,17 +41,16 @@ int main(int argc, char **argv)
 {
     static const aag_t pg[1] = {{0, 48, 0, 0, 3, 1}};   /* one glyph 'A': 3 px, alpha 0, 8, 15 */
     static const uint8_t pd[] = {0x08, 0xf0};
-    const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, pd, 0, 0, 0};
+    const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, pd, 0, 0, 0, 0, 0};
     double worst = 100;
-    /* (Skiff, R1) THEME: SKIPP the default, HI-CON and PAPER, CRYPT, NEON and QUARK (their own widgets too) */
-    assert(NPALETTES == 6u && !strcmp(UI_PALETTES[5].name, "QUARK") && UI_QUARK_INDEX == 5u && !strcmp(UI_PALETTES[0].name, "SKIPP") && UI_SKIPP_INDEX == 0u &&
-           !strcmp(UI_PALETTES[1].name, "HI-CON") && !strcmp(UI_PALETTES[2].name, "PAPER") &&
-           !strcmp(UI_PALETTES[3].name, "CRYPT") && UI_CRYPT_INDEX == 3u &&
-           !strcmp(UI_PALETTES[4].name, "NEON") && UI_NEON_INDEX == 4u);
+    /* (Skiff, R1) THEME: SKIPP the default, HI-CON and PAPER, then Lospec's five; the sea (ux.skipp) in all but HI-CON and PAPER */
+    static const char *const NAMES[8] = {"SKIPP", "HI-CON", "PAPER", "SAPPHIRE", "REEF", "PIRATE", "KELP", "DUSK"};
+    assert(NPALETTES == 8u && UI_SKIPP_INDEX == 0u && UI_HICON_INDEX == 1u && UI_PAPER_INDEX == 2u);
+    for (unsigned p = 0; p < NPALETTES; p++) assert(!strcmp(UI_PALETTES[p].name, NAMES[p]));
     for (unsigned p = 0; p < NPALETTES; p++) {
         uint16_t *tok = &ux.bg;
         palette_set(p);
-        assert(ux.crypt == (p == UI_CRYPT_INDEX));
+        assert(ux.skipp == (p != UI_HICON_INDEX && p != UI_PAPER_INDEX));
         /* text and the things read on the screen; the generator checks the same (tools/gen_ui_palettes.py) */
         struct { uint16_t fg, bg; double min; } c[] = {
             {T_TEXT, T_BG, 12.0}, {T_TEXT, T_SURF, 9.0}, {T_MID, T_BG, 5.0}, {T_MID, T_SURF, 4.0},
@@ -120,11 +119,11 @@ int main(int argc, char **argv)
             assert(T_MID == ux_mix(T_BG, T_TEXT, UI_MID_PCT) && T_DIM == ux_mix(T_BG, T_TEXT, UI_DIM_PCT) &&
                    T_SEL == ux_mix(T_BG, T_THEME, UI_SEL_PCT) && T_RAISE == ux_mix(T_SURF, T_TEXT, UI_RAISE_PCT) &&
                    T_LANE == ux_mix(T_SURF, T_THEME, 10) && T_INK == T_BG && ux.light && T_REC == UI_REC_LIGHT);
-            assert(ux.crypt == (p == UI_CRYPT_INDEX) && ux.neon == (p == UI_NEON_INDEX) && ux.quark == (p == UI_QUARK_INDEX));
+            assert(ux.skipp == (p != UI_HICON_INDEX && p != UI_PAPER_INDEX));
         }
         ux_cpal = 0;
-        palette_set(UI_NEON_INDEX);
-        assert(T_BG == UI_PALETTES[UI_NEON_INDEX].bg && T_TRK(5) == UI_TRACKS[UI_NEON_INDEX][5] && !ux.light && ux.neon);
+        palette_set(4);
+        assert(T_BG == UI_PALETTES[4].bg && T_TRK(5) == UI_TRACKS[4][5] && !ux.light && ux.skipp);
     }
     /* the ramp cache follows the palette (a stale ramp would blend toward the old background) */
     palette_set(1);

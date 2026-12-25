@@ -126,7 +126,7 @@ static uint32_t up_gen;                      /* bumped on every user bank change
 /* (Skiff #27, @tradiuz) MENU > DISPLAY > THEME CUSTOM: the user's colours from the web editor (editor_preferences.c
  * COLORS, after Felucca 1.6's CUSTOM palette, Leo Kuroshita), eleven: BG SURF TEXT THEME ACCENT and the six tracks',
  * RGB565 low byte first, in DRUM-X's favourites row past its presets ([14][8..29]); CPAL_BYTE bit 0 a set stored, bit 1
- * in use, bits 2..4 its look (the THEME whose faces and widgets it wears). In use, settings.palette is the look. ((2.0)
+ * in use, bits 2..4 its look (the THEME whose drawing it wears). In use, settings.palette is the look. ((2.0)
  * SKS1's cpal and cpal_cols: settings_persist.c; another firmware's bytes there never read as a set) */
 #define CPAL_BYTE (favorites.factory[15][14])
 #define CPAL_COLS (&favorites.factory[14][8])          /* (22 bytes: 5 + UI_NTRK colours) */
@@ -138,9 +138,7 @@ static void theme_apply(void)                  /* settings.palette, and over it 
     ux_cpal = cpal_on() ? CPAL_COLS : 0;
     palette_set(settings.palette);
 }
-/* (Skiff #27) MENU > DISPLAY > PLAYHEAD LINE: HOME's selected lane without its THEME's figure at the playhead (NEON's
- * car, QUARK's collision, CRYPT's torch), the line only. A settings byte ([15][15]), 0 = the figure */
-#define ui_ph_line (favorites.factory[15][15])
+/* ([15][15] was Skiff's MENU > DISPLAY > PLAYHEAD LINE, for the themes' figures at HOME's playhead: Skipp has none) */
 /* (Skiff 1.3) MENU > SYSTEM > CPU 2 CORES: the second core from the next power-on (main.c, hal/fm1_cpu1.h), bit 0
  * of a settings byte ([15][5]); clear: one core, as 1.2. It clears itself when core 1 misreads or stops answering
  * ((2.7, #126) or the boot before ended in a crash or a hang; main.c). (2.5) CPU2_DEFAULT: the FM-1 starts on 2
