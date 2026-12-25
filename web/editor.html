@@ -3734,7 +3734,7 @@ const TEXT = {
     samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。", smpLib: "音のライブラリ", pack: "パックとして保存", packHelp: "この音をまとめた .zip です。保管や共有に使えます。共有するのは自分で作った音だけにしてください。",
     pack_title: "タイトル", pack_about: "どんな音か", pack_author: "名前", packKind: "鳴らし方", packSave: ".zip を保存",
     packSaved: "保存しました: {f}", packNeed: "タイトル、どんな音か、名前を入れてください。", packTitle: "タイトルには英字か数字が1つ以上要ります。",
-    packName: "枠の名前は A–Z、0–9、空白、. + & - だけです。", packRoots: "同じルートの音が2つあります。別々にしてください。", smpReport: "このパックを報告", smpLibHelp: "試聴してから、USR1〜3 のどれかに入れます。その枠の今の中身は消えます。戻すには元のファイルが要ります。",
+    packName: "枠の名前は A–Z、0–9、空白、. _ + & - だけです。", packRoots: "同じルートの音が2つあります。別々にしてください。", smpReport: "このパックを報告", smpLibHelp: "試聴してから、USR1〜3 のどれかに入れます。その枠の今の中身は消えます。戻すには元のファイルが要ります。",
     smpLibKind_all: "すべて", smpLibKind_keys: "楽器", smpLibKind_kit: "ドラムキット", smpLibKind_loop: "ループ", smpLibOne_keys: "楽器", smpLibOne_kit: "ドラムキット", smpLibOne_loop: "ループ", smpLibHear: "試聴", smpLibTo: "書き込み先", smpLibOn: "本体の",
     smpLibUse_keys: "SAMPLE の SET を USR{n} に", smpLibUse_kit: "DRUM の KIT を USR{n} に", smpLibUse_loop: "SLICE の SOURCE を USR{n} に",
     zones: "ゾーン", smpName: "名前", chooseFiles: "ファイルを選ぶ", upload: "書き込む", erase: "消去", clearList: "リストを消す",
@@ -3909,7 +3909,7 @@ const TEXT = {
     samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.", smpLib: "Sound libraries", pack: "Save as pack", packHelp: "A pack is a .zip of this sound to keep or share. Only share sounds you made yourself.",
     pack_title: "Title", pack_about: "What it sounds like", pack_author: "Your name", packKind: "Plays as", packSave: "Save the .zip",
     packSaved: "Saved {f}", packNeed: "Fill in the title, what it sounds like and your name.", packTitle: "The title needs a letter A–Z or a digit.",
-    packName: "The slot's name can have A–Z, 0–9, space and . + & - only.", packRoots: "Two sounds have the same root. Give each its own.", smpReport: "Report this pack", smpLibHelp: "Listen, then pick the slot to load it into. It replaces what the slot holds, and a slot can't be read back, so keep the files of your own sounds.",
+    packName: "The slot's name can have A–Z, 0–9, space and . _ + & - only.", packRoots: "Two sounds have the same root. Give each its own.", smpReport: "Report this pack", smpLibHelp: "Listen, then pick the slot to load it into. It replaces what the slot holds, and a slot can't be read back, so keep the files of your own sounds.",
     smpLibKind_all: "All", smpLibKind_keys: "Instruments", smpLibKind_kit: "Drum kits", smpLibKind_loop: "Loops", smpLibOne_keys: "Instrument", smpLibOne_kit: "Drum kit", smpLibOne_loop: "Loop", smpLibHear: "Listen", smpLibTo: "Load into", smpLibOn: "now in",
     smpLibUse_keys: "on a SAMPLE track, set SET to USR{n}", smpLibUse_kit: "on a DRUM track, set KIT to USR{n}", smpLibUse_loop: "on a SLICE track, set SOURCE to USR{n}",
     zones: "zones", smpName: "Name", chooseFiles: "Choose files", upload: "Upload", erase: "Erase", clearList: "Clear list",
@@ -6218,7 +6218,7 @@ function packOf(d, p) {
   const m = { id: "", name: d.name.trim(), title: clean(p.title, 40), about: clean(p.about, 120), author: clean(p.author, 60),
               kind: d.asKit ? "kit" : d.files.length === 1 && p.loop ? "loop" : "keys", files: [] };
   if (!m.title || !m.about || !m.author) return { err: "packNeed" };
-  if (!/^[A-Z0-9][A-Z0-9 .+&-]*$/.test(m.name)) return { err: "packName" };
+  if (!/^[A-Z0-9][A-Z0-9 ._+&-]*$/.test(m.name)) return { err: "packName" };
   m.id = m.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").slice(0, 24).replace(/^-+|-+$/g, "");
   if (!m.id) return { err: "packTitle" };
   const wavs = [];
