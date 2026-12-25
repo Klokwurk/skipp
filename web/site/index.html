@@ -13,7 +13,7 @@
 <style>
   .top { position: absolute; left: 0; right: 0; z-index: 2; padding-top: 14px; }
   .sknav .home img { height: 44px; }
-  header canvas.sea { height: min(68vh, 560px); }
+  header canvas.sea { height: clamp(500px, 68vh, 560px); }
   .say { padding: 44px 0 20px; }
   .say h1 { font-size: clamp(42px, 6.4vw, 76px); max-width: 15em; text-wrap: balance; }
   .say p { max-width: 39em; font-size: 19px; color: var(--sk-label); margin: 18px 0 24px; }
@@ -29,7 +29,7 @@
   .get p { margin: 0 0 14px; max-width: 44em; } .get p:last-child { margin: 0; }
   code { font-size: 13px; overflow-wrap: anywhere; }
   footer { margin-top: 56px; padding: 26px 0 48px; border-top: 1px solid var(--sk-line); }
-  @media (max-width: 760px) { .new div { grid-template-columns: minmax(0, 1fr); } header canvas.sea { height: 52vh; } .sknav { gap: 4px 16px; } .sknav .home { width: 100%; } }
+  @media (max-width: 760px) { .new div { grid-template-columns: minmax(0, 1fr); } header canvas.sea { height: max(52vh, 360px); } .sknav { gap: 4px 16px; } .sknav .home { width: 100%; } }
 </style>
 </head>
 <body class="sk">
