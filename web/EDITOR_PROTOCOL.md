@@ -111,7 +111,7 @@ watches (v2, `WATCH`), the device also sends push frames (cmds 23, 24, 26) at an
 | string | ASCII bytes, ended by a 0 byte |
 | scope | 0 = parameter of the selected track (`P_*`, 0..P_COUNT−1); 1 = global parameter (`G_*`, 0..G_COUNT−1) |
 | track | 0..NTRK−1: tracks 1..NTRK (synth parts; `INFO`'s NTRK: 4, Skiff phase 6 six) |
-| engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, (Skiff phase 7) 14 DRUM-X (NENGINES 15, Felucca and Skiff before: 14; a build with `FELUCCA_SLICE=0` keeps 13 reserved). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM DRUM-X: `ENGINE_ORDER`); the numbers stay. Engine NENGINES (15 now) still names a user slot in the favourites messages |
+| engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, 14 reserved in Skipp (DRUM-X in Skiff: see 74, 75; NENGINES 15, Felucca and Skiff before: 14; a build with `FELUCCA_SLICE=0` keeps 13 reserved). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM: `ENGINE_ORDER`); the numbers stay. Engine NENGINES (15 now) still names a user slot in the favourites messages |
 
 The engine parameters are `P_E0..P_E7`: P_COUNT−8 .. P_COUNT−1 (117..124 since Skiff phase 9), and `INFO` gives `P_E0`.
 Their meaning, range and names depend on the current engine, so re-read `DESC` for them
@@ -663,7 +663,7 @@ when the track's engine is not the saved one).
   one's missing ones load at their defaults. Zeros up to the name at 2544..2555, the hash last. A save (and the
   autosave) writes SKF4; an SKF3 or SKF2 loads as before and keeps its format where it is stored (a rename, a backup
   restore). Skiff before 2.0 shows an SKF4 slot as empty.
-- **The DRUM-X kit (Skiff phase 7).** One kit per project, for every DRUM-X track (engine 14): 8 lanes (KICK SNARE
+- **The DRUM-X kit (Skiff phase 7; Skipp passes over it and writes 0).** One kit per project, for every DRUM-X track (engine 14): 8 lanes (KICK SNARE
   CLAP HAT CL HAT OP TOM RIM BELL), 11 bytes each: a mode byte (bits 0..1 the wave SIN FM MTL BEL, 2..3 the noise
   filter LP BP HP, 4 SNAP, 5..6 the pitch modulation DECAY LONG NOISE SINE, 7 DRIVE), then patch A and patch B, five
   values 0..127 each (PITCH PMOD DECAY NOISE COLOR). SKF3 holds it at 1175: `58` ("X"), then the 88 bytes, just
@@ -894,7 +894,7 @@ weight and no longer sets it), bit 2 reserved for a MIDI monitor, bit 3 favorite
 
 UI_SET ids: 0 palette (0..count-1, the order of UI_PALETTES: GREY GREEN AMBER ICE VIOLET ROSE PAPER
 HI-CON NIGHT MONO; 1.0.2: GREY is the MONO of 1.0.1, MONO a new black and white palette; Skiff: SKIFF HI-CON PAPER
-CRYPT NEON QUARK, and (#27) CUSTOM last while a set is stored), 1 font (retired: rc 2), 2 reserved, 3 preset filter (0 all, 1 favorites). Unsupported state
+CRYPT NEON QUARK; Skipp: SKIPP HI-CON PAPER SAPPHIRE REEF PIRATE KELP DUSK, and (#27) CUSTOM last while a set is stored), 1 font (retired: rc 2), 2 reserved, 3 preset filter (0 all, 1 favorites). Unsupported state
 fields are 127.
 Both u28 signatures are four least-significant-first 7-bit bytes; compare them
 to refresh changed favorites and user slots. Factory references use stable
@@ -908,20 +908,10 @@ by the same persistence path as the panel. These changes never stop playback.
 Unchanged writes do not erase flash. Replies echo preference ids/values and
 favorite ranges so the editor rejects replies to a different request.
 
-## DRUM-X kit (74, 75; Skiff W3)
+## 74, 75: retired (Skiff's DRUM-X kit)
 
-The project's DRUM-X kit (`drumx_voice.c` `dx_kit`, one for every DRUM-X track, kept with the project: `SKF3`), as
-the device's EDIT > SOUND edits it. INFO advertises `4B 01 8` (8 lanes) after the step extras (`43 01 count`).
-Firmware without the tag answers neither command.
-
-| cmd | Request args | Reply args |
-| --- | --- | --- |
-| 74 KIT_GET | lane 0..7 (KICK SNARE CLAP CL HAT OP HAT TOM RIM BELL) | lane, wave (0 SINE, 1 FM, 2 METAL, 3 BELL), filter (0 LP, 1 BP, 2 HP), snap 0/1, pitch mod (0 DECAY, 1 LONG, 2 NOISE, 3 SINE), drive 0/1, then A's PITCH P MOD DECAY NOISE COLOR, then B's (each 0..127) |
-| 75 KIT_PUT | lane and its 15 values, as KIT_GET's reply | the lane after the write, as KIT_GET |
-
-A request of the wrong length or with a value out of range gets no reply and changes nothing. The track's MORPH (its
-first engine parameter) moves each sound from A to B. The device pushes nothing when the kit changes on it: read
-again to see its edits.
+Skipp has no DRUM-X: KIT_GET and KIT_PUT get no reply and INFO has no `4B` tag. Engine 14 stays reserved, its name `-`
+with no presets; SET, PRESET and UP_PUT of it give DRUM with its default kit.
 
 ## User sample mix (81; Skiff, #21)
 
@@ -1077,7 +1067,7 @@ rc 1), and the indexes after them are lower than before:
 
 | index | id | name | kind | values (min 0) | default | tab |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | 0 | THEME (Felucca's COLOR) | 0 | 0..5: SKIFF HI-CON PAPER CRYPT NEON QUARK (the order of `UI_PALETTES`); (#27) 6 CUSTOM while a set is stored | SKIFF (a new unit) | 0 DISPLAY |
+| 0 | 0 | THEME (Felucca's COLOR) | 0 | 0..7: SKIPP HI-CON PAPER SAPPHIRE REEF PIRATE KELP DUSK (the order of `UI_PALETTES`); (#27) 8 CUSTOM while a set is stored | SKIFF (a new unit) | 0 DISPLAY |
 | 1 | 2 | LARGE | 0 | 0 OFF, 1 ON | OFF | 0 DISPLAY |
 | 2 | 3 | ANIM | 0 | 0 ON, 1 OFF | ON | 0 DISPLAY |
 | 3 | 4 | LEDS | 0 | 0 OFF, 1 DIM LO, 2 DIM HI, 3 INV (darkest first, as the menu steps them) | DIM HI | 0 DISPLAY |
@@ -1093,12 +1083,10 @@ rc 1), and the indexes after them are lower than before:
 | 13 | 15 | RESTORE LAST | 0 | 0 ON, 1 OFF (1.2) | ON | 3 SYSTEM |
 | 14 | 16 | SCALE LEDS | 0 | 0 OFF, 1 ON (1.2) | OFF | 1 CONTROL |
 | 15 | 17 | SCREEN OFF | 0 | 0 NEVER, 1 "5 MIN", 2 "15 MIN", 3 "30 MIN", 4 "60 MIN" (1.1.5) | 30 MIN | 0 DISPLAY |
-| 16 | 19 | PLAYHEAD | 0 | 0 THEME, 1 LINE (Skiff #27) | THEME | 0 DISPLAY |
-| 17 | 20 | RETURN | 0 | 0 SNAP, 1 "1 BEAT", 2 "1 BAR" (Skiff 2.0) | 1 BAR | 1 CONTROL |
-| 18 | 21 | KEEP SENDS | 0 | 0 OFF, 1 ON (Skiff 2.5): ON, a sound load keeps the track's CHORUS DELAY REVERB sends | OFF | 1 CONTROL |
+| 16 | 20 | RETURN | 0 | 0 SNAP, 1 "1 BEAT", 2 "1 BAR" (Skiff 2.0) | 1 BAR | 1 CONTROL |
+| 17 | 21 | KEEP SENDS | 0 | 0 OFF, 1 ON (Skiff 2.5): ON, a sound load keeps the track's CHORUS DELAY REVERB sends | OFF | 1 CONTROL |
 
-PLAYHEAD (id 19, Skiff #27): THEME draws the THEME's figure at the playhead on HOME's selected lane (CRYPT's torch,
-NEON's car, QUARK's collision), LINE the playhead's line only; SKIFF, HI-CON and PAPER draw no figure either way.
+PLAYHEAD (id 19, Skiff #27) is retired in Skipp: it belonged to CRYPT, NEON and QUARK.
 
 The device's AUDIO tab shows SPEAKER EQ, USB LEVEL, CLICK, CLICK LEVEL, COUNT-IN (index 7, 8, 10, 11, 12).
 CLICK: the metronome while the transport runs: OFF, REC (while a track is armed), ON (always); CLICK LEVEL its

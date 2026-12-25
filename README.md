@@ -15,6 +15,9 @@ Skipp 4 has run on one FM-1 so far. Install it at your own risk; the installer s
 - **Sampling over USB** from a phone or computer (after [skiff-hybrid](https://github.com/voxelobj/skiff-hybrid)), and WAV files from a FAT32 thumb drive.
 - **START and END** for a sample, per track, while the pattern runs.
 - **What you play, at the top of the screen:** the selected track's note or chord by name, a drum's lane, a slice or a pad.
+- **Your own drum kit:** DRUM's KIT USR1 to USR3 plays a bank you recorded or loaded from a drive, pads 1 to 8 on its eight lanes, with a level, pan, tune and decay for each.
+- **Its own look:** the captain and the sea, and five themes from [Lospec](https://lospec.com/palette-list) palettes: SAPPHIRE (*Sand + Sapphire* by Ruminino), REEF (*Coral Reef* by Xandre), PIRATE (*Ye Olde Pirate Modde* by Levellass, submitted by P-Tux7), KELP (*seaflower15* by un_deady) and DUSK (*Pirate's Adventure* by Siegraas).
+- Left out to make room: Skiff's CRYPT, NEON and QUARK themes and its DRUM-X engine. A project that used DRUM-X plays DRUM in its place.
 - The BREAK and FUNK loops moved out of the firmware to `assets/breaks/`.
 - Fixes by rpekarsky and Skiff pull request 178.
 

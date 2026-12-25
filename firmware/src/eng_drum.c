@@ -125,11 +125,16 @@ static uint32_t drum_swaps(const track_t *t)
 }
 
 /* (2.0, #35) user kit slot k's sample for lane l: the narrowest zone holding the lane's note (DRUM_LANE_NOTE, as
- * SAMPLE picks one), as a voice keeps it (0x8000 | k << 5 | zone); 0 none: the lane silent */
+ * SAMPLE picks one), as a voice keeps it (0x8000 | k << 5 | zone); 0 none: the lane silent. (Skipp) A bank recorded on the unit or loaded off a drive has pads,
+ * not a kit's keys: pads 1..8 play lanes 1..8 */
 static uint32_t drum_user_zone(uint32_t k, uint32_t l)
 {
     uint32_t i, zi = 0, w = 128u, note = DRUM_LANE_NOTE[l & (NLANE - 1u)];
     k %= SMP_USER_SLOTS;
+#if FELUCCA_SAMPLER
+    if (usr_pads[k])                                 /* (Skipp) a bank of pads: pads 1..8 on lanes 1..8 */
+        note = 53u + SMP_PAD_KEYS[l & (NLANE - 1u)];
+#endif
     for (i = 0; i < usr_nz[k]; i++) {
         const smp_zone_t *z = &usr_zone[k][i];
         if (note >= z->lo && note <= z->hi && (uint32_t)(z->hi - z->lo) <= w) {

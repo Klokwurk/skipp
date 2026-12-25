@@ -498,6 +498,8 @@ EOF
             build/slice_demo/loop build/slice_demo
         $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/smpmix_test" tests/smpmix_test.c -lm
         run "(#21) a user slot's sounds: LEVEL, REV, DLY, their store with the slot, old slots as uploaded; (#35) a slot as DRUM's KIT; (#160) KIT to it after SLICE, hits ringing" "$OUT/smpmix_test"
+        $CC -O2 -w -DFELUCCA_SAMPLER=1 -Ibuild/gen -Ifirmware/src -o "$OUT/smpmix_test_rec" tests/smpmix_test.c -lm
+        run "  with the recorder built in (Skipp): a bank of pads as DRUM's KIT, pads 1..8 on lanes 1..8" "$OUT/smpmix_test_rec"
         $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/smx_path_test" tests/smx_path_test.c -lm
         run "(#163) SAMPLES' values from the knobs and the editor to the flash and back after a power cycle: the page left or 10 s idle, never while playing; TOO LONG once, only the slot changed" "$OUT/smx_path_test"
     else
