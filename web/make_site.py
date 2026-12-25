@@ -17,7 +17,7 @@
   web/make_site.py PACKAGE.fwsc 2.8-skipp.N OUT_DIR [--tested]
 
 The package must be one made by tools/fm1pkg_make.py (Felucca's own loader, no vendor files), for the FM-1 (FM-1_7xx).
-Without --tested the installer says that this build has not run on a real FM-1 and asks for a tick first.
+Without --tested the installer and the front page call this build a test version, and the installer asks for a tick first.
 """
 import hashlib
 import json
