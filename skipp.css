@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+   Skipp's look, for every page of its site: the colours of the firmware's SKIPP theme (firmware/src/ui_skipp.c,
+   tools/gen_ui_palettes.py). Change them here. */
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Inter Tight"; src: url("fonts/InterTight-Latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  --sk-bg: #001018; --sk-tile: #082431; --sk-raise: #203c4a; --sk-fg: #f6faf6; --sk-label: #acb6b4; --sk-line: #293841;
+  --sk-value: #ffd683; --sk-acc: #ffba4a; --sk-rec: #ff484a;
+  --sk-t1: #ff7a59; --sk-t2: #2dd4bf; --sk-t3: #facc50; --sk-t4: #60b0ff; --sk-t5: #e88cdc; --sk-t6: #b2e86e;
+  --sk-cond: "Barlow Condensed", "Arial Narrow", sans-serif; --sk-sans: "Inter Tight", -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+.sknav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; font: 700 17px/1 var(--sk-cond); letter-spacing: .06em; text-transform: uppercase; }
+.sknav a { color: var(--sk-label); text-decoration: none; padding: 8px 0 6px; border-bottom: 3px solid transparent; }
+.sknav a:hover, .sknav a[aria-current] { color: var(--sk-fg); border-bottom-color: var(--sk-acc); }
+.sknav .home { margin-right: auto; border: 0; }
+.sknav .home img { display: block; height: 33px; image-rendering: pixelated; }
+canvas.sea { display: block; width: 100%; image-rendering: pixelated; background: var(--sk-tile); }
+
+/* the plain pages (front page, installer): the editor, the manual and Try Skipp have their own layouts */
+body.sk { margin: 0; background: var(--sk-bg); color: var(--sk-fg); font: 17px/1.6 var(--sk-sans); -webkit-text-size-adjust: 100%; color-scheme: dark; }
+.sk a { color: inherit; text-decoration-color: var(--sk-acc); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.sk .sknav a { text-decoration: none; }
+.sk .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+.sk h1, .sk h2, .sk h3 { font-family: var(--sk-cond); font-weight: 700; line-height: 1; margin: 0; }
+.sk .btn, .sk button { display: inline-block; font: 700 21px/1 var(--sk-cond); letter-spacing: .03em; color: #001018; background: var(--sk-acc); border: 0;
+  padding: 14px 22px 13px; cursor: pointer; text-decoration: none; }
+.sk .btn:hover, .sk button:hover:enabled { background: var(--sk-value); }
+.sk .btn.quiet { background: var(--sk-raise); color: var(--sk-fg); }
+.sk button:disabled { background: var(--sk-raise); color: var(--sk-label); cursor: default; }
+.sk :focus-visible { outline: 3px solid var(--sk-t2); outline-offset: 3px; }
+.sk .small { color: var(--sk-label); font-size: 14px; line-height: 1.55; }
+.warnbox { background: var(--sk-tile); border-top: 4px solid var(--sk-t1); padding: 16px 18px; margin: 0 0 20px; }
+.warnbox p { margin: 0 0 10px; } .warnbox p:last-child { margin: 0; }
+.warnbox label { display: flex; gap: 10px; align-items: flex-start; } .warnbox input { width: 20px; height: 20px; flex: none; margin: 4px 0 0; accent-color: var(--sk-acc); }
