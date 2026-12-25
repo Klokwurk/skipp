@@ -67,8 +67,11 @@ static void sk_step(int32_t x, int32_t y, int32_t h, int kind, uint16_t on, uint
 }
 
 /* the sea: sky and a setting sun, then NTRK layers of waves from the horizon to the ship, track 1 the nearest. A layer
- * rolls as high as its track is loud, in its colour, bright at the crest; a silent or muted one lies calm and dark */
-static void sk_sea(int32_t x0, int32_t x1, int32_t hy, int32_t foot, const int16_t *lv, uint32_t ms, int32_t z)
+ * rolls as high as its track is loud, in its colour, bright at the crest; a silent or muted one lies calm and dark.
+ * They come in from the right, toward him, the near ones faster; as a track's note peaks (cap, 1000 falling to 0) its crests break
+ * white, the foam down the side they roll to */
+static void sk_sea(int32_t x0, int32_t x1, int32_t hy, int32_t foot, const int16_t *lv, const int16_t *cap, uint32_t ms,
+                   int32_t z)
 {
     static const uint8_t AT[NTRK] = {70, 48, 31, 18, 9, 2};   /* a layer's mean level under the horizon, of 100 */
     int32_t k, i, x, d = foot - hy, sx = x0 + (x1 - x0) * 78 / 100, r = d / 5 + 2;
@@ -94,15 +97,21 @@ static void sk_sea(int32_t x0, int32_t x1, int32_t hy, int32_t foot, const int16
         uint32_t q = 0x01100000u + (uint32_t)k * 0x00700000u, ph = ms * (900000u + (uint32_t)near * 170000u);
         uint16_t calm = ux_mix(T_SURF, T_BG, near * 8), c = l > 30 ? ux_mix(calm, T_TRK(k), 26 + l * 26 / 1000) : calm;
         uint16_t top = l > 30 ? ux_mix(T_TRK(k), T_TEXT, 20) : ux_mix(calm, T_TEXT, 22);
+        int32_t wc = cap && l > 30 ? cap[k] : 0;
         for (x = x0; x < x1; x += 2) {
-            uint32_t a = (uint32_t)(x - x0) * q - ph + (uint32_t)k * 0x35000000u;
-            int32_t s = SK_SIN(a), w = SK_SIN(a * 2u / 5u + ph / 8u), y, e = y1 + (k ? 10 : 0);
+            uint32_t a = (uint32_t)(x - x0) * q + ph + (uint32_t)k * 0x35000000u;
+            int32_t s = SK_SIN(a), w = SK_SIN(a * 2u / 5u - ph / 8u), y, e = y1 + (k ? 10 : 0);
             s = 32767 - 2 * (s < 0 ? -s : s);        /* (a crest sharp, a trough wide, as water's; every few one higher) */
             y = y0 - amp * ((s * 3 + w) / 4) / 32767;
             cv_rect(x, y, 2, st, top);
             cv_rect(x, y + st, 2, (e > foot ? foot : e) - y - st, c);
             if (s > 20000 && l > 30)                 /* foam under the crest */
                 cv_rect(x, y + st, 2, st, ux_mix(c, top, 55));
+            if (wc > 80) {                           /* a whitecap: from the crest (h 0) 1/5 of a wave ahead, 1/16 behind */
+                int32_t h = (int32_t)(a * 2u) >> 16, r1 = (h < 0 ? 13000 : 4000) * wc / 1000, in = r1 - (h < 0 ? -h : h);
+                if (in > 0)
+                    cv_rect(x, y - (in * 2 > r1), 2, 1 + st * 2 * in / r1 + (h >> 10 & 1), RGB(244, 246, 238));
+            }
             if (k < 2 && s < -26000)                 /* a glint in the trough */
                 cv_rect(x, y + 6 + 5 * (k == 0), 2, 1, ux_mix(c, top, 35));
         }

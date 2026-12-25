@@ -1238,7 +1238,7 @@ static void draw_splash(void)
     if (ux.skipp) {   /* (Skipp) the skipper at the wheel, the sea in its six layers */
         cv_begin(SPL_SQ, 72, T_RAISE);
         cv_rect(SPL_PAD, 0, SPL_SQ - 2 * SPL_PAD, 72, T_SURF);
-        sk_sea(SPL_PAD, SPL_SQ - SPL_PAD, 26, 72, 0, 0, 1);
+        sk_sea(SPL_PAD, SPL_SQ - SPL_PAD, 26, 72, 0, 0, 0, 1);
         cv_blit(SPL_X0, 84);
     } else {   /* Skiff: the tracks' colours, a block each, between the bands (centred: 18 px in from each side; (phase 6)
          * six: 20 px, 24 apart, design/mock_p6.py splash) */
