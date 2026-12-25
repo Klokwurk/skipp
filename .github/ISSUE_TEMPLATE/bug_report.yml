@@ -1,15 +1,15 @@
 name: Bug report
-description: Something in Skiff doesn't work as it should (one bug per issue)
+description: Something in Skipp doesn't work as it should (one bug per issue)
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        One reproducible bug per issue, on Skiff (not Felucca). Ideas and questions are welcome as issues too: say which it is in the title.
+        One reproducible bug per issue, on Skipp (not Skiff or Felucca). Ideas and questions are welcome as issues too: say which it is in the title.
   - type: input
     id: version
     attributes:
-      label: Skiff version
+      label: Skipp version
       description: Hold HOME > ABOUT on the FM-1
       placeholder: "v1.0"
     validations:

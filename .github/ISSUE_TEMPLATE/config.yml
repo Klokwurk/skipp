@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Felucca (the firmware Skiff is built on)
+  - name: Felucca (the firmware Skiff and Skipp are built on)
     url: https://github.com/hugelton/Felucca
-    about: Felucca's own behaviour, on Felucca. Please report Skiff's here, not there.
+    about: Felucca's own behaviour, on Felucca. Please report Skipp's here, not there or on Skiff.
