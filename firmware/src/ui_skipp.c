@@ -25,7 +25,7 @@ static void ui_sprite(int32_t x, int32_t y, const uint8_t *art, const uint16_t *
 #define SK_SIN(ph) sine_i((uint32_t)(ph))              /* (dsp.c sine_i: a turn is 2^32, +-32767) */
 
 /* the skipper at the wheel, 68 x 62, z times that, his coat's foot at the scene's (x, foot), the corner of his mouth
- * down. Playing, he nods on each beat, one of his pixels: down fast, held a moment, up again; his head and beard in one
+ * down. Playing, he nods on beats 2 and 4, one of his pixels: down fast, held a moment, up again; his head and beard in one
  * piece, the beard behind his coat and arm */
 static void sk_skipper(int32_t x, int32_t foot, int32_t z)
 {
@@ -36,7 +36,7 @@ static void sk_skipper(int32_t x, int32_t foot, int32_t z)
     uint32_t at, step;
     int32_t nod = 0;
     if (song.playing && z > 1 && (step = div_samples(2)) != 0u) {   /* (the splash: no tempo yet, a step of 0) */
-        at = launch_steps % 4u * 64u + launch_pos * 64u / step;     /* into the beat, of 256 */
+        at = (launch_steps + 4u) % 8u * 64u + launch_pos * 64u / step;   /* since beat 2 or 4, 256 a beat */
         nod = at >= 120u ? 0 : at < 16u || at >= 88u ? 1 : 2;
     }
     ui_sprite(x + 8 * z, foot - 61 * z + nod, SPR_SKIPPER_HEAD, COLS, z);
