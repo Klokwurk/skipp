@@ -440,7 +440,7 @@ static void menu_put(uint32_t row, uint32_t v)
 static void settings_reset(void)
 {
     uint32_t i;
-    menu_put(MI_COLOR, UI_SKIFF_INDEX);
+    menu_put(MI_COLOR, UI_SKIPP_INDEX);
     ui_prefs = PREF_BPM_LOCK;
     fx_usb_fixed = 0;
 #if FELUCCA_SAMPLER

@@ -136,6 +136,8 @@ static void graph_tracks(void)
                 cv_rect(x + 1, cy + 1, HL_CELL_W - 2, 1, ux_mix(on, T_TEXT, 60));
             } else if (ux.neon && !sel && !step_tie(st)) {
                 cv_rect(x + HL_CELL_W / 2 - 1, cy + ch / 2, 2, 1, off);   /* (nothing: a dim dash) */
+            } else if (ux.skipp) {                    /* (Skipp) a crest, a swell, a ripple (ui_skipp.c) */
+                sk_step(x, cy, ch, step_on(st) || st->hit ? 2 : step_tie(st) ? 1 : 0, on, off);
             } else if (step_on(st) || st->hit) {
                 cv_rect(x, cy, HL_CELL_W, ch, on);
             } else {

@@ -328,6 +328,9 @@ static void draw_column_blocks(uint32_t c, const char *label, const char *val, c
                  hot ? T_INK : T_MID, hot ? T_THEME : T_LINE);
     else if (ratio >= 0) {
         int32_t fx = ratio * COL_W / 1000;
+        if (ux.skipp)                                 /* (Skipp) its top a wave's */
+            sk_wave_bar(0, COL_H - BK_GH - 1, fx < 3 ? 3 : fx, BK_GH + 1, hot ? T_INK : vc == T_DIM ? T_DIM : T_TRK(tk));
+        else
         cv_rect(0, COL_H - BK_GH, fx < 3 ? 3 : fx, BK_GH, hot ? T_INK : vc == T_DIM ? T_DIM : T_TRK(tk));
     }
     cv_blit((uint32_t)CARD_X(c), Y_LABEL);
