@@ -1743,21 +1743,23 @@ static void lists_undo(const char *label)
     undo.keep = 0;
     memcpy(undo.step, &lists, sizeof lists);
 }
-/* (2.5) SHIFT + EDIT on SONG: the selected entry emptied there and then, playing too, without a dialog: its pattern
+/* (2.5) HOME + EDIT on VARIATIONS ((Skipp) PERFORM: EDIT + its key): entry e emptied there and then, playing too, without a dialog: its pattern
  * stays in the pool (KNOB 2's CLEAR may erase it), a track on it plays on to its end; SAVE held brings it back */
-static void song_del(void)
+static void song_del(uint32_t e)
 {
-    uint32_t k = song.sel % NTRK, e = sg.entry % NENT;
+    uint32_t k = song.sel % NTRK;
     char b[8] = {'T', (char)('1' + k), ' ', (char)('A' + e), 0};
     if (!lists.ent[k][e][0]) {
         ui_say(b, " EMPTY");
         return;
     }
-    lists_undo("ENTRY");
+    lists_undo("VARIATION");
+    if (bank_next(k) == e)                              /* (staged: it stays out) */
+        (void)bank_cancel(k);
     fm1_irq_off();
     lists.ent[k][e][0] = lists.snd[k][e][0] = lists.snd[k][e][1] = 0;
     fm1_irq_on();
-    ui_say(b, " CLEARED");
+    ui_say(b, " DELETED");
 }
 static void song_wipe(void)
 {
@@ -2389,7 +2391,7 @@ static void ui_input(void)
         shift_mark();                                   /* not EDIT's layer locked: EDIT held + HOME still locks it) */
         home_long = 0;
         if (cur_page()->graph == GR_SONG)               /* ((2.5) on SONG: the entry emptied) */
-            song_del();
+            song_del(sg.entry % NENT);
         else
             sel_delete(TSEL);
     }

@@ -21,7 +21,7 @@ Each rule comes from what FM-1 owners said about the stock firmware, Felucca and
    - **SELECT turns pages** (phase 8; `ui.c` `page_step`, `ui_input.c` `select_turn`): either way, a detent a page, in the order the family's button steps them, stopping at the first and the last (no wrap). GLO's MIXER, DELAY, REVERB, CHORUS and GLOBAL are one family (U3). The button still steps forward from wherever SELECT left you. On a sheet (DRUM-X's SOUND, FM6's OPERATOR and ALL OPS; `ui.c` `sheet_t`) SELECT moves the knobs down the sheet first, then on to the page beside it.
    - On HOME (no pages) SELECT still says BPM LOCKED; with a layer held it does nothing to the page under it. With BPM LOCK OFF, SELECT is the tempo everywhere, Felucca's way, except on the sheets, where nothing else reaches their rows (U1).
 4. **There is one modifier model: layers.** A button held for longer than the hold time (MENU > HOLD, every button's) shows its map, and SHIFT + the button keeps it open (U2: it was a double tap, which fast page flipping set off).
-   - HOME held is **SHIFT**. Held alone a moment, its map covers the panel under the page's cards (U5, the review's A1; `ui_layer.c` `draw_shift`): what every control does on this page, 4 rows of 3 cells as the layer maps, this page's own jobs in TEXT (NOTES: PRESETS STEP, KEYS PICK, KEYS + REC WRITE, EDIT + REC CLEAR, + EDIT DELETE), the ones the same everywhere in MID, the SHIFT combos lit (+ SAVE TAKE, + REC REC SET, + BUTTON LOCK); the header's title says SHIFT, the footer LET GO: MENU. A combo ends it; HINTS OFF shows none.
+   - HOME held is **SHIFT** (Skipp: the screens say HOME, never SHIFT, as no button has that name: `ui.c` `SHIFT_BTN`). Held alone a moment, its map covers the panel under the page's cards (U5, the review's A1; `ui_layer.c` `draw_shift`): what every control does on this page, 4 rows of 3 cells as the layer maps, this page's own jobs in TEXT (NOTES: PRESETS STEP, KEYS PICK, KEYS + REC WRITE, EDIT + REC CLEAR, + EDIT DELETE), the ones the same everywhere in MID, the SHIFT combos lit (+ SAVE TAKE, + REC REC SET, + BUTTON LOCK); the header's title says SHIFT, the footer LET GO: MENU. A combo ends it; HINTS OFF shows none.
    - HOME held alone and then let go opens the MENU, on release, so it never races a combo.
    - A tap never flashes a layer screen. (#40, #59, D#83; Sloop #1, #46)
 5. **Knobs change only what is on the screen.** A turn made while a layer opens or closes is ignored. (#39, #102)
@@ -112,6 +112,10 @@ while stopped, its tempo, length and first beat found by Skiff.
 - **The hint** (2.5, `ui_layer.c` `free_hint`): the first 8 notes played stopped (16 log entries since the stop) say
   SHIFT + SAVE: FREE TAKE (SMK: SHIFT + BT) once, bit 0 of `layer_seen` (no layer has it); not over a message, a
   dialog or the menu, never with HINTS OFF.
+
+(Skipp) NOTES shows what a detent of START and LENGTH moves under the roll (START BY, LEN BY; HOME + KNOB 2 / 3 sets
+them). A variation is deleted with HOME + EDIT on VARIATIONS (its footer says so) or, with ARP held (PERFORM), EDIT held
+and its key; one undo.
 
 Add a combo here before adding it to the code. Every SHIFT combo has to appear on the SHIFT map.
 
@@ -547,7 +551,7 @@ The colours differ in lightness as well as hue, and always appear with the track
 - **Sentence case** for the lines that explain, as the mockup's dialog and TAKE box: recording starts after 1, list ALL to add sounds, teach each button and knob. Titles, labels, values and key hints stay in capitals.
 - **Track numbers** (`icons.c` `cv_trk`): no cushions. The number stands alone in its track's colour, as on the HOME lanes: V where Felucca's 16 px cushion went (footer, MIXER, the GLO layer's SOLO keys), M where its 12 px one went (the GLO cards, the layers' mute keys). It's INK on a light tile or a held key, and DIM for a silent track. The TAKE box's chip, the number on its colour, is the one square, as in the mockup.
 
-**Skipp's themes:** SKIPP (the default), HI-CON, PAPER, then five palettes from Lospec: SAPPHIRE, REEF, PIRATE, KELP, DUSK (`tools/gen_ui_palettes.py`; credits in LICENSING.md). All but HI-CON and PAPER draw the captain and the sea (`ui_skipp.c`). Skiff's CRYPT, NEON and QUARK, their letters, motifs and MENU's PLAYHEAD are gone (`ui_crypt.c`, `ui_neon.c`, `ui_quark.c`); what follows on them describes Skiff.
+**Skipp's themes:** SKIPP (the default), HI-CON, PAPER, then nine after Lospec's palettes: SAPPHIRE, REEF, PIRATE, KELP, DUSK, HORIZON, ATARDECER, SUNSET, CALM (sixteen at most: CUSTOM's look is 4 bits; `tools/gen_ui_palettes.py`; credits in LICENSING.md). All but HI-CON and PAPER draw the captain and the sea (`ui_skipp.c`). Skiff's CRYPT, NEON and QUARK, their letters, motifs and MENU's PLAYHEAD are gone (`ui_crypt.c`, `ui_neon.c`, `ui_quark.c`); what follows on them describes Skiff.
 
 **Defaults (Skiff):** a new unit gets SKIFF. **THEME** (the review's R1; MENU > THEME, was COLOR; `tools/gen_ui_palettes.py`): SKIFF, HI-CON, PAPER, CRYPT, NEON, QUARK. A unit on HI-CON or PAPER keeps it; on any other palette of before (GREY, GREEN, AMBER, ICE, VIOLET, ROSE, NIGHT, MONO, Felucca's twenty) it starts on SKIFF. CRYPT (`gfx.c` `ux.crypt`) brings its own font and widgets too (the theming phases C2-C4); NEON (`ux.neon`) CRYPT's
 font and its own widgets (N1-N8); QUARK (`ux.quark`) Skiff's Barlow faces and its own widgets (Q1-Q5).

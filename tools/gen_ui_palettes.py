@@ -20,8 +20,8 @@ blends at palette_set() time (src/gfx.c, the same integer maths as mix() here):
   INK  = BG: text on a selection or THEME fill
 Outside the palette: REC, a fixed red; the QR code's fixed black and white; the crash screen's fixed red.
 (Skiff, the review's R1) The palettes are the MENU's THEME: SKIPP (the default), HI-CON and PAPER (for reading in
-bright or dim light), then SAPPHIRE, REEF, PIRATE, KELP and DUSK (Lospec's, in the places of Skiff's CRYPT, NEON and
-QUARK and after them). At most eight: THEME CUSTOM's look is 3 bits (src/ui.c CPAL_BYTE). Saved settings name them by a
+bright or dim light), then SAPPHIRE, REEF, PIRATE, KELP, DUSK, HORIZON, ATARDECER, SUNSET and CALM (after Lospec's, in
+the places of Skiff's CRYPT, NEON and QUARK and after them). At most sixteen: THEME CUSTOM's look is 4 bits (src/ui.c CPAL_BYTE). Saved settings name them by a
 tagged id (THEME_TAG + index). Earlier ids are migrated: PAL_TAG + an index into the eleven palettes before THEME
 (UI_PALETTE_MIGRATE11), and below 20 Felucca's oldest twenty (UI_PALETTE_MIGRATE20); a palette that is gone is SKIPP.
 --report prints the WCAG contrast of every pairing. The tool fails (exit 1) on any miss.
@@ -48,7 +48,7 @@ PALETTES = [
     ("SKIPP",  (3, 18, 28),     (9, 38, 52),     (240, 250, 240), (255, 214, 130), (255, 186, 73)),
     ("HI-CON", (0, 0, 0),       (40, 40, 40),    (255, 255, 255), (255, 232, 0),   (0, 230, 255)),
     ("PAPER",  (244, 239, 228), (226, 218, 202), (34, 30, 24),    (10, 84, 70),    (172, 56, 8)),
-    # (Skipp) five of Lospec's palettes (lospec.com/palette-list/...), each using only colours of its own: bg, surf, text,
+    # (Skipp) after Lospec's palettes (lospec.com/palette-list/...), the first five but KELP only in colours of their own: bg, surf, text,
     # theme, accent picked here; the names here are Skipp's. Credits: LICENSING.md
     # Sand + Sapphire, by Ruminino (sand-sapphire)
     ("SAPPHIRE", hx("00084b"), hx("07147b"), hx("ffffff"), hx("ffbc02"), hx("ffee02")),
@@ -56,10 +56,20 @@ PALETTES = [
     ("REEF",     hx("33002b"), hx("590034"), hx("ffefbf"), hx("f2c291"), hx("f2f291")),
     # Ye Olde Pirate Modde, by Levellass, submitted by P-Tux7 (ye-olde-pirate-modde)
     ("PIRATE",   hx("000000"), hx("24303c"), hx("fcfcfc"), hx("f3e375"), hx("eb923c")),
-    # seaflower15, by un_deady (seaflower15)
-    ("KELP",     hx("190c1f"), hx("233b3b"), hx("e6ffcc"), hx("b1cc7a"), hx("ccb17a")),
+    # KELP: seaflower15's greens, by un_deady (seaflower15), made clearer: on the FM-1's screen its own were muddy
+    ("KELP",     hx("04140f"), hx("0f3a33"), hx("f2ffe0"), hx("b9ee5a"), hx("ffc24d")),
     # Pirate's Adventure, by Siegraas (pirates-adventure)
     ("DUSK",     hx("1e121f"), hx("3d2845"), hx("d4e8f7"), hx("9fa2e6"), hx("f0c56e")),
+    # Four sunsets. Each has fewer bright (HORIZON, ATARDECER) or no dark colours (SUNSET, CALM) than a theme needs: those
+    # missing are its own, lightened or darkened
+    # Sunset horizon, by pp nn (sunset-horizon)
+    ("HORIZON",   hx("02011b"), hx("240640"), hx("dbd875"), hx("c8a44f"), hx("d47a3c")),
+    # Atardecer, by sebastian rodriguez (atardecer)
+    ("ATARDECER", hx("0b1f2a"), hx("372a3b"), hx("ffd89a"), hx("f5ba2e"), hx("fa782d")),
+    # Sunset 8, by SamRI (sunset-8)
+    ("SUNSET",    hx("14142a"), hx("2a2a4c"), hx("ffff78"), hx("ffa936"), hx("ff8b6f")),
+    # Calm Sunset, by Paulina Riva (calm-sunset)
+    ("CALM",      hx("1f1424"), hx("3a2742"), hx("fffcf1"), hx("f9d8a1"), hx("e88fb8")),
 ]
 SKIPP, HICON, PAPER = "SKIPP", "HI-CON", "PAPER"
 # the six tracks' colours (src/gfx.c T_TRK; (Skiff phase 6) T5, T6 too): a palette not named here gives every track
@@ -69,8 +79,12 @@ TRACKS = {"SKIPP": [(255, 122, 89), (45, 212, 191), (250, 204, 80), (96, 176, 25
           "SAPPHIRE": hxs("e27c00 31c9dd ffbc02 1597d5 ffee02 82f2f5"),
           "REEF": hxs("cc785c 5cccb0 f2f291 f291f2 b0cc5c ffbfef"),
           "PIRATE": hxs("eb923c 3ca6f3 f3e375 a6cf34 db7996 b2dbeb"),
-          "KELP": hxs("ccb17a 4d993d e6ffcc a3a3cc 998a3d b1cc7a"),
-          "DUSK": hxs("b58748 79b3e0 f0c56e 8780cf 9cbf67 aed1eb")}
+          "KELP": hxs("ffc24d 3fd07a f2ffe0 a9a6ff ff8f6b b9ee5a"),
+          "DUSK": hxs("b58748 79b3e0 f0c56e 8780cf 9cbf67 aed1eb"),
+          "HORIZON": hxs("d47a3c d1cf5d d9604c c8a44f d0587a a878d0"),
+          "ATARDECER": hxs("fa782d f5ba2e ee6a5a a2a850 d4708a b48ac0"),
+          "SUNSET": hxs("ff8b6f ffd647 e67595 8c8cd8 ffa936 bc84b4"),
+          "CALM": hxs("cb7ca2 f9d8a1 e1aea4 a884b8 ffecb2 c0809e")}
 NTRACKS = 6
 # the eleven palettes before THEME (index order: their ids PAL_TAG + index) and Felucca's oldest twenty (ids below 20)
 OLD11 = ["GREY", "GREEN", "AMBER", "ICE", "VIOLET", "ROSE", "PAPER", "HI-CON", "NIGHT", "MONO", "SKIPP"]
@@ -165,7 +179,7 @@ def main():
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
     fails = []
-    assert PALETTES[0][0] == SKIPP and len(OLD) == 20 and len(OLD11) == 11 and len(PALETTES) <= 8
+    assert PALETTES[0][0] == SKIPP and len(OLD) == 20 and len(OLD11) == 11 and len(PALETTES) <= 16
     rows = [derive(p) for p in PALETTES]
     for name, d in rows:
         for f, b, lim, why in CHECKS:

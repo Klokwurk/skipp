@@ -424,7 +424,7 @@ static void graph_roll(const track_t *t, uint16_t c)
         if (song.playing && si == t->seq_idx)
             cv_rect(x + 6, PR_Y0, 1, ybot - PR_Y0, T_ACCENT);
         if ((locks >> si) & 1u)                       /* a parameter lock: a mark under the step */
-            cv_rect(x + 3, ybot + 3, 7, 2, T_ACCENT);
+            cv_rect(x + 3, ybot + 1, 7, 2, T_ACCENT);
     }
     for (i = 0; i < ncol; i++) {                      /* the notes */
         uint32_t si = base + i, s = pr_src(t, si, len), nx = (si + 1u) % len;
@@ -483,6 +483,12 @@ static void graph_roll(const track_t *t, uint16_t c)
         str_cpy(sc + str_len(sc), " ", 4);
         str_cpy(sc + str_len(sc), N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)NELEM(N_SCALE) - 1)], 8);
         cv_text_r(PR_X0 + 16 * PR_CW, ybot + 2, &AF_S, sc, T_DIM, T_SURF);
+    }
+    {   /* (Skipp) what a detent of START and LENGTH moves now, under the roll at its left (HOME + KNOB 2 / 3: move_turn) */
+        int32_t x = cv_text(PR_X0, ybot + 2, &AF_S, "START BY ", T_DIM);
+        x = cv_text(x, ybot + 2, &AF_S, MOVE_NAME[move_idx(0)], T_THEME);
+        x = cv_text(x + 8, ybot + 2, &AF_S, "LEN BY ", T_DIM);
+        cv_text(x, ybot + 2, &AF_S, MOVE_NAME[move_idx(1)], T_THEME);
     }
 }
 /* SEQ > NOTES on a DRUM track: the grid, 8 lanes x the 16 steps of the page shown. Lanes by their two-letter

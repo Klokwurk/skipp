@@ -72,6 +72,12 @@ static void pool_clear_unused(void);
 static void bank_poll(void);                   /* (Skiff) live switching (bank.c, launch.c) */
 static void song_poll(void);                   /* (Skiff phase 5) the song: each track's list in turn (bank.c) */
 static void song_top(void);
+/* (Skipp) what the screens call the button that is shift: HOME held (the SMK-37's KNOB BANK too, printed otherwise) */
+#if BOARD_SMK37
+#define SHIFT_BTN "SHIFT"
+#else
+#define SHIFT_BTN "HOME"
+#endif
 static int vary(uint32_t k, uint32_t e);         /* (Skipp) a loop's copy into an empty entry (bank.c) */
 static void song_oct(void);                    /* .. SEQ > SONG's OCT+ OCT- and its dialog (bank.c) */
 static void song_back(void);
@@ -126,11 +132,12 @@ static uint32_t up_gen;                      /* bumped on every user bank change
 /* (Skiff #27, @tradiuz) MENU > DISPLAY > THEME CUSTOM: the user's colours from the web editor (editor_preferences.c
  * COLORS, after Felucca 1.6's CUSTOM palette, Leo Kuroshita), eleven: BG SURF TEXT THEME ACCENT and the six tracks',
  * RGB565 low byte first, in the favourites row of engine 14 (reserved: Skiff's DRUM-X; [14][8..29]); CPAL_BYTE bit 0 a set stored, bit 1
- * in use, bits 2..4 its look (the THEME whose drawing it wears). In use, settings.palette is the look. ((2.0)
+ * in use, bits 2..5 its look (the THEME whose drawing it wears). In use, settings.palette is the look. ((2.0)
  * SKS1's cpal and cpal_cols: settings_persist.c; another firmware's bytes there never read as a set) */
 #define CPAL_BYTE (favorites.factory[15][14])
 #define CPAL_COLS (&favorites.factory[14][8])          /* (22 bytes: 5 + UI_NTRK colours) */
 static uint32_t cpal_bits(void) { return CPAL_BYTE; }
+#define CPAL_LOOK (cpal_bits() >> 2 & 15u)
 #define cpal_stored() (cpal_bits() & 1u)
 #define cpal_on() ((cpal_bits() & 3u) == 3u)
 static void theme_apply(void)                  /* settings.palette, and over it the user's colours while in use */

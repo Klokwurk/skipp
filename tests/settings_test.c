@@ -41,10 +41,10 @@ int main(void)
     assert(settings_import(&p, sizeof p) == 1); settings_init();
     assert(settings.palette == UI_SKIPP_INDEX && fx_lowcut && settings.zoom && panel.enc[0] == 3);
     assert(p.palette == palette_to_stored(UI_SKIPP_INDEX));       /* migrated in place */
-    {   /* (Skiff, R1) THEME: SKIPP HI-CON PAPER, then Lospec's five. Every old id maps to one (the eleven before THEME: PAL_TAG +
+    {   /* (Skiff, R1) THEME: SKIPP HI-CON PAPER, then Lospec's nine. Every old id maps to one (the eleven before THEME: PAL_TAG +
          * index; Felucca's twenty: below 20; a palette gone: SKIPP); THEME's ids round trip; anything else is SKIPP */
         persist_t q = original;
-        assert(NPALETTES == 8u && !strcmp(UI_PALETTES[0].name, "SKIPP") && !strcmp(UI_PALETTES[1].name, "HI-CON") &&
+        assert(NPALETTES == 12u && !strcmp(UI_PALETTES[0].name, "SKIPP") && !strcmp(UI_PALETTES[1].name, "HI-CON") &&
                !strcmp(UI_PALETTES[2].name, "PAPER") && !strcmp(UI_PALETTES[3].name, "SAPPHIRE"));
         for (uint32_t i = 0; i < 20u; i++) assert(palette_from_stored(i) < NPALETTES);
         assert(palette_from_stored(13) == 2u && palette_from_stored(11) == 1u && palette_from_stored(19) == 1u &&

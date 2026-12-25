@@ -1540,7 +1540,7 @@ static int test_display_preferences(void)
     for (uint32_t i = UI_PAPER_INDEX + 1u; i < NPALETTES; i++)
         ok &= (turn(EN_K1, 1), settings.palette == i) && T_BG == UI_PALETTES[i].bg && ux.skipp;
     ok &= (turn(EN_K1, 1), settings.palette == UI_SKIPP_INDEX) && ux.skipp;
-    bad += check("THEME KNOB 1 steps on through SAPPHIRE REEF PIRATE KELP DUSK, then wraps to SKIPP", ok);
+    bad += check("THEME KNOB 1 steps on through Lospec's nine, then wraps to SKIPP", ok);
     settings.lowcut = 2;
     ui.menu_sel = MI_LOWCUT;
     press(B_OCTUP);
@@ -9322,6 +9322,25 @@ static int test_perform(void)
     ly_tap(white(2));
     bad += check("  (Skipp) an empty key: the loop with its edits copied there, the track on it at once, playing on; A as it "
                  "was left, F's edits F's", ok);
+    {
+        static uint8_t l0[sizeof lists];
+        memcpy(l0, &lists, sizeof l0);
+        btn_down(B_EDIT);
+        frame();
+        ly_tap(white(5));                            /* (ARP and EDIT held) */
+        ok = msg_is("T1 F DELETED") && !ent_on(song.sel, 5) && ent_on(song.sel, 0) && bank_cur(song.sel) == 0u;
+        ly_tap(white(2));                            /* (the one staged) */
+        ok &= msg_is("T1 C DELETED") && !ent_on(song.sel, 2) && bank_next(song.sel) == BK_NONE;
+        ly_tap(white(5));
+        ok &= msg_is("T1 F EMPTY") && !ent_on(song.sel, 5);
+        btn_up(B_EDIT);
+        frame();
+        ok &= ui.layer == LAYER_PERF && song.playing && !ui.confirm;
+        memcpy(&lists, l0, sizeof l0);
+        ly_tap(white(2));
+        ok &= bank_next(song.sel) == 2u;
+        bad += check("  (Skipp) EDIT held too, a key: that variation deleted, a staged one not coming in; the layer stays", ok);
+    }
     ly_tap(key_at(1, 3));
     ok = !trk[3].p[P_MUTE] && mute_arm[3] == 2u && msg_is("T4 MUTE AT LOOP END") && !(layer_leds(&br) & 1u << key_at(1, 3));
     ly_tap(key_at(1, 3));
@@ -9761,8 +9780,8 @@ static int test_song_shift(void)
     go_page(GR_SONG); frame();
     shift_map(m);
     ok &= str_eq(m[6].key, "+ OCT+") && str_eq(m[6].job, "NEW COPY") && str_eq(m[11].key, "+ EDIT") &&
-          str_eq(m[11].job, "CLEAR");
-    bad += check("(2.5) VARIATIONS' SHIFT map: (Skipp) + OCT+ NEW COPY, + EDIT CLEAR", ok);
+          str_eq(m[11].job, "DELETE");
+    bad += check("(2.5) VARIATIONS' HOME map: (Skipp) + OCT+ NEW COPY, + EDIT DELETE", ok);
     lists.song = 0;                                  /* (Skipp) SHIFT + OCT+: T1's loop into the first empty after it */
     ent_go(0, 0);
     TSEL->step[2] = (step_t){{61}, 1, ST_NOTE, 0, 90};
@@ -9788,7 +9807,7 @@ static int test_song_shift(void)
     song.playing = 1;
     memcpy(l0, &lists, sizeof l0);
     shift_press(B_EDIT);                             /* (playing, on T1's B) */
-    ok = !lists.ent[0][1][0] && lists.ent[0][0][0] == 1u && pool_used(1) && msg_is("T1 B CLEARED") && !ui.confirm &&
+    ok = !lists.ent[0][1][0] && lists.ent[0][0][0] == 1u && pool_used(1) && msg_is("T1 B DELETED") && !ui.confirm &&
          ui.lock != LAYER_EDIT;
     hold(B_SAVE);
     ok &= !memcmp(&lists, l0, sizeof l0);
@@ -9815,7 +9834,7 @@ static int test_free_hint(void)
     ok = !ui.msg_t && !(layer_seen & 1u);
     free_note(TSEL, 67u, 100u); free_note(TSEL, 67u, 0u);
     frame();
-    ok &= msg_is("SHIFT + SAVE: FREE TAKE") && (layer_seen & 1u);
+    ok &= msg_is("HOME + SAVE: FREE TAKE") && (layer_seen & 1u);
     bad += check("(2.5) 7 notes played stopped: nothing; the 8th: SHIFT + SAVE: FREE TAKE, once seen", ok);
     ui.msg_t = 0;
     free_n0 = free_n;

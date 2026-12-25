@@ -877,7 +877,7 @@ static int usb_burst(void)
 }
 
 /* ---- MENU_DESC / MENU_SET (72, 73): the menu's settings over the editor ---- */
-typedef struct { uint32_t index, id, kind, nnames, tab, rest; int32_t value, min, max; char name[16], names[12][12], tabname[16]; } menu_item_t;
+typedef struct { uint32_t index, id, kind, nnames, tab, rest; int32_t value, min, max; char name[16], names[16][12], tabname[16]; } menu_item_t;
 static uint32_t menu_desc(uint32_t index, menu_item_t *it)   /* the reply's payload length; it parsed */
 {
     uint8_t a[1] = {(uint8_t)index};
@@ -890,7 +890,7 @@ static uint32_t menu_desc(uint32_t index, menu_item_t *it)   /* the reply's payl
     it->value = ed_rv(host_wire + 8); it->min = ed_rv(host_wire + 10); it->max = ed_rv(host_wire + 12);
     for (k = 0; p < n - 1u && host_wire[p] && k < 15u; ) it->name[k++] = (char)host_wire[p++];
     p++;
-    while (p < n - 1u && it->nnames < 12u && (int32_t)it->nnames < it->max - it->min + 1) {   /* (kind 0: max - min + 1) */
+    while (p < n - 1u && it->nnames < 16u && (int32_t)it->nnames < it->max - it->min + 1) {   /* (kind 0: max - min + 1) */
         for (k = 0; p < n - 1u && host_wire[p] && k < 11u; ) it->names[it->nnames][k++] = (char)host_wire[p++];
         p++; it->nnames++;
     }
@@ -1560,7 +1560,7 @@ static int custom_colors(void)
     reset();
     ok = colors_req(255, 0, 0, 0) == 0 && host_wire[6] == 0 && host_wire[7] == 0;
     ok &= palettes_listed() == NPALETTES && menu_n(MI_COLOR) == NPALETTES && (request(ED_UI_STATE, 0, 0), host_wire[5] & ED_UI_COLORS);
-    bad += check("(#27) COLORS: none stored (flags 0), the 22 bytes in pack7; THEME lists its eight; UI_STATE's caps say COLORS", ok);
+    bad += check("(#27) COLORS: none stored (flags 0), the 22 bytes in pack7; THEME lists its own; UI_STATE's caps say COLORS", ok);
 
     ok = colors_req(0, UI_HICON_INDEX, CC, 99) == 0 && tokens_are(CC) && !ux.skipp && settings.palette == 0u &&
          host_wire[6] == 0 && !CPAL_BYTE && !favorites.factory[14][8] && ui.force;
@@ -1578,7 +1578,7 @@ static int custom_colors(void)
     menu_desc(0, &it);
     ok &= it.max == (int32_t)NPALETTES && it.value == (int32_t)NPALETTES && !strcmp(it.names[NPALETTES], "CUSTOM") &&
           menu_get(MI_COLOR) == NPALETTES && !strcmp(menu_vname(MI_COLOR, NPALETTES), "CUSTOM");
-    bad += check("(#27) THEME CUSTOM, last while stored: UI_PALETTES 9 names, UI_STATE and MENU_DESC say it is in use", ok);
+    bad += check("(#27) THEME CUSTOM, last while stored: UI_PALETTES one name more, UI_STATE and MENU_DESC say it is in use", ok);
 
     a[0] = 0; a[1] = 1; request(ED_UI_SET, a, 2);           /* HI-CON */
     ok = host_wire[5] == 3 && settings.palette == 1u && tokens_builtin(1) && cpal_stored() && !cpal_on() &&
