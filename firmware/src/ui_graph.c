@@ -10,6 +10,7 @@
 #include "ui_crypt.c"                                 /* (Skiff C3) THEME CRYPT's stone, frames and sprites */
 #include "ui_neon.c"                                  /* (Skiff N3) THEME NEON's glass, dusk, neon and sprites */
 #include "ui_quark.c"                                 /* (Skiff Q2) THEME QUARK's cells, nuclei, tracks, the hazard sign */
+#include "ui_skipp.c"                                 /* (Skipp) THEME SKIPP's waves and the skipper */
 #define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
 #define PANEL_W 220
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
@@ -2652,40 +2653,6 @@ static void cr_creatures(void)
     }
 }
 
-/* (2.5) SKIFF: the scope as the logo (design/logo/make_logo.py): a sea of steps, each column lit to the swell, the
- * tracks' colours in bands (track 1 at the left), the swell as high as the tracks there are loud, rolling on (a muted
- * or silent track's band no colour, calm); the skiff riding the crest, across and round again */
-#define SEA_N 18                                      /* columns (three a track), every SEA_P px, a cell SEA_P - 2 */
-#define SEA_P 12
-#define SEA_Z 3                                       /* the boat's pixel */
-static void sk_sea(void)
-{
-    static const uint16_t BOAT[4] = {0x0001, 0x7FFE, 0x3FFC, 0x1FF8};   /* (the logo's: 15 x 4, the bow at the right) */
-    int32_t x0 = 120 - SEA_N * SEA_P / 2 + 1, foot = (int32_t)cv_h - 8, rows = 8, i, r, hb = 1;
-    int32_t bx = x0 - 15 * SEA_Z + (int32_t)(fm1_ms / 24u % (uint32_t)(SEA_N * SEA_P + 15 * SEA_Z));   /* (its stern) */
-    uint32_t ph = fm1_ms * 2863311u;                 /* (the swell: 8 columns a wave, one wave on every 1.5 s) */
-    uint16_t grey = ux_mix(T_SURF, T_TEXT, 30), off = ux_mix(T_SURF, T_TEXT, 8);
-    for (i = 0; i < SEA_N; i++) {
-        uint32_t k = (uint32_t)i / 3u, n = k + (uint32_t)i % 3u - 1u;   /* (the band beside, on the column's side) */
-        int32_t lv = scd.lv[k], x = x0 + i * SEA_P, h;
-        uint16_t on = lv > 30 ? T_TRK(k) : grey;
-        lv = (2 * lv + scd.lv[n < NTRK ? n : k]) / 3;   /* (between the bands' middles: a third of the way and two) */
-        h = 1 + (lv * rows * (32767 + QK_SIN(ph - (uint32_t)i * 0x20000000u)) >> 26);   /* (~ / 1000 / 65534) */
-        for (r = 0; r < rows; r++) {                 /* (a cell its corners cut, as the logo's rounded ones) */
-            int32_t y = foot - (r + 1) * SEA_P + 2;
-            uint16_t c = r < h ? on : off;
-            cv_rect(x + 1, y, SEA_P - 4, SEA_P - 2, c);
-            cv_rect(x, y + 1, SEA_P - 2, SEA_P - 4, c);
-        }
-        if (x + SEA_P - 2 > bx && x < bx + 15 * SEA_Z && h > hb)   /* (the boat on the highest crest under it) */
-            hb = h;
-    }
-    for (r = 0; r < 4; r++)
-        for (i = 0; i < 15; i++)
-            if (BOAT[r] >> (14 - i) & 1u && bx + i * SEA_Z >= x0 && bx + i * SEA_Z < x0 + SEA_N * SEA_P - 2)
-                cv_rect(bx + i * SEA_Z, foot - hb * SEA_P - 4 * SEA_Z + 1 + r * SEA_Z, SEA_Z, SEA_Z, T_TEXT);
-}
-
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
  * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
 static void graph_scope(uint16_t c)
@@ -2695,14 +2662,14 @@ static void graph_scope(uint16_t c)
     int32_t cy = (int32_t)cv_h / 2, py = cy, x, peak = 1500, a = cv_h >= H_GRAPH ? 46 : cy - 6;   /* (LARGE: the strip) */
     CAST_READ();                                     /* (Skiff Studio: the sound read here, the copy's at the same block) */
     w = scope_w;
-    if (cv_h >= H_GRAPH && (ux.quark || ux.crypt || ux.skiff)) {   /* (2.5) the tracks' levels: their themes' own */
+    if (cv_h >= H_GRAPH && (ux.quark || ux.crypt || ux.skipp)) {   /* (2.5) the tracks' levels: their themes' own */
         scope_levels();
         if (ux.quark)
             qk_detector(120, cy);
         else if (ux.crypt)
             cr_creatures();
         else
-            sk_sea();
+            sk_sea(4, 236, (int32_t)cv_h * 36 / 100, (int32_t)cv_h - 1, scd.lv, fm1_ms, 2);
         return;
     }
     for (i = 0; i < SCOPE_N; i++) {

@@ -1233,7 +1233,7 @@ static void draw_columns(void)
 #define SPL_X0 ((240u - SPL_SQ) / 2u)               /* its top-left on the screen (x and y) */
 #define SPL_PAD 16                                  /* the text's inset: left (its ink), top and bottom (the capitals) */
 #define SPL_PITCH 20                                /* line to line */
-static const char *const SPLASH_LINES[] = {"Skiff", FELUCCA_VERSION, "on Felucca 1.1.5", "H\xFCgelton + community"};
+static const char *const SPLASH_LINES[] = {"Skipp", FELUCCA_VERSION, "on Skiff + Felucca", "H\xFCgelton + community"};
 /* a band of two lines, h tall, at y on the screen: the first line's top at ly; the two lines' capitals declared
  * against al0..al1 (mode: AL_V the band centred there, AL_B the last baseline on al1) */
 static void splash_band(uint32_t y, uint32_t h, int32_t ly, const char *const *l, uint32_t mode, int32_t al0,
@@ -1292,6 +1292,11 @@ static void draw_splash(void)
         ne_palm(SPL_SQ - SPL_PAD - 22, 9, T_BG);
         ne_car(SPL_SQ / 2 + 14, 30, SPR_CAR, 1, T_THEME, 30, T_BG);
         cv_blit(SPL_X0, 98);
+    } else if (ux.skipp) {   /* (Skipp) the skipper at the wheel, the sea in its six layers */
+        cv_begin(SPL_SQ, 72, T_RAISE);
+        cv_rect(SPL_PAD, 0, SPL_SQ - 2 * SPL_PAD, 72, T_SURF);
+        sk_sea(SPL_PAD, SPL_SQ - SPL_PAD, 26, 72, 0, 0, 1);
+        cv_blit(SPL_X0, 84);
     } else {   /* Skiff: the tracks' colours, a block each, between the bands (centred: 18 px in from each side; (phase 6)
          * six: 20 px, 24 apart, design/mock_p6.py splash) */
         uint32_t k;

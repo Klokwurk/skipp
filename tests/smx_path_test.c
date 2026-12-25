@@ -233,8 +233,8 @@ static void ui_power_on(void)
     ui.home = 1;
     ui.force = 1;
     panel = PANEL_DEFAULT;
-    settings.palette = UI_SKIFF_INDEX;
-    palette_set(UI_SKIFF_INDEX);
+    settings.palette = UI_SKIPP_INDEX;
+    palette_set(UI_SKIPP_INDEX);
     transport_req = 0;
     panic_req = 0;
     perf_mask = 1u << panel.btn[B_FX];

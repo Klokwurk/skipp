@@ -1642,7 +1642,7 @@ static int custom_colors(void)
     colors_req(1, UI_CRYPT_INDEX, CC, 99);
     ui_ph_line = 1;
     settings_reset();
-    ok = settings.palette == UI_SKIFF_INDEX && tokens_builtin(0) && cpal_stored() && !cpal_on() && !ui_ph_line;
+    ok = settings.palette == UI_SKIPP_INDEX && tokens_builtin(0) && cpal_stored() && !cpal_on() && !ui_ph_line;
     bad += check("(#27) RESET SETTINGS: THEME SKIFF, the set kept (CUSTOM still listed), PLAYHEAD THEME", ok);
 
     {   /* ((2.0) another firmware's settings: its bytes where the set lives are no set; settings_persist.c clears them) */

@@ -33,27 +33,27 @@ int main(void)
     persist_t original = {0}, p;
     sks_t s, t;                                         /* ((2.0) what a save writes: SKS1) */
     original.magic = PERSIST_MAGIC;
-    original.palette = 4; original.bold = original.lowcut = original.zoom = 1;   /* old id 4: MONO, gone: SKIFF */
+    original.palette = 4; original.bold = original.lowcut = original.zoom = 1;   /* old id 4: MONO, gone: SKIPP */
     original.panel = PANEL_DEFAULT; original.panel.enc[0] = 3;
     original.favorites.factory[8][0] = 1;
     original.favorites.user = 1u << 31; original.favorites.filter = 1;
     p = original;
     assert(settings_import(&p, sizeof p) == 1); settings_init();
-    assert(settings.palette == UI_SKIFF_INDEX && fx_lowcut && settings.zoom && panel.enc[0] == 3);
-    assert(p.palette == palette_to_stored(UI_SKIFF_INDEX));       /* migrated in place */
-    {   /* (Skiff, R1) THEME: SKIFF HI-CON PAPER CRYPT NEON QUARK. Every old id maps to one (the eleven before THEME: PAL_TAG +
-         * index; Felucca's twenty: below 20; a palette gone: SKIFF); THEME's ids round trip; anything else is SKIFF */
+    assert(settings.palette == UI_SKIPP_INDEX && fx_lowcut && settings.zoom && panel.enc[0] == 3);
+    assert(p.palette == palette_to_stored(UI_SKIPP_INDEX));       /* migrated in place */
+    {   /* (Skiff, R1) THEME: SKIPP HI-CON PAPER CRYPT NEON QUARK. Every old id maps to one (the eleven before THEME: PAL_TAG +
+         * index; Felucca's twenty: below 20; a palette gone: SKIPP); THEME's ids round trip; anything else is SKIPP */
         persist_t q = original;
-        assert(NPALETTES == 6u && !strcmp(UI_PALETTES[0].name, "SKIFF") && !strcmp(UI_PALETTES[1].name, "HI-CON") &&
+        assert(NPALETTES == 6u && !strcmp(UI_PALETTES[0].name, "SKIPP") && !strcmp(UI_PALETTES[1].name, "HI-CON") &&
                !strcmp(UI_PALETTES[2].name, "PAPER") && !strcmp(UI_PALETTES[UI_CRYPT_INDEX].name, "CRYPT"));
         for (uint32_t i = 0; i < 20u; i++) assert(palette_from_stored(i) < NPALETTES);
         assert(palette_from_stored(13) == 2u && palette_from_stored(11) == 1u && palette_from_stored(19) == 1u &&
-               palette_from_stored(0) == UI_SKIFF_INDEX);
+               palette_from_stored(0) == UI_SKIPP_INDEX);
         assert(palette_from_stored(UI_PAL_TAG + 6u) == 2u && palette_from_stored(UI_PAL_TAG + 7u) == 1u &&   /* PAPER HI-CON */
-               palette_from_stored(UI_PAL_TAG + 10u) == UI_SKIFF_INDEX && palette_from_stored(UI_PAL_TAG + 0u) == UI_SKIFF_INDEX &&
-               palette_from_stored(UI_PAL_TAG + 9u) == UI_SKIFF_INDEX && palette_stored_ok(UI_PAL_TAG + 10u));   /* GREY MONO */
+               palette_from_stored(UI_PAL_TAG + 10u) == UI_SKIPP_INDEX && palette_from_stored(UI_PAL_TAG + 0u) == UI_SKIPP_INDEX &&
+               palette_from_stored(UI_PAL_TAG + 9u) == UI_SKIPP_INDEX && palette_stored_ok(UI_PAL_TAG + 10u));   /* GREY MONO */
         for (uint32_t i = 0; i < NPALETTES; i++) assert(palette_from_stored(palette_to_stored(i)) == i);
-        assert(palette_from_stored(40) == UI_SKIFF_INDEX && !palette_stored_ok(40) && palette_stored_ok(3) &&
+        assert(palette_from_stored(40) == UI_SKIPP_INDEX && !palette_stored_ok(40) && palette_stored_ok(3) &&
                !palette_stored_ok(UI_THEME_TAG + NPALETTES));
         q.palette = palette_to_stored(UI_CRYPT_INDEX);
         assert(settings_import(&q, sizeof q) == 1 && settings.palette == UI_CRYPT_INDEX);
