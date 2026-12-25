@@ -51,7 +51,7 @@ static int gate_note(const track_t *t, uint32_t note)
             return 1;
     return 0;
 }
-static void play(void) { transport_req = 1; blk(1); }
+static void fl_play(void) { transport_req = 1; blk(1); }
 static void stop(void) { transport_req = 2; blk(1); }
 #define BAR_BLOCKS (4u * 22050u / CTL)            /* a bar at 120 BPM in 32-sample blocks */
 
@@ -129,7 +129,7 @@ static int test_pairing(void)
     busy_pattern();
     sel_set(2);
     key_down(7);                                  /* T3's ARP over C4 */
-    play();
+    fl_play();
     blk(4u * BAR_BLOCKS);
     stop();
     blk(50);
@@ -153,7 +153,7 @@ static int test_modes(void)
     trk[2].p[P_AMODE] = 0;
     MIDI_BYTE = NO_KEYS | MO_CLOCK_OFF;
     sel_set(0);
-    play();
+    fl_play();
     blk(BAR_BLOCKS);
     key_down(7);
     blk(10);
@@ -167,7 +167,7 @@ static int test_modes(void)
     busy_pattern();
     MIDI_BYTE = NO_OFF | MO_CLOCK_OFF;
     sel_set(0);
-    play();
+    fl_play();
     blk(BAR_BLOCKS);
     key_down(7);
     blk(10);
@@ -178,7 +178,7 @@ static int test_modes(void)
     out_reset();
     busy_pattern();
     trk[1].p[P_MUTE] = 1;
-    play();
+    fl_play();
     blk(BAR_BLOCKS);
     trk[1].p[P_MUTE] = 0;
     blk(BAR_BLOCKS / 4u + 3u);
@@ -288,7 +288,7 @@ static int test_panic_and_overflow(void)
     bad += check("  .. and none more when the key lets go", count_st(at, 0x80u, 0xFFu) == 1u);
     out_reset();
     busy_pattern();
-    play();
+    fl_play();
     blk(BAR_BLOCKS / 3u);
     panic_req = 1u;                               /* a sound load on T1 (ui.c: panic_req) while its chord sounds */
     blk(BAR_BLOCKS / 2u);
@@ -334,7 +334,7 @@ static int test_ext(void)
     trk[2].p[P_AMODE] = 0;
     ui_mch(1) = MCH_EXT;                          /* T2 CH 2 EXT */
     ui_mch(4) = MCH_OFF;                          /* T5 OFF */
-    play();
+    fl_play();
     for (i = 0; i < BAR_BLOCKS; i++) {
         blk(1);
         for (v = 0; v < NVOICE; v++) {
@@ -418,7 +418,7 @@ static int test_cc(void)
         put_step(t, i, 1, N60, ST_NOTE, 0);
     t->p[cut] = 30;
     (void)motion_set_lock(t, 1, cut, 90);
-    play();
+    fl_play();
     blk(4u * BAR_BLOCKS / 16u + 4u);               /* steps 0, 1 (locked), 2 */
     stop();
     blk(4);
@@ -680,7 +680,7 @@ static int test_fuzz(void)
     uint32_t ons, open, chans, i, r = 12345u, k;
     out_reset();
     busy_pattern();
-    play();
+    fl_play();
     for (i = 0; i < 20000u; i++) {
         r = r * 1103515245u + 12345u;
         k = (r >> 16) % 1000u;

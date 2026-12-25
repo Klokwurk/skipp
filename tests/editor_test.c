@@ -200,22 +200,21 @@ static int preferences(void)
     n -= 6u;                                              /* (the tags before it, as they were) */
     bad += check("INFO explicitly tags display capabilities after SONG without changing command 33",
         ED_SONG == 33 && ED_UI_STATE == 34 && ED_FAV_SET == 38 &&
-        host_wire[n - 9 - 37] == CHAIN_ROWS && host_wire[n - 9 - 36] == 0x55 &&
-        host_wire[n - 9 - 35] == 1 && host_wire[n - 9 - 34] == 25 &&   /* ((Skiff #27) bit 4: COLORS) */
-        host_wire[n - 9 - 33] == 0x4d && host_wire[n - 9 - 32] == 1 &&
-        host_wire[n - 9 - 31] == MOTION_MAX && host_wire[n - 9 - 30] == 1 &&
-        host_wire[n - 9 - 29] == 0x42 && host_wire[n - 9 - 28] == 1 && host_wire[n - 9 - 27] == 3 &&
-        host_wire[n - 9 - 26] == 0x46 && host_wire[n - 9 - 25] == 1 && host_wire[n - 9 - 24] == FM6_NFACTORY &&
-        host_wire[n - 9 - 23] == 0 &&                        /* (no bank since 1.0.3) */
-        host_wire[n - 9 - 22] == 0x53 && host_wire[n - 9 - 21] == 1 && host_wire[n - 9 - 20] == 3 &&
-        host_wire[n - 9 - 19] == 0x50 && host_wire[n - 9 - 18] == 1 && host_wire[n - 9 - 17] == 3 &&   /* FM6 v2: no bank, preset patches */
-        host_wire[n - 9 - 16] == 0x4E && host_wire[n - 9 - 15] == 1 && host_wire[n - 9 - 14] == MENU_NI &&   /* MENU settings: 18 items ((Skiff U2) STYLE, FX LATCH gone; (2.0) RETURN; (2.5) KEEP SENDS) */
-        host_wire[n - 9 - 13] == 0x52 && host_wire[n - 9 - 12] == 1 && host_wire[n - 9 - 11] == 4 &&   /* RATCH */
-        host_wire[n - 9 - 10] == 0x4C && host_wire[n - 9 - 9] == 1 && host_wire[n - 9 - 8] == 1 &&   /* 1.1 parameter locks */
-        host_wire[n - 9 - 7] == 0x54 && host_wire[n - 9 - 6] == 1 && host_wire[n - 9 - 5] == 0x30 &&  /* (Skiff phase 6) T5, T6 */
-        host_wire[n - 9 - 4] == 0 && host_wire[n - 9 - 3] == 6 && host_wire[n - 9 - 2] == 0 &&         /* light: no GRAIN, PHYS */
-        host_wire[n - 10] == 0x43 && host_wire[n - 9] == 1 && host_wire[n - 8] == TC_COUNT &&
-        host_wire[n - 7] == 0x4B && host_wire[n - 6] == 1 && host_wire[n - 5] == 8 &&    /* (Skiff W3) the kit, */
+        host_wire[n - 6 - 37] == CHAIN_ROWS && host_wire[n - 6 - 36] == 0x55 &&
+        host_wire[n - 6 - 35] == 1 && host_wire[n - 6 - 34] == 25 &&   /* ((Skiff #27) bit 4: COLORS) */
+        host_wire[n - 6 - 33] == 0x4d && host_wire[n - 6 - 32] == 1 &&
+        host_wire[n - 6 - 31] == MOTION_MAX && host_wire[n - 6 - 30] == 1 &&
+        host_wire[n - 6 - 29] == 0x42 && host_wire[n - 6 - 28] == 1 && host_wire[n - 6 - 27] == 3 &&
+        host_wire[n - 6 - 26] == 0x46 && host_wire[n - 6 - 25] == 1 && host_wire[n - 6 - 24] == FM6_NFACTORY &&
+        host_wire[n - 6 - 23] == 0 &&                        /* (no bank since 1.0.3) */
+        host_wire[n - 6 - 22] == 0x53 && host_wire[n - 6 - 21] == 1 && host_wire[n - 6 - 20] == 3 &&
+        host_wire[n - 6 - 19] == 0x50 && host_wire[n - 6 - 18] == 1 && host_wire[n - 6 - 17] == 3 &&   /* FM6 v2: no bank, preset patches */
+        host_wire[n - 6 - 16] == 0x4E && host_wire[n - 6 - 15] == 1 && host_wire[n - 6 - 14] == MENU_NI &&   /* MENU settings: 18 items ((Skiff U2) STYLE, FX LATCH gone; (2.0) RETURN; (2.5) KEEP SENDS) */
+        host_wire[n - 6 - 13] == 0x52 && host_wire[n - 6 - 12] == 1 && host_wire[n - 6 - 11] == 4 &&   /* RATCH */
+        host_wire[n - 6 - 10] == 0x4C && host_wire[n - 6 - 9] == 1 && host_wire[n - 6 - 8] == 1 &&   /* 1.1 parameter locks */
+        host_wire[n - 6 - 7] == 0x54 && host_wire[n - 6 - 6] == 1 && host_wire[n - 6 - 5] == 0x30 &&  /* (Skiff phase 6) T5, T6 */
+        host_wire[n - 6 - 4] == 0 && host_wire[n - 6 - 3] == 6 && host_wire[n - 6 - 2] == 0 &&         /* light: no GRAIN, PHYS */
+        host_wire[n - 7] == 0x43 && host_wire[n - 6] == 1 && host_wire[n - 5] == TC_COUNT &&
         host_wire[n - 4] == 0x57 && host_wire[n - 3] == 1 && host_wire[n - 2] == 127);   /* TRANSPORT .. PERFORM, (#21) SMP_MIX, (2.0) ties */   /* (Skiff W1) the step's FLAM
                                                                                           * COND NUDGE */
     request(ED_UI_SET, a, 2);

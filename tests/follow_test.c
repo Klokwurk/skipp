@@ -67,7 +67,7 @@ static void setup(void)
     F->p[P_FNOTE] = FN_ROOT;
     events_block(CTL);
 }
-static void play(void)
+static void fl_play(void)
 {
     seq_start();
     at = 0;
@@ -118,7 +118,7 @@ static int key_note(void)
     cfga();
     for (s = 0; s < 4u; s++)
         F->step[s] = (step_t){{48}, 1, ST_NOTE, 0, 100};
-    play();
+    fl_play();
     ok = 1;
     for (s = 0; s < 4u; s++) {
         run_to(IN(s));
@@ -133,7 +133,7 @@ static int key_note(void)
     setup();
     chord(Ld, 0, 66, 70, 73);                           /* F# */
     F->step[0] = (step_t){{48}, 1, ST_NOTE, 0, 100};
-    play();
+    fl_play();
     run_to(IN(0));
     bad += check("  a tritone: up (C3 under F#: F#3)", sounds(F, 54));
     seq_stop();
@@ -142,17 +142,17 @@ static int key_note(void)
     chord(Ld, 0, 57, 60, 65);                           /* F/A */
     F->step[0] = (step_t){{48}, 1, ST_NOTE, 0, 100};
     F->p[P_FNOTE] = FN_LOW;
-    play();
+    fl_play();
     run_to(IN(0));
     ok = sounds(F, 45);                                 /* LOW: A, below */
     seq_stop();
     F->p[P_FNOTE] = FN_ROOT;
-    play();
+    fl_play();
     run_to(IN(0));
     ok &= sounds(F, 53);                                /* ROOT: F */
     seq_stop();
     F->p[P_FNOTE] = FN_HIGH;
-    play();
+    fl_play();
     run_to(IN(0));
     ok &= sounds(F, 53);                                /* HIGH: F (65) */
     seq_stop();
@@ -171,7 +171,7 @@ static int scale_fit(void)
     F->step[2] = (step_t){{61}, 1, ST_NOTE, 0, 100};   /* C#: off the scale, under F still */
     Ld->step[2] = Ld->step[1];
     F->p[P_FMODE] = FM_SCALE;
-    play();
+    fl_play();
     run_to(IN(0));
     ok = sounds(F, 57) && sounds(F, 60) && sounds(F, 64) && nsound(F) == 3u;
     bad += check("SCALE: C E G under Am plays A C E (down two scale steps, in key)", ok);
@@ -185,7 +185,7 @@ static int scale_fit(void)
     chord(Ld, 0, 65, 69, 72);                           /* F A C */
     F->step[0] = (step_t){{62, 59, 64}, 3, ST_NOTE, 0, 100};   /* D B E: C C F */
     F->p[P_FMODE] = FM_FIT;
-    play();
+    fl_play();
     run_to(IN(0));
     ok = sounds(F, 60) && sounds(F, 65) && nsound(F) == 2u;
     bad += check("FIT: D B E under F A C play C C F (each to the nearest), C once", ok);
@@ -218,7 +218,7 @@ static int tie_again(void)
     cfga();
     F->step[0] = (step_t){{48}, 1, ST_NOTE, 0, 100};
     F->step[1] = (step_t){{0}, 0, ST_TIE, 0, 0};       /* C3 tied on into step 2, where the chord is F */
-    play();
+    fl_play();
     run_to(IN(0));
     v0 = vage;
     run_to(IN(1));
@@ -251,7 +251,7 @@ static int live(void)
     setup();
     cfga();
     sel_set(0);
-    play();
+    fl_play();
     run_to(IN(0));
     key_down(K(60));
     ok = sounds(F, 60);                                 /* (C: as played) */
@@ -314,7 +314,7 @@ static int rec_stop(void)
         chord(Ld, s, 65, 69, 72);                       /* F throughout */
     sel_set(0);
     song.rec = 1u;                                      /* T1 armed */
-    play();
+    fl_play();
     run_to(IN(1));
     key_down(K(60));
     ok = sounds(F, 65);
@@ -341,7 +341,7 @@ static int kits_self(void)
     cfga();
     set_engine_of(F, ENGI_DRUM);
     F->step[1] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u};   /* KICK on step 2, under F */
-    play();
+    fl_play();
     run_to(IN(1));
     ok = 0;
     for (uint32_t i = 0; i < NVOICE; i++)
@@ -353,12 +353,12 @@ static int kits_self(void)
     cfga();
     Ld->p[P_MUTE] = 1;
     F->step[1] = (step_t){{48}, 1, ST_NOTE, 0, 100};
-    play();
+    fl_play();
     run_to(IN(1));
     bad += check("  a muted leader still leads (C3 under F: F3)", sounds(F, 53) && !nsound(Ld));
     seq_stop();
     F->p[P_FOLLOW] = 1;                                 /* itself */
-    play();
+    fl_play();
     run_to(IN(1));
     bad += check("  FOLLOW on itself: as played", sounds(F, 48));
     seq_stop();
