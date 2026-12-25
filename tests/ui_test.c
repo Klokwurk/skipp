@@ -9470,9 +9470,24 @@ static int test_perform(void)
     ok = t->step[0].note[0] == 50 && bank_next(song.sel) == 2u && msg_is("T1 C AT LOOP END");
     m = layer_leds(&br);
     ok &= m == (1u << white(0) | 1u << white(2) | blacks) && !br;
+    bad += check("  playing: C staged, AT LOOP END, its key lit too", ok);
+    t->step[3] = (step_t){{57}, 1, ST_NOTE, 0, 80};  /* (Skipp) an edit in A, then the empty F */
     ly_tap(white(5));
-    ok &= msg_is("T1 F EMPTY") && bank_next(song.sel) == 2u;
-    bad += check("  playing: C staged, AT LOOP END, its key lit too; an empty entry says so, C stays staged", ok);
+    ok = msg_is("T1 F: COPY OF A") && bank_next(song.sel) == BK_NONE && bank_cur(song.sel) == 5u && song.playing &&
+         t->step[0].note[0] == 50 && t->step[3].note[0] == 57 && ent_pat(song.sel, 5) != ent_pat(song.sel, 0);
+    t->step[6] = (step_t){{62}, 1, ST_NOTE, 0, 80};  /* (F's own) */
+    ly_tap(white(0));
+    ok &= msg_is("T1 A AT LOOP END") && bank_next(song.sel) == 0u;
+    song.playing = 0;
+    frame();
+    ok &= bank_cur(song.sel) == 0u && t->step[3].note[0] == 57 && step_empty(&t->step[6]);
+    ly_tap(white(5));
+    ok &= bank_cur(song.sel) == 5u && t->step[3].note[0] == 57 && t->step[6].note[0] == 62;
+    ly_tap(white(0));
+    song.playing = 1;
+    ly_tap(white(2));
+    bad += check("  (Skipp) an empty key: the loop with its edits copied there, the track on it at once, playing on; A as it "
+                 "was left, F's edits F's", ok);
     ly_tap(key_at(1, 3));
     ok = !trk[3].p[P_MUTE] && mute_arm[3] == 2u && msg_is("T4 MUTE AT LOOP END") && !(layer_leds(&br) & 1u << key_at(1, 3));
     ly_tap(key_at(1, 3));
@@ -9554,7 +9569,7 @@ static int test_scenes(void)
     turn(EN_PRESET, -1);
     ok = !perf_scenes();
     ly_tap(white(2));
-    ok &= msg_is("T1 C EMPTY");
+    ok &= msg_is("T1 C: COPY OF A") && bank_cur(song.sel) == 2u;
     btn_up(B_ARP);
     frame();
     bad += check("  PRESETS back to TRACK: the white keys the entries again", ok);
@@ -9594,20 +9609,23 @@ static int test_song_page(void)
     a = ent_pat(song.sel, 0);
     go_page(GR_SONG);
     frame();
-    ok = str_eq(cur_page()->title, "SONG") && sg.entry == 0u && str_eq(song_act_name(), "PLAY");
+    ok = str_eq(cur_page()->title, "VARIATIONS") && sg.entry == 0u && str_eq(song_act_name(), "PLAY");
     press(B_OCTUP);                                  /* OCT+ on A: the track to A, at once */
     ok &= t->step[0].note[0] == 50 && bank_cur(song.sel) == 0u && msg_is("LOADED T1 A");
-    turn(EN_K1, 2);                                  /* C, its repeats 2, SONG ON */
+    turn(EN_K1, 2);                                  /* C; (Skipp) KNOB 3 JOIN, 4 SWITCH */
     turn(EN_K3, 1);
+    ok &= sg.entry == 2u && lists.ent[song.sel][2][1] == REPS_CHAIN;
+    turn(EN_K3, -1);
+    ok &= !lists.ent[song.sel][2][1];
+    n = launch_mode();
     turn(EN_K4, 1);
-    ok &= sg.entry == 2u && lists.ent[song.sel][2][1] == 1u && lists.song;
-    bad += check("SONG: KNOB 1 the entry, 3 its repeats, 4 SONG; OCT+ plays the entry (stopped: at once)", ok);
-    turn(EN_K1, -1);                                 /* ((1.2.1, #12) B, empty between A and C: a rest, its REPS too) */
-    turn(EN_K3, 2);
-    ok = sg.entry == 1u && ent_pat(song.sel, 1) == PAT_NONE && lists.ent[song.sel][1][1] == 2u;
-    turn(EN_K3, -2);
-    turn(EN_K1, 1);
-    bad += check("  (#12) KNOB 3 sets an empty entry's repeats too (a rest's length)", ok && sg.entry == 2u);
+    ok &= launch_mode() == n + 1u && !lists.song;
+    turn(EN_K4, -1);
+    ok &= launch_mode() == n && !lists.song;
+    lists.song = SONG_ON;                            /* (a Skiff project's) */
+    turn(EN_K4, 1);
+    ok &= !lists.song && launch_mode() == n && msg_is("SONG OFF: LOOP");
+    bad += check("VARIATIONS: KNOB 1 the entry, 3 JOIN, 4 SWITCH (LAUNCH), a project's SONG off by it; OCT+ plays the entry", ok);
     turn(EN_K2, -1);                                 /* C's 02 -> 01: OCT+ puts A's pattern into C too */
     ok = song_pick() == a + 1u && str_eq(song_act_name(), "SET 01");
     press(B_OCTUP);
@@ -9661,7 +9679,9 @@ static int test_song_page(void)
     frame();
     ok &= !head_mark(mk);
     song.playing = 1;
+    lists.song = SONG_ON;
     ok &= head_mark(mk) && !strncmp(mk, "BAR ", 4) && strstr(mk, " OF ") != 0;   /* ((2.5, 2B) where the song is) */
+    lists.song = SONG_OFF;
     song.playing = 0;
     bad += check("  STEP's header: the entry, the pattern, the entries naming it (B 01 2x); SONG, playing: BAR n OF N", ok);
     turn(EN_K1, 4);                                  /* (#28) E: empty, after D (the list's last) */
@@ -9784,16 +9804,16 @@ static int test_song_chain(void)
     go_page(GR_SONG);
     frame();
     turn(EN_K1, -16);
-    turn(EN_K3, -1);                                 /* A: 1x -> CHAIN, the lowest */
+    turn(EN_K3, 1);                                  /* A: JOIN */
     ok = sg.entry == 0u && lists.ent[k][0][1] == REPS_CHAIN;
-    turn(EN_K3, -1);
+    turn(EN_K3, 1);
     ok &= lists.ent[k][0][1] == REPS_CHAIN;
     lists.ent[k][15][0] = lists.ent[k][0][0];        /* (P: no entry after it) */
     turn(EN_K1, 15);
-    turn(EN_K3, -1);
+    turn(EN_K3, 1);
     ok &= sg.entry == 15u && !lists.ent[k][15][1];
     lists.ent[k][15][0] = 0;
-    bad += check("(2.0, #44) SONG's KNOB 3: CHAIN below 1x (not on the last entry)", ok);
+    bad += check("(2.0, #44) KNOB 3: JOIN, a chain into the next (not on the last entry)", ok);
     go_page(GR_ROLL);
     cursor_set(4);
     frame();
@@ -9821,13 +9841,13 @@ static int test_song_chain(void)
     sg.pick_at = (uint8_t)(1u + k * 16u);
     ok = str_eq(song_act_name(), "COPY A-B TO C-D");
     sg.pick = 0;
-    turn(EN_K3, 1);                                  /* SPLIT: A 1x again */
+    turn(EN_K3, -1);                                 /* SPLIT: A alone again */
     go_page(GR_ROLL);
     frame();
     str_cpy(w, "A \xB7 ", sizeof w);
     pat_num(w + 4, ent_pat(k, 0));
     ok &= !lists.ent[k][0][1] && head_mark(mk) && str_eq(mk, w);
-    bad += check("  COPY+ on a chain: COPY A-B TO C-D; KNOB 3 right: a number again, the chain split", ok);
+    bad += check("  COPY+ on a chain: COPY A-B TO C-D; KNOB 3 left: the chain split", ok);
     set_engine_of(TSEL, ENGI_DRUM);                  /* the DRUM grid: its page keys through the parts too */
     TSEL->engine = TSEL->eng_req;
     lists.ent[k][0][1] = REPS_CHAIN;
@@ -9886,13 +9906,14 @@ static int test_song_bars(void)
 }
 /* (2.5) SHIFT on SONG: + EDIT empties the selected entry at once, playing too, without a dialog (its pattern stays in
  * the pool; SAVE held brings it back); + PLAY plays the song from it: each track on the entry its list is on there,
- * part-way into it (seq.c seq_locate_at), at once; the SHIFT map says both */
+ * part-way into it (seq.c seq_locate_at), at once; the SHIFT map says both. (Skipp) + PLAY gone, + OCT+ the loop's copy */
 static int test_song_shift(void)
 {
     int bad = 0, ok;
     static uint8_t r[BK_REC];
     uint8_t l0[sizeof lists];
     smap_t m[12];
+    uint32_t k, n;
     ui_power_on();
     song.playing = 0;
     lists_clear();
@@ -9905,30 +9926,32 @@ static int test_song_shift(void)
     lists.song = 1;
     go_page(GR_SONG); frame();
     shift_map(m);
-    ok &= str_eq(m[6].key, "+ PLAY") && str_eq(m[6].job, "FROM HERE") && str_eq(m[11].key, "+ EDIT") &&
+    ok &= str_eq(m[6].key, "+ OCT+") && str_eq(m[6].job, "NEW COPY") && str_eq(m[11].key, "+ EDIT") &&
           str_eq(m[11].job, "CLEAR");
-    bad += check("(2.5) SONG's SHIFT map: + PLAY FROM HERE, + EDIT CLEAR", ok);
-    sg.entry = 1;                                    /* T1's B: a bar in, T2 half way through 03 */
-    shift_press(B_PLAY); events_block(CTL);
-    ok = song.playing && lists.cur[0] == 1u && lists.cur[1] == 0u && trk[0].seq_idx == 0u && trk[1].seq_idx == 16u &&
-         msg_is("FROM T1 B") && ui.lock != LAYER_EDIT && !ui.menu;   /* (the first block plays the next step: B's 1st,
-                                                         * 03's 17th) */
-    if (!ok)
-        printf("  (playing %u, cur %u %u, T1 idx %u, T2 idx %u, msg '%s' %u, lock %u, menu %u)\n", song.playing,
-               lists.cur[0], lists.cur[1], trk[0].seq_idx, trk[1].seq_idx, ui.msg, ui.msg_t, ui.lock, ui.menu);
-    bad += check("  SHIFT + PLAY on T1's B: playing from there, T2 on 03 part-way (its 2nd bar's first step plays first)", ok);
-    sg.entry = 2;                                    /* (playing: from T1's C at once, T2 on its 02) */
-    shift_press(B_PLAY); events_block(CTL);
-    ok = song.playing && lists.cur[0] == 2u && lists.cur[1] == 1u && msg_is("FROM T1 C");
-    sg.entry = 3;
-    shift_press(B_PLAY);
-    ok &= msg_is("T1 D EMPTY") && lists.cur[0] == 2u;
+    bad += check("(2.5) VARIATIONS' SHIFT map: (Skipp) + OCT+ NEW COPY, + EDIT CLEAR", ok);
+    lists.song = 0;                                  /* (Skipp) SHIFT + OCT+: T1's loop into the first empty after it */
+    ent_go(0, 0);
+    TSEL->step[2] = (step_t){{61}, 1, ST_NOTE, 0, 90};
+    song.playing = 1;
+    shift_press(B_OCTUP);
+    ok = lists.cur[0] == 3u && sg.entry == 3u && msg_is("T1 D: COPY OF A") && ent_pat(0, 3) == 3u && trk_pid[0] == 4u &&
+         TSEL->step[2].note[0] == 61u && !ui.menu && !ui.home && song.playing;
+    sg.entry = 5;                                    /* OCT+ on an empty one: there */
+    frame();
+    ok &= str_eq(song_act_name(), "NEW COPY") && act_ready();
+    press(B_OCTUP);
+    ok &= lists.cur[0] == 5u && msg_is("T1 F: COPY OF D");
+    bad += check("  SHIFT + OCT+: the loop copied into the next empty one, playing on; OCT+ on an empty one: there", ok);
+    for (k = 0, n = 0; k < 20u && !vary(0, NENT); k++)   /* (unwritten copies wait in RAM: PEND_N) */
+        n++;
+    ok = msg_is("PATTERNS FULL") && n + 2u >= 4u;
+    printf("  (%u variations in one playing stretch)\n", n + 2u);
+    song.playing = 0;
+    ok &= !keep_all() && !vary(0, NENT);
+    bad += check("  many without a stop: PATTERNS FULL, said, the loop plays on; stopped: more", ok);
+    lists.ent[0][1][0] = 2; lists.ent[0][5][0] = 0; lists.ent[0][0][0] = 1;
     sg.entry = 1;
-    song.g[G_CLOCK] = 1;
-    shift_press(B_PLAY);
-    ok &= msg_is("CLOCK EXTERNAL") && lists.cur[0] == 2u;
-    song.g[G_CLOCK] = 0;
-    bad += check("  .. playing: from T1's C at once; an empty entry, an external clock: said, nothing moves", ok);
+    song.playing = 1;
     memcpy(l0, &lists, sizeof l0);
     shift_press(B_EDIT);                             /* (playing, on T1's B) */
     ok = !lists.ent[0][1][0] && lists.ent[0][0][0] == 1u && pool_used(1) && msg_is("T1 B CLEARED") && !ui.confirm &&

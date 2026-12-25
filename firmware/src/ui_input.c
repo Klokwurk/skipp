@@ -1594,11 +1594,19 @@ static void song_knob(uint32_t slot, int32_t steps)
         sg.pick_at = (uint8_t)(1u + k * 16u + e);
     } else if (slot == 2u) {                              /* ((1.2.1, #12) an empty entry's too: a rest's length; (2.0,
                                                          * #44) CHAIN below 1x on an entry with one after it) */
-        int32_t r = lists.ent[k][e][1] == REPS_CHAIN ? -1 : (int32_t)lists.ent[k][e][1];
-        r = clamp(r + steps, ent_on(k, e) && e + 1u < NENT ? -1 : 0, 15);
-        lists.ent[k][e][1] = (uint8_t)(r < 0 ? REPS_CHAIN : r);
+        if (steps > 0 && ent_on(k, e) && e + 1u < NENT)   /* (Skipp) JOIN: no REPS without a song, a chain or none */
+            lists.ent[k][e][1] = REPS_CHAIN;
+        else if (steps < 0 && lists.ent[k][e][1] == REPS_CHAIN)
+            lists.ent[k][e][1] = 0;
+    } else if (lists.song) {                              /* (Skipp) SONG only ever comes from a Skiff project or the web */
+        lists.song = SONG_OFF;                            /* editor: any turn is off, then the knob is SWITCH */
+        ui_message("SONG OFF: LOOP");
     } else {
-        lists.song = (uint8_t)clamp((int32_t)lists.song + (steps > 0 ? 1 : -1), SONG_OFF, SONG_ONCE);   /* ((2.0) ONCE) */
+        uint32_t m = (uint32_t)clamp((int32_t)launch_mode() + (steps > 0 ? 1 : -1), 0, LAUNCH_N - 1);
+        if (m != launch_mode()) {                         /* (PERFORM's SELECT the same) */
+            ui_launch = (uint8_t)m;
+            settings_later();
+        }
     }
 }
 
@@ -2385,6 +2393,14 @@ static void ui_input(void)
         else
             sel_delete(TSEL);
     }
+    if (shift_held() && ((pressed >> panel.btn[B_OCTUP]) & 1u) && !ui.menu && !ui.confirm && !name_on() && !ui.home &&
+        cur_page()->graph == GR_SONG) {                 /* (Skipp) SHIFT + OCT+ on VARIATIONS: the loop copied into the */
+        pressed &= ~(1u << panel.btn[B_OCTUP]);         /* next empty one, played on (bank.c vary) */
+        shift_mark();
+        home_long = 0;
+        sg.pick = 0;
+        (void)vary(song.sel, NENT);
+    }
     if (ui.home_t0 && !ui.menu && !ui.confirm && !name_on() && (pressed & layer_bits_all())) {
         uint32_t lb = pressed & layer_bits_all();       /* (Skiff U2) SHIFT + a layer's button: locked open (again: */
         ui.home_t0 |= 2u;                               /* closed); no HOME tap, no MENU, the button no tap */
@@ -2625,12 +2641,7 @@ static void ui_input(void)
         b = panel_btn_of(id);
         switch (b) {
         case B_PLAY:
-            if (shift_held() && !ui.home && cur_page()->graph == GR_SONG && !ui.menu && !ui.confirm && !name_on()) {
-                shift_mark();                           /* ((2.5) SHIFT + PLAY on SONG: the song from the entry, */
-                home_long = 0;                          /* bank.c song_from) */
-                song_from();
-            } else
-                play_press();
+            play_press();
             break;
         case B_REC:                                     /* (Skiff U2) arms / disarms on the press, in a layer too; */
             if (!rec_own)                               /* SHIFT + REC: its layer, locked (above) */

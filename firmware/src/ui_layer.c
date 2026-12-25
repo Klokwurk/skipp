@@ -520,7 +520,10 @@ static void perf_encoders(int32_t ls, int32_t lp)
 static void perf_slot_key(uint32_t k, uint32_t p)
 {
     (void)k;
-    entry_ui(p);
+    if (ent_on(song.sel % NTRK, p))
+        entry_ui(p);
+    else                                                /* (Skipp) an empty one: the loop playing copied there, played on */
+        (void)vary(song.sel, p);
 }
 
 /* GLO's white keys F3 .. G4 (the keys, their LEDs, the solo bits): SOLO T1..T6 on F3..D4, then E4 ALL, F4 FILL,
@@ -1398,7 +1401,7 @@ static void draw_layer(void)
             ret_hints(rs, foot_line_y());
         } else if (l == LAYER_PERF) {                   /* (Skiff) as the B mockup: what the keys do, on the names' */
             const char *r = perf_scenes() ? "[SAVE] + WHITE: STORE" : "BLACK: MUTE";   /* line (SCENE: storing) */
-            cv_free_hint(8, foot_line_y(), perf_scenes() ? "WHITE: SCENE" : "WHITE: PATTERN", T_MID, T_BG, 110);
+            cv_free_hint(8, foot_line_y(), perf_scenes() ? "WHITE: SCENE" : "WHITE: PLAY, COPY", T_MID, T_BG, 110);
             cv_free_hint(232 - head_hint_w(r, 120), foot_line_y(), r, T_MID, T_BG, 120);
         } else {
             const khint_t *ft = l == LAYER_FX && perf_latch_on ? FX_LATCH_FOOT
@@ -1427,7 +1430,7 @@ static void shift_map(smap_t *m)
     const char *pj = ui.home || g == GR_BROWSE ? SND : sel ? "STEP" : g == GR_STEPS ? "DIR" : g == GR_DELAY || g == GR_FXDLY ? "MODE" :
                      g == GR_INS ? "MIX" :            /* ((2.5) INSERT 2's page before) */
                      g == GR_USER || g == GR_SLOTS ? "SLOT" : g == GR_BANK ? "PATTERN" : g == GR_EVENTS ? "ROW" :
-                     g == GR_SONG ? "ENTRY" : sh ? sh->pj : g == GR_SLICES ? "SLICE" : SND;
+                     g == GR_SONG ? "PICK" : sh ? sh->pj : g == GR_SLICES ? "SLICE" : SND;
     static const smap_t ALL[9] = {{"BUTTONS", "PAGES", 0}, {"HOLD ONE", "ITS LAYER", 0}, {"HOLD SAVE", "UNDO", 0},
                                   {"+ SAVE", "TAKE", 2}, {"+ REC", "REC SET", 2}, {"+ BUTTON", "LOCK", 2},
                                   {"+ PRESETS", "RANGE", 2}, {"+ OCT-", "COPY", 2}, {"+ OCT+", "PASTE", 2}};   /* ((2.0)
@@ -1459,7 +1462,7 @@ static void shift_map(smap_t *m)
     if (sel)                                         /* ((2.0) there SHIFT + EDIT deletes, ui_input.c sel_delete) */
         m[11] = (smap_t){"+ EDIT", "DELETE", 2};
     if (g == GR_SONG) {                              /* ((2.5) SONG: + PLAY the song from the entry, + EDIT empties it) */
-        m[6] = (smap_t){"+ PLAY", "FROM HERE", 2};
+        m[6] = (smap_t){"+ OCT+", "NEW COPY", 2};
         m[11] = (smap_t){"+ EDIT", "CLEAR", 2};
     }
 #if BOARD_SMK37

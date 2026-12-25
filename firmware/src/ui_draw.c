@@ -990,7 +990,7 @@ static void draw_columns(void)
         uint32_t v = p ? p : lists.ent[k][e][0], r = (uint32_t)lists.ent[k][e][1] + 1u;
         val[0] = (char)('A' + e);
         val[1] = 0;
-        draw_column(0, "ENTRY", val, "", VR_LIVE, ((int32_t)e * 2 + 1) * 1000 / 32, ICON_AUTO);
+        draw_column(0, "VARI", val, "", VR_LIVE, ((int32_t)e * 2 + 1) * 1000 / 32, ICON_AUTO);
         if (v >= SPICK_NEW || v == PAT_REST)            /* ((#28) REST: below 01, its gauge empty; (2.0) NEW, COPY+; (#30)
                                                          * SOUND, NO SOUND: no gauge) */
             str_cpy(val, v == PAT_REST ? "REST" : v == SPICK_NEW ? "NEW" : v == SPICK_COPY ? "COPY" :
@@ -1002,13 +1002,13 @@ static void draw_columns(void)
             str_cpy(val, "--", sizeof val);
         draw_column(1, "PATTERN", val, "", v ? VR_LIVE : VR_DIM, v >= SPICK_SOUND ? -1 : v >= SPICK_NEW ? 1000 :
                     v == PAT_REST ? 0 : v ? (int32_t)(v * 1000u / NPAT) : -1, ICON_AUTO);
-        fmt_int(val, (int32_t)r);                        /* ((1.2.1, #12) an empty entry's too: a rest's length) */
-        if (r > 16u)                                     /* ((2.0, #44) on CHAIN into the next: below 1x, no gauge */
-            draw_column(2, "REPS", "CHAIN", "", VR_LIVE, -1, ICON_AUTO);
+        str_cpy(val, "TO A", sizeof val);                /* (Skipp) JOIN: a chain into the next one, a longer loop */
+        val[3] = (char)('A' + (e + 1u) % NENT);
+        draw_column(2, "JOIN", r > 16u ? val : "--", "", r > 16u ? VR_LIVE : VR_DIM, -1, ICON_LENGTH);
+        if (lists.song)                                  /* (a Skiff project's, the web editor's: a turn is off) */
+            draw_column(3, "SONG", lists.song == SONG_ONCE ? "ONCE" : "ON", "", VR_ACCENT, 1000, ICON_AUTO);
         else
-            draw_column(2, "REPS", val, "x", VR_LIVE, (int32_t)(r * 1000u / 16u), ICON_AUTO);
-        draw_column(3, "SONG", lists.song == SONG_ONCE ? "ONCE" : lists.song ? "ON" : "OFF", "", VR_LIVE,
-                    lists.song ? 1000 : 0, ICON_AUTO);   /* ((2.0, #47) OFF ON ONCE) */
+            draw_column(3, "SWITCH", LAUNCH_NAME[launch_mode()], "", VR_LIVE, -1, ICON_TIME);
         return;
     }
     if (cur_page()->graph == GR_BANK) {                  /* (Skiff phase 5) the pool view: PATTERN, its LEN, how many

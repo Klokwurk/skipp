@@ -73,6 +73,7 @@ static void bank_poll(void);                   /* (Skiff) live switching (bank.c
 static void song_poll(void);                   /* (Skiff phase 5) the song: each track's list in turn (bank.c) */
 static void song_top(void);
 static void song_from(void);                   /* ((2.5) SHIFT + PLAY on SONG: from its entry, bank.c) */
+static int vary(uint32_t k, uint32_t e);         /* (Skipp) a loop's copy into an empty entry (bank.c) */
 static void song_oct(void);                    /* .. SEQ > SONG's OCT+ OCT- and its dialog (bank.c) */
 static void song_back(void);
 static void song_clear(uint32_t e);
@@ -2546,7 +2547,7 @@ static const char *song_act_name(void)
     static char b[28] __attribute__((section(".pool")));   /* (.pool: off the ISR's merged globals) */
     uint32_t p = song_pick(), id = ent_pat(song.sel, sg.entry), n, b0, b1;
     if (!p)
-        return "PLAY";
+        return ent_on(song.sel % NTRK, sg.entry % NENT) ? "PLAY" : "NEW COPY";   /* ((Skipp) bank.c vary) */
     if (p == SPICK_CLEAR)
         return "CLEAR";
     if (p == SPICK_NOSND)
@@ -2682,7 +2683,8 @@ static int act_ready(void)
     if (cur_page()->graph == GR_SONG)                   /* (Skiff phase 5) a pick, else an entry to play ((#28) a REST) */
         return song_pick() >= SPICK_NEW && song_pick() < SPICK_CLEAR ? pool_alloc() < NPAT :   /* ((2.0) NEW, COPY+) */
                song_pick() == SPICK_SOUND ? snd_of(s, sb) :   /* ((#30) a sound as it was loaded) */
-               song_pick() == SPICK_CLEAR ? ent_on(s, sg.entry) : song_pick() || ent_on(s, sg.entry);
+               song_pick() == SPICK_CLEAR ? ent_on(s, sg.entry) : song_pick() || ent_on(s, sg.entry) ||
+               (pool_alloc() < NPAT && (trk_pid[s % NTRK] || !seq_is_empty(TSEL)));   /* ((Skipp) NEW COPY) */
     if (cur_page()->graph == GR_USER)
         return c == 3u ? !song.playing : up_used(ui.uslot) && (c == 1u || !song.playing);
     if (cur_page()->graph == GR_SLOTS && c == 1u)       /* ((Skiff U2) NAME; (1.2.1) DELETE) */

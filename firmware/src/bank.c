@@ -1898,11 +1898,61 @@ static int song_snd(uint32_t k, uint32_t e, int set)
     }
     return song_snd_put(k, e, b);
 }
+/* (Skipp) a variation of track k's loop: what the track plays, edits and all, copied into its list's entry e (an empty
+ * one; NENT: the first empty after the one it is on, round), and the track on the copy at once, playing on without a
+ * gap: what it was on stays as it was left. 0 done, 1 nothing to copy or no empty entry, 4 PATTERNS FULL (playing: the
+ * copies wait in RAM, PEND_N of them, until a stop) */
+static int vary(uint32_t k, uint32_t e)
+{
+    uint32_t c, n, i, from;
+    char b[24];
+    k %= NTRK;
+    bank_poll();
+    c = lists.cur[k] % NENT;
+    for (i = 1; e >= NENT && i < NENT; i++)
+        if (!ent_on(k, (c + i) % NENT))
+            e = (c + i) % NENT;
+    if (e >= NENT || ent_on(k, e)) {
+        ui_message("NO EMPTY VARIATION");
+        return 1;
+    }
+    if (!trk_pid[k] && seq_is_empty(&trk[k]) && !motion_count(&trk[k])) {
+        ui_message("NOTHING TO COPY");
+        return 1;
+    }
+    (void)bank_cancel(k);                          /* (one staged: this instead) */
+    RING_PUBLISH();
+    if (!launch_q[k].armed && launch_q[k].done)
+        bank_poll();                               /* (it came in just now) */
+    if (launch_q[k].done || trk_keep(k) || !trk_rec(k) || (n = pool_alloc_after(trk_pid[k] - 1u)) == NPAT ||
+        pat_keep_now(n, bk_rec)) {
+        ui_way("PATTERNS FULL", song.playing ? "STOP TO SAVE" : WAY_PATTERNS);
+        return 4;
+    }
+    from = bank_cur(k);
+    lists.ent[k][e][0] = (uint8_t)(n + 1u);
+    lists.ent[k][e][1] = lists.snd[k][e][0] = lists.snd[k][e][1] = 0;
+    lists.cur[k] = (uint8_t)e;
+    trk_pid[k] = (uint8_t)(n + 1u);
+    trk_sig[k] = proj_hash(bk_rec, BK_REC);        /* (as trk_keep would have it: the same steps) */
+    if (k == song.sel % NTRK)
+        sg.entry = (uint8_t)e;
+    bk.gen++;
+    ui.force = 1;
+    song_tag(b, k, e);
+    str_cpy(b + 4, ": COPY OF ", sizeof b - 4u);
+    b[14] = (char)('A' + (from < NENT ? from : c));
+    b[15] = 0;
+    ui_message(b);
+    return 0;
+}
 static void song_oct(void)
 {
     uint32_t p = song_pick();
     sg.pick = 0;
-    if (!p)
+    if (!p && !ent_on(song.sel % NTRK, sg.entry % NENT))
+        (void)vary(song.sel, sg.entry % NENT);     /* (Skipp) an empty one: a new variation there */
+    else if (!p)
         entry_ui(sg.entry % NENT);
     else if (p >= SPICK_SOUND)
         (void)song_snd(song.sel, sg.entry, p == SPICK_SOUND);
