@@ -15,7 +15,7 @@
   manifest.webmanifest, sw.js the site kept for use without a connection (web/site)
   panel.js, fonts/            the panel's drawing and the fonts the Learn page shares, at the paths it has in web/
 
-  web/make_site.py PACKAGE.fwsc 2.8-skipp.N OUT_DIR [--tested]
+  web/make_site.py PACKAGE.fwsc 0.N-skipp OUT_DIR [--tested]
 
 The package must be one made by tools/fm1pkg_make.py (Felucca's own loader, no vendor files), for the FM-1 (FM-1_7xx).
 Without --tested the installer and the front page call this build a test version, and the installer asks for a tick first.
@@ -30,6 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F
+SKIFF = "2.8"                                         # the Skiff release Skipp is built on
 
 
 def strip_module(src):
@@ -43,11 +44,16 @@ def product_of(raw):
 
 
 def release(version):
-    """2.8-skipp.3 -> 3"""
-    m = re.fullmatch(r"\d+\.\d+(?:\.\d+)?-skipp\.(\d+)", version)
+    """0.8-skipp -> 0.8; a build before 0.8 (2.8-skipp.7) -> 7"""
+    m = re.fullmatch(r"(\d+\.\d+(?:\.\d+)?)-skipp|\d+\.\d+(?:\.\d+)?-skipp\.(\d+)", version)
     if not m:
-        raise SystemExit(f"version {version!r}: expected like 2.8-skipp.3")
-    return m[1]
+        raise SystemExit(f"version {version!r}: expected like 0.8-skipp")
+    return m[1] or m[2]
+
+
+def prerelease(version):
+    """before Skipp 1.0: 0.8, and the builds counted 1 to 7"""
+    return not re.match(r"[1-9]\d*\.", release(version))
 
 
 def package(path, version):
@@ -65,7 +71,7 @@ def package(path, version):
 def main(pkg, version, out, tested=False):
     out = Path(out)
     product, raw, name = package(pkg, version)
-    label = f"{release(version)} (based on Skiff {version.split('-')[0]})"
+    label = f"{release(version)}{' pre-release' if prerelease(version) else ''} (based on Skiff {SKIFF})"
     html = (HERE / "index_pkg.html").read_text(encoding="utf-8")
     lib = strip_module((HERE / "fm1pkg.js").read_text(encoding="utf-8")) + "\n" + \
         strip_module((HERE / "fm1ota.js").read_text(encoding="utf-8")) + "\n" + \
@@ -148,8 +154,11 @@ def main(pkg, version, out, tested=False):
     for mark, text in (("{{LABEL}}", label), ("{{RELEASE}}", release(version)), ("{{PKG}}", "firmware/" + name),
                        ("{{SHA256}}", hashlib.sha256(raw).hexdigest())):
         front = front.replace(mark, text)
-    drop = "UNTESTED" if tested else "TESTED"       # (the front page's own word on it)
-    front = re.sub(rf"<!--{drop}-->.*?<!--/{drop}-->", "", front, flags=re.S)
+    drop = ["UNTESTED" if tested else "TESTED"]     # (the front page's own word on it)
+    if not prerelease(version):
+        drop.append("PRE")
+    for d in drop:
+        front = re.sub(rf"<!--{d}-->.*?<!--/{d}-->", "", front, flags=re.S)
     (out / "index.html").write_text(front, encoding="utf-8")
     (out / ".nojekyll").write_text("")
     skip = {"sw.js", ".nojekyll"}                   # sw.js: every file of this site, and a name that changes with them
