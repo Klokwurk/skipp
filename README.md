@@ -6,8 +6,7 @@ Firmware for the M-VAVE FM-1, a pocket groovebox with six tracks. Skipp is Klokw
 
 **Website: <https://klokwurk.github.io/skipp/>** (installer, editor, manual, and the firmware running in your browser)
 
-> **Test version.** Skipp 4 has run on one FM-1 so far. Some sounds may crackle briefly as they start.
-> Install it at your own risk, and only if you can recover the unit.
+Skipp 4 has run on one FM-1 so far. Install it at your own risk; the installer saves a backup of your music first.
 
 ## What it adds to Skiff 2.8
 

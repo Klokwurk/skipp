@@ -30,6 +30,7 @@
   <p data-t="warn"></p>
   <p class="small" data-t="direct"></p>
   <p class="small"><span data-t="beta"></span> <a href="https://illuminus5.github.io/skiff/webapp/installer/" target="_blank" rel="noopener" style="color:inherit">Skiff installer</a></p>
+  <p class="small" id="tested" data-t="tested" hidden></p>
   <p class="small"><span data-t="brick"></span>
     <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener" style="color:inherit">FM-1-transporter</a></p>
   <div class="warnbox" id="untested" hidden>
@@ -67,7 +68,8 @@ const TEXT = {
     warn: "Keep it plugged in and switched on while it writes. If the cable or the power is cut, it stays in update mode: plug it back in (or switch it on) and the install carries on.",
     install: "Install Skipp",
     editor: "Editor (after installing: edit sounds, steps and variations from the computer)",
-    untestedTitle: "Test version.", untested: "This build has run on one FM-1 so far, and some sounds may crackle briefly as they start. An install that goes wrong could leave the unit needing a recovery cable (below).",
+    tested: "This version has run on one FM-1 so far.",
+    untestedTitle: "Test version.", untested: "This build has passed its tests on a computer but has not yet run on a real FM-1. An install that goes wrong could leave the unit needing a recovery cable (below).",
     agree: "I understand, and I have a way to recover the unit if it stops starting.",
     savedBackup: "A complete backup of this unit was saved to this computer (Skipp-backup-....json). Check that the file is there, then press OK to install Skipp.",
     noBackup: "This unit runs firmware that can't give a complete backup, so nothing on it has been saved. Install Skipp anyway?",
@@ -139,7 +141,7 @@ $("agree").addEventListener("change", () => lockInstaller(writing));
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = t("leave"); } });
 
 if (!navigator.requestMIDIAccess) sayK("nomidi");
-else { say(`Skipp ${meta.label}`); $("untested").hidden = !meta.untested; lockInstaller(false); }
+else { say(`Skipp ${meta.label}`); $("untested").hidden = !meta.untested; $("tested").hidden = !!meta.untested; lockInstaller(false); }
 
 async function imageFor(entry) {
   if (images.has(entry.product)) return images.get(entry.product);

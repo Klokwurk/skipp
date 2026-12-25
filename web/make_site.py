@@ -139,8 +139,8 @@ def main(pkg, version, out, tested=False):
     for mark, text in (("{{LABEL}}", label), ("{{RELEASE}}", release(version)), ("{{PKG}}", "firmware/" + name),
                        ("{{SHA256}}", hashlib.sha256(raw).hexdigest())):
         front = front.replace(mark, text)
-    if tested:                                      # (the front page's own word on it)
-        front = re.sub(r"<!--UNTESTED-->.*?<!--/UNTESTED-->", "", front, flags=re.S)
+    drop = "UNTESTED" if tested else "TESTED"       # (the front page's own word on it)
+    front = re.sub(rf"<!--{drop}-->.*?<!--/{drop}-->", "", front, flags=re.S)
     (out / "index.html").write_text(front, encoding="utf-8")
     (out / ".nojekyll").write_text("")
     skip = {"sw.js", ".nojekyll"}                   # sw.js: every file of this site, and a name that changes with them
