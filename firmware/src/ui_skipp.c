@@ -5,42 +5,42 @@
  * canvas (cv_*) when ux.skipp: every THEME but HI-CON and PAPER, which stay as before. Included by ui_graph.c. */
 
 /* a sprite (tools/gen_sprites.py): {w, h, bits a pixel, the pixels MSB first}. spr_px: pixel i's key (1..), 0 none;
- * ui_sprite draws them each z x z in their colours (cols[key - 1]), leaving the rest as they are; from column 7 on nod px
- * lower, from 21 twice that (the skipper's head bent forward) */
+ * ui_sprite draws them each z x z in their colours (cols[key - 1]), leaving the rest as they are */
 #include "ui_sprites.h"
 static uint32_t spr_px(const uint8_t *art, uint32_t i)
 {
     uint32_t b = art[2], k = i * b;
     return (uint32_t)(art[3u + (k >> 3)] << 8 | art[4u + (k >> 3)]) >> (16u - b - (k & 7u)) & ((1u << b) - 1u);
 }
-static void ui_sprite(int32_t x, int32_t y, const uint8_t *art, const uint16_t *cols, int32_t z, int32_t nod)
+static void ui_sprite(int32_t x, int32_t y, const uint8_t *art, const uint16_t *cols, int32_t z)
 {
     uint32_t w = art[0], j, i;
     for (j = 0; j < art[1]; j++)
         for (i = 0; i < w; i++) {
             uint32_t v = spr_px(art, j * w + i);
             if (v)
-                cv_rect(x + (int32_t)i * z, y + (int32_t)j * z + nod * ((i > 6u) + (i > 20u)), z, z, cols[v - 1u]);
+                cv_rect(x + (int32_t)i * z, y + (int32_t)j * z, z, z, cols[v - 1u]);
         }
 }
 #define SK_SIN(ph) sine_i((uint32_t)(ph))              /* (dsp.c sine_i: a turn is 2^32, +-32767) */
 
-/* the skipper at the wheel, 68 x 62, z times that, his coat's foot at the scene's (x, foot): weathered, his cap and coat
- * bleached by the salt, stern. Playing, he nods on each beat: down fast, held a moment, up again */
+/* the skipper at the wheel, 68 x 62, z times that, his coat's foot at the scene's (x, foot), the corner of his mouth
+ * down. Playing, he nods on each beat, one of his pixels: down fast, held a moment, up again; his head and beard in one
+ * piece, the beard behind his coat and arm */
 static void sk_skipper(int32_t x, int32_t foot, int32_t z)
 {
-    static const uint16_t COLS[15] = {RGB(232, 228, 210), RGB(158, 164, 160), RGB(10, 16, 26), RGB(214, 164, 70),
-                                    RGB(206, 132, 94), RGB(140, 74, 54), RGB(226, 228, 222), RGB(146, 160, 166),
-                                    RGB(30, 48, 74), RGB(74, 104, 136), RGB(158, 42, 50), RGB(92, 22, 36),
-                                    RGB(160, 98, 56), RGB(86, 50, 34), RGB(240, 176, 124)};
+    static const uint16_t COLS[15] = {RGB(244, 246, 238), RGB(176, 190, 196), RGB(10, 16, 26), RGB(255, 200, 80),
+                                    RGB(240, 170, 128), RGB(190, 112, 84), RGB(236, 240, 236), RGB(160, 176, 184),
+                                    RGB(30, 52, 84), RGB(62, 96, 138), RGB(176, 44, 56), RGB(108, 24, 40),
+                                    RGB(168, 104, 60), RGB(92, 54, 36), RGB(255, 190, 130)};
     uint32_t at, step;
     int32_t nod = 0;
     if (song.playing && z > 1 && (step = div_samples(2)) != 0u) {   /* (the splash: no tempo yet, a step of 0) */
         at = launch_steps % 4u * 64u + launch_pos * 64u / step;     /* into the beat, of 256 */
         nod = at >= 120u ? 0 : at < 16u || at >= 88u ? 1 : 2;
     }
-    ui_sprite(x, foot - 41 * z, SPR_SKIPPER_BODY, COLS, z, 0);
-    ui_sprite(x + 7 * z, foot - 61 * z, SPR_SKIPPER_HEAD, COLS, z, nod);
+    ui_sprite(x + 8 * z, foot - 61 * z + nod, SPR_SKIPPER_HEAD, COLS, z);
+    ui_sprite(x, foot - 39 * z, SPR_SKIPPER_BODY, COLS, z);
 }
 
 /* a filled band w x h, its top edge small waves (a row, 8 px a wave) */
