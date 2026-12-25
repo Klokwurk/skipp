@@ -33,8 +33,12 @@ static void sk_skipper(int32_t x, int32_t foot, int32_t z)
                                     RGB(206, 132, 94), RGB(140, 74, 54), RGB(226, 228, 222), RGB(146, 160, 166),
                                     RGB(30, 48, 74), RGB(74, 104, 136), RGB(158, 42, 50), RGB(92, 22, 36),
                                     RGB(160, 98, 56), RGB(86, 50, 34), RGB(240, 176, 124)};
-    uint32_t at = launch_steps % 4u * 64u + launch_pos * 64u / div_samples(2);   /* into the beat, of 256 */
-    int32_t nod = !song.playing || z < 2 || at >= 120u ? 0 : at < 16u || at >= 88u ? 1 : 2;
+    uint32_t at, step;
+    int32_t nod = 0;
+    if (song.playing && z > 1 && (step = div_samples(2)) != 0u) {   /* (the splash: no tempo yet, a step of 0) */
+        at = launch_steps % 4u * 64u + launch_pos * 64u / step;     /* into the beat, of 256 */
+        nod = at >= 120u ? 0 : at < 16u || at >= 88u ? 1 : 2;
+    }
     ui_sprite(x, foot - 41 * z, SPR_SKIPPER_BODY, COLS, z, 0);
     ui_sprite(x + 7 * z, foot - 61 * z, SPR_SKIPPER_HEAD, COLS, z, nod);
 }

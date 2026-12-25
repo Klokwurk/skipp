@@ -10432,10 +10432,20 @@ static int test_play_now(void)
     ui_power_on();
     return bad;
 }
+/* (Skipp 0.8) main.c draws the splash before anything else is set up, the tempo too: no beat length to divide by */
+static int test_splash_first(void)
+{
+    int bad = check("the splash is drawn before the tempo is set", !song.g[G_BPM] && !song.playing);
+    theme_apply();                                      /* (settings_init: the default theme, its skipper) */
+    draw_splash();
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     int bad = 0;
+    bad += test_splash_first();                         /* (first: nothing set yet, as at power-on) */
     bad += test_cpu_boot_byte();
     bad += test_large_face();
     bad += test_sound_loads();
