@@ -781,6 +781,7 @@ static __attribute__((noinline)) void rec_untie(const track_t *t, step_t *s, uin
     while (i && (b = &t->step[--i])->time == ST_TIE)
         b = 0;
     s->time = ST_NOTE;
+    s->nudge = 0;                                   /* (Skipp: a TIE's: tie_frac) */
     s->n = s->hit = s->acc = s->flags = 0;
     if (!b)
         return;
@@ -856,6 +857,8 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
     s = &t->step[idx];
     if (s->time == ST_TIE && rec_poly(t))           /* ((2.0) what it holds goes on beside it) */
         rec_untie(t, s, idx);
+    if (s->time == ST_TIE)
+        s->nudge = 0;                               /* (Skipp: its note's end, tie_frac; the new one on the grid) */
     if (rec_feel && !(((1u << s->n) - 1u) & ~step_ties(s)) && !s->hit)   /* (Skiff) FEEL: a note into a step with none */
         s->nudge = (int8_t)feel_of(t, t->seq_pos, next);                 /* starting there keeps its time */
     int lane = rec_put(t, s, note, vel);
@@ -954,6 +957,7 @@ static __attribute__((noinline)) void rec_hold(track_t *t, uint32_t idx, uint32_
     s->flags = 0;
     s->vel = 0;
     s->hit = s->acc = 0;
+    s->nudge = 0;                                   /* (Skipp: all of the step, core.h tie_frac) */
 }
 
 /* a key of a recorded note is up: the hold ends with the last one. (2.0, #25) Held notes started on different steps: each
@@ -1587,6 +1591,10 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     if (s->time == ST_TIE) {
         if (t->seq_n) {
             t->seq_off = gate + period / 2u;
+            if (s->nudge && !next_tie) {            /* (Skipp) NOTES' LENGTH: it ends part-way into this step (core.h */
+                t->seq_off = step_samples(t, period, f) / 64u * tie_frac(s);   /* tie_frac) */
+                full = 0;
+            }
             if (next_tie)                           /* chains hold at any GATE / swing */
                 t->seq_hold = t->seq_hold == SEQ_HOLD_SLIDING ? SEQ_HOLD_SLIDING : 1u;
             else

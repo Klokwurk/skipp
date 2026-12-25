@@ -667,7 +667,9 @@ static void graph_roll(const track_t *t, uint16_t c)
                 pr_bars(&pk, clamp(x + 2 + st->nudge * PR_CW / 64, PR_X0 + 1, PR_X0 + gw - 10), 9, col,
                         (st->flags & SF_ACCENT) != 0u, &y, step_ratchet(st));
             else                                      /* a TIE: the bars on through the gap before */
-                pr_bars(&pk, x - 1, 12, col, (st->flags & SF_ACCENT) != 0u, &y, 1u);
+                pr_bars(&pk, x - 1, si + 1u < len && t->step[si + 1u].time == ST_TIE ? 12 :   /* ((Skipp) the last */
+                                    3 + (int32_t)tie_frac(&t->step[si]) * 9 / 64, col,        /* to its end) */
+                        (st->flags & SF_ACCENT) != 0u, &y, 1u);
         }
         if ((st->flags & SF_SLIDE) && step_ratchet(st) == 1u &&   /* (a ratcheted step never slides out) */
             ns->time == ST_NOTE && ns->n && y >= PR_Y0 && y < ybot) {

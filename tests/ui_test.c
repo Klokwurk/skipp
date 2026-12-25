@@ -7580,6 +7580,7 @@ static int notes_are(const step_t *s, uint32_t n, const uint8_t *want)
 }
 static void shift_turn(int32_t s) { btn_down(B_HOME); turn(EN_PRESET, s); btn_up(B_HOME); frame(); }
 static void shift_press(uint32_t label) { btn_down(B_HOME); press(label); btn_up(B_HOME); frame(); }
+static void shift_knob(uint32_t k, int32_t s) { btn_down(B_HOME); turn(k, s); btn_up(B_HOME); frame(); }
 static int test_notes_sel(void)
 {
     static const uint8_t AM7[4] = {57, 60, 64, 67}, BM[4] = {59, 62, 65, 69}, FM7[4] = {53, 57, 60, 64},
@@ -7623,12 +7624,16 @@ static int test_notes_sel(void)
     ok = !nsel.a1 && ui.cursor == 0u;
     turn(EN_K3, 1);
     ok &= step_span(t, 0) == 3u && t->step[2].time == ST_TIE;
-    turn(EN_K3, -2);                                   /* (2 STEPS first) */
+    turn(EN_K3, -1);
     ok &= step_span(t, 0) == 2u;
     turn(EN_K3, -1);
     ok &= step_span(t, 0) == 1u && step_empty(&t->step[1]) && motion_lock_get(t, 0, P_SGATE, &v) && v == 127;
-    turn(EN_K3, -63);
-    ok &= !motion_lock_get(t, 0, P_SGATE, &v);         /* (the track's GATE: no lock) */
+    turn(EN_K3, -1);
+    ok &= motion_lock_get(t, 0, P_SGATE, &v) && v == 127;   /* (Skipp: by steps, no shorter than one) */
+    shift_knob(EN_K3, -1);                             /* (.. by halves: the track's GATE, no lock) */
+    turn(EN_K3, -1);
+    ok &= !motion_lock_get(t, 0, P_SGATE, &v) && !ui.menu && !ui.home;
+    shift_knob(EN_K3, 1);
     bad += check("  LENGTH: 2 STEPS to 3 (a tie more), back to 100 % (its ties gone, a GATE lock), the track's (none)", ok);
     turn(EN_PRESET, 4);
     tap_key(key_of(60));                               /* C4 picked in Fmaj7 */
@@ -7802,7 +7807,7 @@ static int test_notes_overlap(void)
     t->step[8] = (step_t){{57, 60, 64, 67}, 4, ST_NOTE, 0, 100};   /* Am7, its C4 picked: two steps of its own */
     cursor_set(8);
     tap_key(key_of(60));
-    turn(EN_K3, 64);
+    turn(EN_K3, 1);
     turn(EN_K3, 1);
     ok = notes_are(&t->step[8], 4u, AM7) && t->step[9].time == ST_NOTE && t->step[9].n == 1u &&
          t->step[9].note[0] == 60u && step_tied(&t->step[9], 0) && note_span(t, 8, 1) == 2u && note_span(t, 8, 0) == 1u &&
@@ -7810,19 +7815,19 @@ static int test_notes_overlap(void)
     bad += check("  LENGTH: a picked note of a chord its own (C4 two steps, A E G one)", ok);
     t->step[7] = (step_t){{62}, 1, ST_NOTE, 0, 100};
     cursor_set(7);
-    turn(EN_K3, 64);
+    turn(EN_K3, 1);
     turn(EN_K3, 1);
     ok = msg_is("STEP 9 TAKEN") && note_span(t, 7, 0) == 1u;
     t->step[10] = (step_t){{50}, 1, ST_NOTE, 0, 100};
     t->step[11] = (step_t){{50}, 1, ST_NOTE, 0, 100};
     cursor_set(10);
-    turn(EN_K3, 64);
+    turn(EN_K3, 1);
     turn(EN_K3, 1);
     ok &= msg_is("STEP 12 TAKEN") && note_span(t, 10, 0) == 1u;
     t->step[12] = (step_t){{52}, 1, ST_NOTE, 0, 100};
     t->step[13] = (step_t){{40}, 1, ST_NOTE, 0, 100, 1u};   /* (a lane hit on a melodic step) */
     cursor_set(12);
-    turn(EN_K3, 64);
+    turn(EN_K3, 1);
     turn(EN_K3, 1);
     ok &= msg_is("STEP 14 TAKEN") && note_span(t, 12, 0) == 1u;
     bad += check("  a note goes on only where there is room: not into 4 notes, a pitch there already, lane hits", ok);
@@ -7881,6 +7886,140 @@ static int test_notes_overlap(void)
     ok &= t->step[2].note[0] == 64u && note_span(t, 2, 0) == 24u;
     bad += check("  (2.0.2, #58) LENGTH past 16 STEPS: 32, then 64 in a 64-step pattern, no further; step entry's PRESETS "
                  "24 STEPS", ok);
+    return bad;
+}
+
+/* (Skipp) START and LENGTH by a size of their own (SHIFT + KNOB 2 / 3: 1/64 of a step .. a BAR): parts of a step are the
+ * NUDGE, carried into the next step past the half and back; a BAR jumps over what is between; LENGTH's part of a last
+ * step in its TIE (core.h tie_frac), kept by PITCH and START, gone from the notes that don't end there */
+static int test_move_size(void)
+{
+    static step_t was[NSTEP];
+    track_t *t;
+    int bad = 0, ok;
+    uint32_t i;
+    int16_t v;
+    ui_power_on();
+    t = TSEL;
+    track_defaults_steps(t);
+    t->p[P_SLEN] = 32;
+    t->p[P_SDIV] = 2;
+    t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100};
+    t->step[4] = (step_t){{64}, 1, ST_NOTE, 0, 90};
+    go_page(GR_ROLL); frame();
+    cursor_set(0);
+    memcpy(was, t->step, sizeof was);
+    ok = move_idx(0) == MOVE_STEP && move_idx(1) == MOVE_STEP;
+    shift_knob(EN_K2, -2);
+    ok &= msg_is("START BY 1/2 STEP") && !ui.menu && !ui.home && cur_page()->graph == GR_ROLL && move_idx(1) == MOVE_STEP;
+    shift_knob(EN_K2, -1);
+    ok &= msg_is("START BY 1/4 STEP") && !memcmp(was, t->step, sizeof was);
+    bad += check("(Skipp) SHIFT + KNOB 2: START's size (one a turn), LENGTH's its own; nothing moves, no HOME, no MENU", ok);
+    turn(EN_K2, 1);
+    ok = t->step[0].nudge == 16 && ui.cursor == 0u;
+    turn(EN_K2, 1);
+    ok &= step_empty(&t->step[0]) && t->step[1].note[0] == 60u && t->step[1].nudge == -32 && ui.cursor == 1u;
+    turn(EN_K2, 1); turn(EN_K2, 1);
+    ok &= t->step[1].nudge == 0 && t->step[1].vel == 100u;
+    turn(EN_K2, -4);
+    ok &= ui.cursor == 1u && t->step[1].nudge == -16;
+    turn(EN_K2, -1); turn(EN_K2, -1); turn(EN_K2, -1);
+    ok &= !memcmp(was, t->step, sizeof was) && ui.cursor == 0u;
+    bad += check("  START by 1/4 STEP: its NUDGE, into the next step past the half; back the same way: byte for byte", ok);
+    turn(EN_K2, -1); turn(EN_K2, -1);
+    ok = t->step[0].nudge == -32;
+    turn(EN_K2, -1);
+    ok &= msg_is("PATTERN END") && t->step[0].nudge == -32;
+    turn(EN_K2, 1); turn(EN_K2, 1);
+    bad += check("  .. before step 1: half a step early, no further", ok && !memcmp(was, t->step, sizeof was));
+    for (i = 0; i < 4u; i++)
+        shift_knob(EN_K2, 1);
+    ok = msg_is("START BY BAR");
+    (void)motion_set_lock(t, 0, P_PAN, 33);
+    turn(EN_K2, 1);
+    ok &= step_empty(&t->step[0]) && t->step[16].note[0] == 60u && t->step[4].note[0] == 64u && ui.cursor == 16u &&
+          ui.bank == 1u && motion_lock_get(t, 16, P_PAN, &v) && v == 33 && !motion_lock_get(t, 0, P_PAN, &v);
+    turn(EN_K2, 1);
+    ok &= msg_is("PATTERN END") && t->step[16].note[0] == 60u;
+    turn(EN_K2, -1);
+    ok &= !memcmp(was, t->step, sizeof was) && ui.cursor == 0u;
+    bad += check("  by a BAR: 16 steps on over the note between, its lock along; past the end nothing; and back", ok);
+    motion_delete_event(t, 0, P_PAN);
+    shift_knob(EN_K2, -1);
+    turn(EN_K2, 1);
+    ok = msg_is("STEP 5 TAKEN") && !memcmp(was, t->step, sizeof was);
+    bad += check("  by a BEAT onto another note: nothing moves, said", ok);
+    shift_knob(EN_K2, -1);
+    t->step[2] = (step_t){{67}, 1, ST_NOTE, 0, 100};   /* two notes, one 1/4 later: by a quarter each its own way */
+    t->step[2].nudge = 16;
+    for (i = 0; i < 2u; i++)
+        shift_knob(EN_K2, -1);
+    shift_turn(2);
+    turn(EN_K2, 1);
+    ok = t->step[0].nudge == 16 && step_empty(&t->step[2]) && t->step[3].note[0] == 67u && t->step[3].nudge == -32 &&
+         sel_lo() == 0u && sel_hi() == 3u;
+    turn(EN_K2, -1);
+    ok &= !t->step[0].nudge && t->step[2].nudge == 16 && step_empty(&t->step[3]) && sel_hi() == 2u;
+    bad += check("  a range with NUDGEs of its own: each keeps its distance, over the step's middle and back", ok);
+    step_clear(&t->step[2]);
+
+    cursor_set(0);
+    shift_knob(EN_K3, -1); shift_knob(EN_K3, -1);
+    ok = msg_is("LENGTH BY 1/4 STEP");
+    turn(EN_K3, -1);
+    ok &= len64_get(t, 0) == 48 && motion_lock_get(t, 0, P_SGATE, &v) && v == 96;
+    turn(EN_K3, -9);
+    ok &= len64_get(t, 0) == 16;
+    turn(EN_K3, 3);
+    ok &= len64_get(t, 0) == 64 && !motion_lock_get(t, 0, P_SGATE, &v);
+    turn(EN_K3, 1);
+    ok &= len64_get(t, 0) == 80 && t->step[1].time == ST_TIE && tie_frac(&t->step[1]) == 16u;
+    turn(EN_K3, 1);
+    ok &= len64_get(t, 0) == 96 && tie_frac(&t->step[1]) == 32u;
+    turn(EN_K3, 4);
+    ok &= len64_get(t, 0) == 160 && tie_frac(&t->step[1]) == 64u && tie_frac(&t->step[2]) == 32u;
+    bad += check("  LENGTH by 1/4 STEP: down to 1/4, then 1.25, 1.5, 2.5 STEPS (a part of the last TIE alone)", ok);
+    turn(EN_K1, 1);
+    ok = len64_get(t, 0) == 160 && t->step[0].note[0] != 60u;
+    turn(EN_K1, -1);
+    turn(EN_K2, 1);
+    ok &= len64_get(t, 0) == 160 && t->step[0].nudge == 16;
+    turn(EN_K2, -1);
+    for (i = 0; i < 4u; i++)
+        shift_knob(EN_K2, 1);
+    turn(EN_K2, 1);
+    ok &= len64_get(t, 16) == 160 && step_empty(&t->step[0]) && step_empty(&t->step[2]);
+    turn(EN_K2, -1);
+    ok &= len64_get(t, 0) == 160;
+    bad += check("  .. kept by PITCH, by START a quarter and a BAR", ok);
+    t->step[2].nudge = 0;
+    cursor_set(4);
+    shift_knob(EN_K2, -1); shift_knob(EN_K2, -1);      /* (E4 back into C4's last step: not a TIE any more) */
+    cursor_set(0);
+    turn(EN_K3, 2);
+    ok = len64_get(t, 0) == 224;
+    cursor_set(4);
+    turn(EN_K2, -1);
+    ok &= t->step[3].note[0] == 60u && t->step[3].note[1] == 64u && !t->step[3].nudge && len64_get(t, 0) == 256;
+    cursor_set(0);
+    turn(EN_K3, -1);
+    ok &= len64_get(t, 0) == 192;
+    turn(EN_K3, 1);
+    ok &= len64_get(t, 0) == 256;
+    bad += check("  a note starting in that step: all of it, on the grid; down past it, up onto it", ok);
+    for (i = 0; i < 4u; i++)
+        shift_knob(EN_K3, 1);
+    track_defaults_steps(t);
+    t->p[P_SLEN] = 32;
+    t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100};
+    turn(EN_K3, 1);
+    ok = msg_is("LENGTH BY BAR") || len64_get(t, 0) == 16 * 64;
+    ok &= len64_get(t, 0) == 16 * 64;
+    turn(EN_K3, 1);
+    ok &= len64_get(t, 0) == 32 * 64;
+    turn(EN_K3, -1); turn(EN_K3, -1);
+    ok &= len64_get(t, 0) == 64;
+    bad += check("  LENGTH by a BAR: 1 STEP, 16, 32, and back to 1 STEP", ok);
     return bad;
 }
 
@@ -10296,6 +10435,7 @@ int main(void)
     bad += test_notes_sel();
     bad += test_notes_delete();
     bad += test_notes_overlap();
+    bad += test_move_size();
     bad += test_drum_lane_copy();
     bad += test_tools_overlap();
     bad += test_rec_overlap();

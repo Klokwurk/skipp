@@ -1454,6 +1454,8 @@ static void shift_map(smap_t *m)
     }
     for (i = 0; i < 6u; i++)
         m[6 + i] = ALL[i < 3u && sel ? 6u + i : i];
+    if (g == GR_ROLL && !grid_page(TSEL, g))         /* (Skipp) how far START and LENGTH go a detent (move_turn) */
+        m[10] = (smap_t){"+ KNOB 2 3", "MOVE BY", 2};
     if (sel)                                         /* ((2.0) there SHIFT + EDIT deletes, ui_input.c sel_delete) */
         m[11] = (smap_t){"+ EDIT", "DELETE", 2};
     if (g == GR_SONG) {                              /* ((2.5) SONG: + PLAY the song from the entry, + EDIT empties it) */

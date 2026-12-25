@@ -1099,6 +1099,7 @@ static struct {
     uint8_t a1;                  /* the range's other end + 1; 0: none (the cursor's step alone) */
     uint8_t view;                /* FEEL's tiles: the values of its knob turned last (0 CHANCE .. 3 TYPE) */
     uint8_t picked;              /* some note picked (vp) */
+    int8_t mv[2];                /* (Skipp) the size of a detent of START, LENGTH: MOVE_64's entry, 0 one step */
     uint8_t vp[NSTEP];           /* step i's notes picked: bit k its note[k] (they go along when they move) */
 } nsel __attribute__((section(".pool")));
 static uint32_t sel_lo(void) { return nsel.a1 && nsel.a1 - 1u < ui.cursor ? nsel.a1 - 1u : ui.cursor; }
@@ -1150,6 +1151,7 @@ static void ed_unfold(step_t *d, const step_t *o, const step_t *p)
     if (o->time != ST_TIE || !p)
         return;
     d->time = ST_NOTE;
+    d->nudge = 0;                    /* (Skipp: a TIE's is where its note ends, core.h tie_frac: never a start's NUDGE) */
     d->n = d->hit = d->acc = 0;
     for (m = ed_cont(p), k = 0; k < p->n; k++)
         if ((m >> k) & 1u) {
@@ -1260,6 +1262,34 @@ static int32_t len_get(const track_t *t, uint32_t i)
     if (!motion_lock_get(t, i, P_SGATE, &v))
         v = motion_base_value(t, P_SGATE);
     return v;
+}
+/* (Skipp) .. the same in 64ths of a step (64 = 1 STEP), a part of its last step counted (core.h tie_frac) */
+static int32_t len64_get(const track_t *t, uint32_t i)
+{
+    int32_t c = len_get(t, i);
+    uint32_t e;
+    if (c < LEN_STEPS)
+        return c < 1 ? 1 : (c + 1) / 2;
+    c = (c - LEN_STEPS + 2) * 64;
+    e = i + (uint32_t)c / 64u - 1u;
+    if (e < (uint32_t)t->p[P_SLEN] && t->step[e].time == ST_TIE && t->step[e].nudge)
+        c += (int32_t)tie_frac(&t->step[e]) - 64;
+    return c;
+}
+/* (Skipp) how far a detent of NOTES' START (w 0) or LENGTH (1) goes, SHIFT + KNOB 2 / 3 sets it: 64ths of a step; BEAT
+ * and BAR by the track's DIV (at least a step) */
+#define MOVE_N 8
+#define MOVE_STEP 5
+static const char *const MOVE_NAME[MOVE_N] = {"1/64", "1/16", "1/8", "1/4", "1/2", "STEP", "BEAT", "BAR"};
+static uint32_t move_idx(uint32_t w) { return (uint32_t)clamp(MOVE_STEP + nsel.mv[w & 1u], 0, MOVE_N - 1); }
+static int32_t move_64(const track_t *t, uint32_t w)
+{
+    static const uint8_t M[MOVE_STEP + 1] = {1, 4, 8, 16, 32, 64};
+    uint32_t i = move_idx(w), n;
+    if (i <= MOVE_STEP)
+        return M[i];
+    n = (i == MOVE_STEP + 1u ? 48u : 192u) / DIV_48[(uint32_t)t->p[P_SDIV] % 10u];
+    return 64 * (int32_t)(n ? n : 1u);
 }
 /* FEEL's four of step s (ui_input.c feel_turn): CHANCE with COND (0 OFF: a REST; 1 .. 100 %; 100 + a condition, FILL ..
  * 4:4), RATCHET (1 .. 4, 5 FLAM), NUDGE (64ths), TYPE (- ACC SLD A+S) */

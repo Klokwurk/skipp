@@ -257,6 +257,42 @@ static void run_chain(track_t *t, uint32_t *pos, uint32_t at, uint32_t *on)
         *pos += CTL;
     }
 }
+/* (Skipp) a note's end part-way into its last step (a TIE's nudge byte, core.h tie_frac): one note-on, let go there,
+ * straight and with SWING; in the middle of a chain of TIEs it says nothing; 0: as a TIE chain always ended; the
+ * record keeps it */
+static int tie_part(void)
+{
+    static const uint8_t F[4] = {1, 16, 32, 63};
+    int bad = 0, ok = 1;
+    uint32_t on[2], pos, l0, l1, l2, n, sw;
+    step_t *s;
+    track_t *t;
+    for (sw = 0; sw < 2u; sw++)
+        for (n = 0; n < 4u; n++) {
+            t = overlap(V_POLY);
+            track_defaults_steps(t);
+            t->p[P_SLEN] = 8;
+            t->p[P_SSWING] = sw ? 40 : 0;
+            s = t->step;
+            s[0] = (step_t){{C4}, 1, ST_NOTE, 0, 100};
+            s[1].time = s[2].time = ST_TIE;
+            s[1].nudge = -20;
+            tie_set(&s[2], F[n]);
+            ok &= tie_frac(&s[2]) == F[n];
+            l0 = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), 0);
+            l1 = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), 1);
+            l2 = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), 2);
+            on[0] = on[1] = pos = 0;
+            seq_start();
+            run_to(t, &pos, l0 + l1 + l2 * F[n] / 64u - (F[n] == 1u ? 0u : 2u * CTL), on);
+            ok &= gated(t, C4) && on[0] == 1u;
+            run_to(t, &pos, l0 + l1 + l2 * F[n] / 64u + 3u * CTL, on);
+            ok &= !gated(t, C4) && on[0] == 1u;
+            seq_stop();
+        }
+    bad += check("(Skipp) a note ends 1/64, 1/4, 1/2, 63/64 into its last step (SWING too), one note-on", ok);
+    return bad;
+}
 static int chain_notes(void)
 {
     int bad = 0, ok;
@@ -414,6 +450,7 @@ int main(void)
     setvbuf(stdout, NULL, _IONBF, 0);
     bad += sequencer();
     bad += record();
+    bad += tie_part();
     bad += chain_notes();
     bad += legato();
     if (bad)

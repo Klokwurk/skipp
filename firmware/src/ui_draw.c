@@ -1145,11 +1145,29 @@ static void draw_columns(void)
             uint32_t all, off = step_off(&all, 1);
             fmt_int(val, (int32_t)(off + f) + 1);
             fmt_kn(sl, -1, (int32_t)all);
+            if (t->step[f].nudge) {                   /* (Skipp) between the steps: + / - 64ths of one */
+                sl[0] = t->step[f].nudge < 0 ? '-' : '+';
+                fmt_int(sl + 1, t->step[f].nudge < 0 ? -t->step[f].nudge : t->step[f].nudge);
+            }
         }
+        if (ui.shift) {                               /* (Skipp) SHIFT: what a detent moves, KNOB 2 and 3 turn it */
+            draw_column(1, "START BY", MOVE_NAME[move_idx(0)], "", VR_LIVE, -1, ICON_NONE);
+            draw_column(2, "LEN BY", MOVE_NAME[move_idx(1)], "", VR_LIVE, -1, ICON_NONE);
+        } else
         draw_column(1, "START", val, sl, f < NSTEP ? VR_LIVE : VR_DIM, -1, ICON_AUTO);
         unit = "";
         c = f < NSTEP ? len_get(t, f) : 0;
-        if (c >= LEN_STEPS - 1) {                     /* ((2.0) 100 % is 1 STEP: the default, the next 2 STEPS) */
+        if (c >= LEN_STEPS && (len64_get(t, f) & 63)) {   /* (Skipp) 2.25 STEPS */
+            int32_t l = len64_get(t, f), q = (l & 63) * 100 / 64;
+            char *p = val;
+            fmt_int(p, l / 64);
+            p += str_len(p);
+            *p++ = '.';
+            *p++ = (char)('0' + q / 10);
+            *p++ = (char)('0' + q % 10);
+            *p = 0;
+            unit = "ST";
+        } else if (c >= LEN_STEPS - 1) {                     /* ((2.0) 100 % is 1 STEP: the default, the next 2 STEPS) */
             fmt_int(val, c - LEN_STEPS + 2);
             unit = c >= LEN_STEPS ? "STEPS" : "STEP";
         } else if (c) {
@@ -1157,7 +1175,8 @@ static void draw_columns(void)
         } else {
             str_cpy(val, t->step[ui.cursor].time == ST_TIE ? "TIE" : "--", sizeof val);
         }
-        draw_column(2, "LENGTH", val, unit, f < NSTEP ? VR_LIVE : VR_DIM, -1, ICON_AUTO);
+        if (!ui.shift)
+            draw_column(2, "LENGTH", val, unit, f < NSTEP ? VR_LIVE : VR_DIM, -1, ICON_AUTO);
         fmt_int(val, f < NSTEP ? (int32_t)step_vel(&t->step[f]) : 0);
         draw_column(3, "VELOCITY", f < NSTEP ? val : "--", "", f < NSTEP ? VR_LIVE : VR_DIM,
                     f < NSTEP ? (int32_t)step_vel(&t->step[f]) * 1000 / 127 : -1, ICON_AUTO);

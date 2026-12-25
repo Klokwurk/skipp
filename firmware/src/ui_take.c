@@ -55,6 +55,7 @@ static int take_tie(step_t *d, uint32_t note, int own)
         d->time = ST_TIE;
         d->flags = 0;
         d->vel = 0;
+        d->nudge = 0;
     }
     return 1;
 }
@@ -77,6 +78,8 @@ static uint32_t take_notes(uint32_t k, step_t *tmp, uint32_t len, uint32_t want,
         if (e->pass != want || e->step >= len)
             continue;
         d = &tmp[e->step];
+        if (d->time == ST_TIE)
+            d->nudge = 0;                             /* (Skipp: core.h tie_frac) */
         if (rec_feel && !(((1u << d->n) - 1u) & ~step_ties(d)) && !d->hit)
             d->nudge = e->feel;                       /* (Skiff) FEEL: a step with no note starting plays where its */
         rec_put(t, d, e->note, e->vel);               /* note was played */
@@ -385,6 +388,8 @@ static void fr_render(void)
             s += (int32_t)len;                          /* before the first beat: a pickup, at the loop's end */
         if (s < 0 || s >= (int32_t)len)
             continue;
+        if (tmp[s].time == ST_TIE)
+            tmp[s].nudge = 0;                           /* (Skipp: core.h tie_frac) */
         if (rec_feel && !(((1u << tmp[s].n) - 1u) & ~step_ties(&tmp[s])) && !tmp[s].hit)
             tmp[s].nudge = (int8_t)clamp(f, NUDGE_MIN, NUDGE_MAX);   /* (FEEL: where it was played) */
         rec_put(t, &tmp[s], note, FE_VEL(e));

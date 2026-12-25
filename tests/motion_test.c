@@ -705,14 +705,14 @@ static int step_gates(void)
     ui.cursor = 3;
     frame();
     ok = motion_param(P_SGATE) && !motion_param(P_SLEN) && !motion_param(P_SDIV) && !motion_param(P_SSWING);
-    turn(EN_K3, -1);
+    nsel.mv[1] = -MOVE_STEP;                             /* (Skipp: by 1/64 of a step; 1 STEP at first) */
     turn(EN_K3, -1);
     ok &= motion_lock_get(t, 3, P_SGATE, &v) && v == 62 && t->p[P_SGATE] == 64 && motion_lock_steps(0) == 1u << 3;
-    turn(EN_K3, 2);
+    turn(EN_K3, 1);
     ok &= !motion_lock_get(t, 3, P_SGATE, &v) && !motion_count(t);
     bad += check("NOTES KNOB 3 (LENGTH): the cursor step's GATE from the track's; back at the track's, no lock", ok);
     turn(EN_K3, -3);
-    ok = motion_lock_get(t, 3, P_SGATE, &v) && v == 61;
+    ok = motion_lock_get(t, 3, P_SGATE, &v) && v == 58;
     frames(2000);                                        /* (a new act: its own undo copy) */
     hold(B_SAVE);
     bad += check("  SAVE held: the lock undone", ok && !motion_lock_get(t, 3, P_SGATE, &v));

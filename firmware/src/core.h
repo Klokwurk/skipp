@@ -399,6 +399,11 @@ typedef struct {                 /* acid-style step: up to 4 notes (POLY), time,
 } step_t;
 #define NUDGE_MIN (-32)
 #define NUDGE_MAX 31
+/* (Skipp) a TIE step has no start to nudge: its nudge byte (0 on every older pattern) says where the note held into it
+ * ends, when it is the note's last step: 1 .. 63 64ths of the step, less 32 (32 itself: -32); 0 = as Skiff plays it, all
+ * of the step. In every stored form of the steps as it is; Skiff and older firmware pass it over */
+static uint32_t tie_frac(const step_t *s) { return !s->nudge ? 64u : s->nudge == NUDGE_MIN ? 32u : (uint32_t)(s->nudge + 32); }
+static void tie_set(step_t *s, uint32_t f) { s->nudge = (int8_t)(f >= 64u ? 0 : f == 32u ? NUDGE_MIN : (int32_t)f - 32); }
 /* (Skiff 2.0, #25) per-note ties: bit k, note[k] goes on from the step before (seq.c: no note-on, no release; a tie never
  * starts a note). In acc on a step without lane hits (acc is the hits' accents; without hits it was always 0), so
  * step_t keeps its 13 bytes; a step with hits has none (design/TIER_B.md). A TIE step still holds everything */
