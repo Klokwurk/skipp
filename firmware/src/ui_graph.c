@@ -2186,11 +2186,11 @@ static void draw_tracks(void)
         cv_blit(0, graph_y() + graph_h() + 1u);
     }
 }
-/* the scope's own state (.pool: not among the globals the audio ISR reaches): the tracks' levels, 0..1000, falling
- * (Skipp's sea) */
+/* the scope's own state (.pool: not among the globals the audio ISR reaches): the tracks' levels, 0..1000, falling, and
+ * their whitecaps, 1000 as a note peaks, gone in 0.7 s (Skipp's sea) */
 static struct {
     uint32_t last;                                  /* the last draw's fm1_ms */
-    int16_t lv[NTRK];
+    int16_t lv[NTRK], cap[NTRK];
 } scd __attribute__((section(".pool")));
 static void scope_levels(void)
 {
@@ -2201,6 +2201,10 @@ static void scope_levels(void)
         track_t *t = &trk[k];
         int32_t lv = t->p[P_MUTE] ? 0 : meter_px(t->peak) * 1000 / (TS_MH - 2);
         t->peak = 0;                                 /* (a max-hold, as the MIXER reads it) */
+        if (lv > scd.lv[k] + 60 && lv > 200)         /* (it rose: a note's peak, not one held) */
+            scd.cap[k] = 1000;
+        else
+            scd.cap[k] = (int16_t)(scd.cap[k] > fall * 7 / 10 ? scd.cap[k] - fall * 7 / 10 : 0);
         scd.lv[k] = (int16_t)(lv > scd.lv[k] - fall ? lv : scd.lv[k] - fall);
     }
 }
@@ -2216,7 +2220,7 @@ static void graph_scope(uint16_t c)
     w = scope_w;
     if (cv_h >= H_GRAPH && ux.skipp) {   /* (2.5) the tracks' levels: their themes' own */
         scope_levels();
-        sk_sea(4, 236, (int32_t)cv_h * 36 / 100, (int32_t)cv_h - 1, scd.lv, fm1_ms, 2);
+        sk_sea(4, 236, (int32_t)cv_h * 36 / 100, (int32_t)cv_h - 1, scd.lv, scd.cap, fm1_ms, 2);
         return;
     }
     for (i = 0; i < SCOPE_N; i++) {

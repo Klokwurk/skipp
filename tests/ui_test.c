@@ -10441,6 +10441,34 @@ static int test_splash_first(void)
     return bad;
 }
 
+/* (Skipp 0.8) the sea's whitecaps: a note's peak breaks its track's crests white; held, it fades; muted, none */
+static int test_whitecaps(void)
+{
+    int bad, held;
+    uint32_t i;
+    memset(&scd, 0, sizeof scd);
+    trk[0].p[P_MUTE] = 0; trk[1].p[P_MUTE] = 1;
+    trk[0].peak = trk[1].peak = 16000;
+    scd.last = fm1_ms; fm1_ms += 30;
+    scope_levels();
+    bad = check("whitecaps: a note's peak, its own track only; none on a muted one",
+                scd.cap[0] == 1000 && !scd.cap[1] && !scd.cap[2]);
+    for (i = 0, held = 1; i < 30; i++) {
+        int16_t was = scd.cap[0];
+        trk[0].peak = 16000 - (int32_t)(i & 1u) * 1500;
+        fm1_ms += 30;
+        scope_levels();
+        held &= scd.cap[0] <= was;
+    }
+    bad += check("whitecaps: the note held, they fade and stay away", held && !scd.cap[0] && scd.lv[0] > 600);
+    for (i = 0; i < 6; i++) { fm1_ms += 30; scope_levels(); }
+    trk[0].peak = 16000;
+    scope_levels();
+    bad += check("whitecaps: the next note breaks white again", scd.cap[0] == 1000);
+    trk[1].p[P_MUTE] = 0;
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10555,6 +10583,7 @@ int main(void)
     bad += test_screen_off();
 
     bad += test_fm6_charts();
+    bad += test_whitecaps();
 #if FELUCCA_FM4
     bad += test_fm_charts();                        /* (DIGITAL's charts: built with FELUCCA_FM4=1 only) */
 #else
