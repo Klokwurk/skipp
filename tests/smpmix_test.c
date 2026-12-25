@@ -466,7 +466,7 @@ static int sample_retrig_test(void)
 static int sample_part_test(void)
 {
     static int16_t x[16000];
-    static const int16_t ST[6] = {0, 1, 40, 64, 100, 127}, EN[6] = {0, -1, -30, -64, -100, -127};
+    static const int16_t ST[6] = {0, 1, 40, 64, 100, 127}, EN[6] = {0, -1, -15, -32, -50, -64};
     uint8_t *b = (uint8_t *)host_slots + 1u * SMP_USER_SIZE;
     smp_user_hdr_t h;
     smp_zone_t w;
@@ -516,7 +516,7 @@ static int sample_part_test(void)
             usr_zone[1][0].rate = 65536u;
         t->p[P_E3] = 1;
         t->p[P_E5] = 64;
-        t->p[P_E7] = -32;
+        t->p[P_E7] = -16;
         trk_note_on(t, 60, 100);
         a0 = seen = 0; lo = ~0u; hi = 0; prev = lvl = step = 0;
         for (k = 0; k < 400u; k++) {

@@ -1268,7 +1268,7 @@ static void setup(int s)
     case S_SAMPLE_PART: {                           /* (Skipp) SAMPLE's START and END on a user slot: the rest DIM */
         uint32_t i;
         eng(4); host_slot_make(0); smp_user_scan(0);
-        TSEL->p[P_E0] = (int16_t)SMP_NSETS; TSEL->p[P_E5] = 32; TSEL->p[P_E7] = -40;
+        TSEL->p[P_E0] = (int16_t)SMP_NSETS; TSEL->p[P_E5] = 32; TSEL->p[P_E7] = -20;
         go_title("EDIT 2"); last_note = 60;
         for (i = 0; i < 4000u && !sample_wave.ready; i++) sample_wave_tick(TSEL);
         ui.hot_col = 1; ui.hot_t = 30; ui.msg_t = 0;
