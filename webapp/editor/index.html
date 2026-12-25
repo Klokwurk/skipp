@@ -16,7 +16,7 @@
   /* ((Skiff 1.0) the look is the unit's BLOCKS (design/editor_looks.png A, the user's pick): the night, tiles, white
      values, Barlow Condensed (OFL, fonts/) for headings, labels and values, each track its colour, the sliders in the
      selected track's (--trk: renderTrackbar). Once connected the tokens follow the unit's THEME (renderPreferences:
-     SKIFF and HI-CON dark, PAPER light, CRYPT NEON QUARK their own, each with its tracks' colours,
+     SKIPP and HI-CON dark, PAPER light; the others their own colours, customTokens of PAL_BUILTIN,
      tools/gen_ui_palettes.py); before that, the system's. Colours only here, as tokens. ((Skiff W6) DIM 4.5:1 and more
      on BG and TILE; LINE, an input's edge, 3:1 and more on TILE) */
   @font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Medium.ttf") format("truetype"); font-weight: 500;
@@ -31,21 +31,6 @@
   :root[data-theme="light"] { --head: var(--fg); --on-trk: #111111;
           --bg: #f4efe4; --tile: #e6dfd0; --raise: #d7cdb9; --hover: #c9bea7; --fg: #221e18; --dim: #5f574a; --line: #857a66;
           --rec: #be1828; --txmix: 62%; color-scheme: light; }
-  /* (Skiff) the unit's THEME CRYPT: its dark and stone, bone text, amber headings */
-  :root[data-theme="crypt"] { --bg: #0a0705; --tile: #221810; --raise: #33251a; --hover: #45321f; --fg: #ecd6ac; --dim: #9a8868;
-    --line: #6e5a42; --rec: #e85842; --txmix: 100%; --head: #ffb020; color-scheme: dark;
-    --t1: #ec6e32; --t2: #f2b63c; --t3: #decea6; --t4: #e85842; --t5: #acac5c; --t6: #cc86b0; }
-  :root[data-theme="crypt"] h1, :root[data-theme="crypt"] h2 { font-family: ui-monospace, Consolas, Menlo, monospace; }
-  /* (Skiff) NEON: its night and glass, pink headings glowing */
-  :root[data-theme="neon"] { --bg: #0c041a; --tile: #1e0c32; --raise: #2e1650; --hover: #3e2068; --fg: #f4ecff; --dim: #a890cc;
-    --line: #7050a0; --rec: #ff4060; --txmix: 100%; --head: #ff58be; color-scheme: dark;
-    --t1: #ff40b0; --t2: #30e0ff; --t3: #ffde5a; --t4: #ff8038; --t5: #aa64ff; --t6: #50ffaa; }
-  :root[data-theme="neon"] h1, :root[data-theme="neon"] h2 { font-style: italic; text-shadow: 0 0 6px #ff58be88; }
-  /* (Skiff) QUARK: a detector's dark, cyan headings on a dotted rule, the colour charges */
-  :root[data-theme="quark"] { --bg: #03070c; --tile: #0a1520; --raise: #13243a; --hover: #1d3352; --fg: #d8f3ff; --dim: #7fa6bc;
-    --line: #3f6c8c; --rec: #ff5460; --txmix: 100%; --head: #4fd1ff; color-scheme: dark;
-    --t1: #ff5460; --t2: #46dc82; --t3: #5a8cff; --t4: #3cdcf0; --t5: #e660e6; --t6: #fadc50; }
-  :root[data-theme="quark"] h2 { border-bottom: 1px dotted var(--head); padding-bottom: 3px; }
   html { color-scheme: light dark; }
   body { margin: 0; background: var(--bg); color: var(--fg);
          font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
@@ -71,7 +56,6 @@
   .groups { columns: 250px; column-gap: 20px; }
   .group { break-inside: avoid; margin: 0 0 12px; }
   .row { display: grid; grid-template-columns: 66px 1fr 70px; gap: 6px; align-items: center; min-height: 22px; }
-  .row.kitrow { grid-template-columns: 52px 1fr 30px 1fr 30px; }   /* ((Skiff W3) the DRUM-X kit: A beside B) */
   .row .v { text-align: right; white-space: nowrap; }
   .row select { width: 100%; }
   .browser { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
@@ -131,6 +115,8 @@
   #smplib .card small { color: var(--dim); }
   .smp .head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
   .smp .head b { font-weight: 600; min-width: 40px; }
+  .smp .pack { max-width: 560px; }
+  .smp .pack label { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; align-items: center; margin: 6px 0; }
   .smp canvas.trim { width: 100%; height: 56px; display: block; touch-action: none; cursor: ew-resize; }
   .smp progress.rec { width: 120px; }
   .smp progress { width: 160px; height: 6px; accent-color: var(--fg); }
@@ -659,7 +645,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   TRACK_PARAM: 31, TRACK_CHANGED: 32, SONG: 33,
   UI_STATE: 34, UI_SET: 35, UI_PALETTES: 36, FAV_GET: 37, FAV_SET: 38, COLORS: 39,
   MOTION: 64, BACKUP_LIST: 65, BACKUP_GET: 66, BACKUP_PUT: 67,
-  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, MENU_DESC: 72, MENU_SET: 73, KIT_GET: 74, KIT_PUT: 75, TRANSPORT: 76, PROJ_NAME: 77, POOL: 78, LIST: 79, PERFORM: 80,
+  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, MENU_DESC: 72, MENU_SET: 73, TRANSPORT: 76, PROJ_NAME: 77, POOL: 78, LIST: 79, PERFORM: 80,
   SMP_MIX: 81, LIST2: 82, CAST: 83, PANEL: 84 };
 /* frames the device sends on its own (while WATCH is on); never replies */
 const PUSH = new Set([CMD.CHANGED, CMD.RELOAD, CMD.STEP_CHANGED, CMD.TRACK_CHANGED]);
@@ -676,9 +662,15 @@ const PAL_BUILTIN = [
   ["SKIPP", 0x0083, 0x0926, 0xf7de, 0xfeb0, 0xfdc9, 0xfbcb, 0x2eb7, 0xfe6a, 0x659f, 0xec7b, 0xb74d],
   ["HI-CON", 0x0000, 0x2945, 0xffdf, 0xff40, 0x073f, 0xff40, 0xff40, 0xff40, 0xff40, 0xff40, 0xff40],
   ["PAPER", 0xf77c, 0xe6d9, 0x20e3, 0x0aa8, 0xa9c1, 0x0aa8, 0x0aa8, 0x0aa8, 0x0aa8, 0x0aa8, 0x0aa8],
-  ["CRYPT", 0x0820, 0x20c2, 0xeeb5, 0xfd84, 0xfeef, 0xeb66, 0xf5a7, 0xde74, 0xeac8, 0xad6b, 0xcc36],
-  ["NEON", 0x0823, 0x1866, 0xf77f, 0xfad7, 0x371f, 0xfa16, 0x371f, 0xfeeb, 0xfc07, 0xab3f, 0x57f5],
-  ["QUARK", 0x0021, 0x08a4, 0xdf9f, 0x4e9f, 0xff0c, 0xfaac, 0x46f0, 0x5c7f, 0x3efe, 0xe31c, 0xfeea],
+  ["SAPPHIRE", 0x0049, 0x00af, 0xffdf, 0xfde0, 0xff60, 0xe3e0, 0x365b, 0xfde0, 0x14ba, 0xff60, 0x879e],
+  ["REEF", 0x3005, 0x5806, 0xff77, 0xf612, 0xf792, 0xcbcb, 0x5e76, 0xf792, 0xf49e, 0xb66b, 0xfdfd],
+  ["PIRATE", 0x0000, 0x2187, 0xffdf, 0xf70e, 0xec87, 0xec87, 0x3d3e, 0xf70e, 0xa666, 0xdbd2, 0xb6dd],
+  ["KELP", 0x00a1, 0x09c6, 0xf7fc, 0xbf6b, 0xfe09, 0xfe09, 0x3e8f, 0xf7fc, 0xad3f, 0xfc6d, 0xbf6b],
+  ["DUSK", 0x1883, 0x3948, 0xd75e, 0x9d1c, 0xf62d, 0xb429, 0x7d9c, 0xf62d, 0x8419, 0x9dec, 0xae9d],
+  ["HORIZON", 0x0003, 0x2028, 0xdece, 0xcd29, 0xd3c7, 0xd3c7, 0xd66b, 0xdb09, 0xcd29, 0xd2cf, 0xabda],
+  ["ATARDECER", 0x08e5, 0x3147, 0xfed3, 0xf5c5, 0xfbc5, 0xfbc5, 0xf5c5, 0xeb4b, 0xa54a, 0xd391, 0xb458],
+  ["SUNSET", 0x10a5, 0x2949, 0xffef, 0xfd46, 0xfc4d, 0xfc4d, 0xfea8, 0xe3b2, 0x8c7b, 0xfd46, 0xbc36],
+  ["CALM", 0x18a4, 0x3928, 0xfffe, 0xfed4, 0xec77, 0xcbf4, 0xfed4, 0xe574, 0xac37, 0xff76, 0xc413],
 ].map(([name, ...c]) => ({ name, c }));
 const rgb8 = (c) => [(c >> 11) * 255 / 31 | 0, ((c >> 5) & 63) * 255 / 63 | 0, (c & 31) * 255 / 31 | 0];   /* (as the generator's) */
 const hex565 = (c) => "#" + rgb8(c).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -767,30 +759,11 @@ const MENU = [
   { id: 14, name: "COUNT-IN", names: ["OFF", "1 BAR", "2 BARS"], def: 0, tab: 2 }, { id: 15, name: "RESTORE LAST", names: ["ON", "OFF"], def: 0, tab: 3 },
   { id: 16, name: "SCALE LEDS", names: ["OFF", "ON"], def: 0, tab: 1 },
   { id: 17, name: "SCREEN OFF", names: ["NEVER", "5 MIN", "15 MIN", "30 MIN", "60 MIN"], def: 3, tab: 0 },
-  { id: 19, name: "PLAYHEAD", names: ["THEME", "LINE"], def: 0, tab: 0 },   /* ((Skiff #27) HOME's figure at the playhead, or the line) */
   { id: 20, name: "RETURN", names: ["SNAP", "1 BEAT", "1 BAR"], def: 2, tab: 1 },   /* ((2.0) how MOMENTARY, FX's macros, throws come back) */
   { id: 21, name: "KEEP SENDS", names: ["OFF", "ON"], def: 0, tab: 1 }];   /* ((2.5) ON: a sound load keeps CHORUS DELAY REVERB) */
 /* (Skiff W1) a step's trig condition (core.h TC_NAME; INFO 43 01 says how many) */
 const TC_NAMES = ["--", "FILL", "!FILL", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4"];
-/* (Skiff W3) the DRUM-X kit: the factory's (drumx_voice.c DX_KIT_INIT: {mode, A, B}, A and B PITCH P MOD DECAY NOISE
-   COLOR; test_web.mjs checks it against the firmware's), its lanes, the mode's names (ui_dx.c), its values */
-const DX_KIT_DEF = [[16, [9, 70, 72, 4, 20], [14, 100, 88, 10, 60]], [5, [40, 30, 52, 80, 90], [46, 18, 64, 104, 70]],
-  [4, [60, 0, 46, 127, 84], [54, 0, 58, 127, 76]], [10, [100, 0, 22, 96, 116], [108, 0, 14, 112, 122]],
-  [10, [100, 0, 62, 96, 112], [108, 0, 74, 112, 118]], [16, [30, 40, 66, 10, 30], [36, 60, 76, 20, 50]],
-  [27, [63, 10, 14, 16, 46], [70, 24, 20, 30, 60]], [6, [69, 0, 72, 0, 40], [74, 0, 84, 12, 56]]];
-/* (Skiff phase 9) the factory kits a DRUM-X preset loads as the project's kit (eng_drumx.c DX_KITS: 0 the factory's,
-   then the kits of FACTORY KIT on) and each preset's kit + 1 (DRUMX_PKIT; 0 keeps the kit); test_web.mjs checks both */
-const DX_KITS = [DX_KIT_DEF,
-  [[48, [6, 60, 84, 2, 10], [10, 80, 92, 4, 30]], [4, [36, 20, 60, 90, 60], [40, 28, 70, 100, 70]], [4, [56, 0, 52, 127, 70], [52, 0, 64, 127, 64]], [10, [92, 0, 18, 100, 104], [96, 0, 24, 110, 110]], [10, [92, 0, 70, 100, 100], [96, 0, 84, 110, 106]], [48, [22, 50, 80, 6, 20], [28, 70, 92, 10, 40]], [27, [58, 8, 16, 10, 40], [62, 16, 22, 20, 50]], [6, [64, 0, 80, 0, 36], [70, 0, 92, 10, 48]]],
-  [[16, [16, 100, 60, 10, 40], [20, 120, 68, 20, 70]], [9, [60, 10, 40, 70, 110], [66, 0, 46, 90, 120]], [8, [70, 0, 30, 127, 100], [66, 0, 40, 127, 96]], [10, [116, 0, 8, 60, 124], [120, 0, 12, 80, 127]], [10, [116, 0, 40, 60, 120], [120, 0, 50, 80, 124]], [17, [40, 60, 36, 0, 50], [46, 80, 44, 0, 70]], [27, [80, 20, 8, 0, 60], [86, 30, 10, 10, 80]], [5, [88, 0, 30, 0, 80], [92, 0, 40, 0, 90]]],
-  [[145, [10, 90, 70, 20, 70], [14, 110, 80, 30, 100]], [134, [44, 30, 50, 100, 80], [50, 40, 60, 110, 90]], [6, [64, 0, 46, 120, 90], [60, 0, 56, 124, 84]], [138, [104, 0, 20, 110, 116], [110, 0, 28, 120, 122]], [10, [104, 0, 72, 110, 112], [110, 0, 84, 120, 118]], [18, [28, 50, 60, 20, 60], [34, 70, 72, 30, 80]], [151, [70, 20, 20, 30, 70], [76, 30, 26, 40, 90]], [7, [60, 10, 90, 10, 60], [66, 20, 94, 20, 74]]],
-  [[16, [12, 40, 76, 0, 4], [14, 54, 86, 2, 14]], [0, [42, 10, 46, 60, 50], [44, 16, 56, 70, 56]], [0, [60, 0, 40, 127, 60], [58, 0, 50, 127, 56]], [6, [90, 0, 16, 100, 90], [94, 0, 22, 110, 96]], [6, [90, 0, 60, 100, 86], [94, 0, 70, 110, 92]], [16, [32, 20, 60, 4, 10], [36, 30, 70, 8, 20]], [20, [66, 4, 12, 20, 40], [70, 8, 16, 30, 50]], [4, [78, 0, 60, 0, 20], [80, 0, 72, 4, 30]]],
-  [[81, [12, 80, 56, 10, 60], [18, 110, 64, 20, 90]], [69, [50, 60, 40, 90, 100], [58, 80, 48, 100, 110]], [10, [76, 20, 30, 110, 110], [70, 30, 40, 120, 104]], [74, [110, 30, 10, 80, 120], [118, 50, 14, 90, 126]], [11, [108, 20, 44, 80, 116], [114, 30, 52, 90, 122]], [65, [36, 90, 40, 10, 80], [44, 110, 48, 20, 100]], [91, [84, 40, 10, 30, 80], [90, 60, 14, 40, 100]], [101, [72, 50, 50, 0, 90], [80, 70, 60, 10, 100]]],
-  [[48, [14, 50, 80, 0, 20], [18, 64, 90, 4, 30]], [20, [46, 40, 50, 40, 50], [50, 50, 58, 50, 60]], [4, [58, 0, 40, 127, 72], [54, 0, 48, 127, 66]], [6, [96, 0, 14, 110, 100], [100, 0, 18, 120, 106]], [6, [96, 0, 40, 110, 96], [100, 0, 50, 120, 102]], [48, [30, 60, 70, 4, 24], [36, 80, 80, 8, 34]], [23, [74, 10, 18, 4, 50], [78, 16, 22, 10, 60]], [7, [76, 0, 70, 0, 40], [80, 0, 80, 4, 50]]],
-  [[16, [10, 110, 70, 0, 30], [14, 127, 80, 6, 50]], [101, [50, 70, 50, 80, 90], [56, 90, 60, 90, 100]], [4, [62, 0, 44, 127, 86], [58, 0, 54, 127, 80]], [10, [106, 0, 14, 90, 120], [110, 0, 18, 100, 124]], [10, [106, 0, 56, 90, 116], [110, 0, 64, 100, 120]], [112, [40, 100, 60, 0, 40], [48, 120, 70, 0, 60]], [121, [90, 90, 20, 0, 80], [96, 110, 26, 0, 100]], [96, [70, 127, 50, 0, 40], [80, 127, 60, 0, 60]]]];
-const DRUMX_PKIT = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
-const DX = { lanes: ["KICK", "SNARE", "CLAP", "CL HAT", "OP HAT", "TOM", "RIM", "BELL"], waves: ["SINE", "FM", "METAL", "BELL"],
-  filters: ["LP", "BP", "HP"], shapes: ["DECAY", "LONG", "NOISE", "SINE"], values: ["PITCH", "P MOD", "DECAY", "NOISE", "COLOR"] };
+const LANE_LABEL = ["KICK", "SNARE", "CLAP", "CL HAT", "OP HAT", "TOM", "RIM", "BELL"];   /* (the lanes as the unit names them) */
 function readHits(r, o) {
   o.hit = 0; o.acc = 0;
   if (r.i + 3 <= r.a.length) { const h = r.b(), c = r.b(), x = r.b(); o.hit = h | (x & 1) << 7; o.acc = (c | (x & 2) << 6) & o.hit; }
@@ -837,7 +810,6 @@ const parse = {
     o.stepx = 0;                                  /* (Skiff W1) a step's FLAM, COND, NUDGE after it: the COND count, 0 = none */
     o.locks = false;                              /* (1.1, INFO 4C 01) MOTION ops 5..7: locks, their kinds */
     o.menuCount = 0;                              /* (1.0.4, INFO 4E 01 count) the MENU settings MENU_DESC offers */
-    o.kitLanes = 0;                               /* (Skiff W3, INFO 4B 01 8) KIT_GET / KIT_PUT: the DRUM-X kit's lanes */
     o.skiff = 0;                                  /* (Skiff W3, INFO 57 01 caps) bits: 0 TRANSPORT, 1 PROJ_NAME, 2 POOL, 3 LIST,
                                                      4 PERFORM, (#21) 5 SMP_MIX, (2.0, #25) 6 a step's ties */
     o.song2 = 0;                                  /* (2.0, INFO 58 01 caps) bit 0: LIST2, NEW, COPY+, CHAIN, ONCE, the pool's
@@ -860,7 +832,7 @@ const parse = {
         r += 6;
       }
       if (trailer[r] === 0x43 && trailer[r + 1] === 1) { o.stepx = trailer[r + 2]; r += 3; }   /* (Skiff W1) FLAM COND NUDGE */
-      if (trailer[r] === 0x4B && trailer[r + 1] === 1) { o.kitLanes = trailer[r + 2]; r += 3; }   /* (Skiff W3) the DRUM-X kit */
+      if (trailer[r] === 0x4B && trailer[r + 1] === 1) r += 3;   /* (the DRUM-X kit of Skiff and of Skipp to 5: not edited here) */
       if (trailer[r] === 0x57 && trailer[r + 1] === 1) { o.skiff = trailer[r + 2] & 127; r += 3; }   /* (Skiff W3) TRANSPORT .. (2.0) ties */
       if (trailer[r] === 0x49 && trailer[r + 1] === 1) {                                  /* (Skiff 1.3) wide ids: */
         o.pcount = trailer[r + 2] | trailer[r + 3] << 7;                                 /* P_COUNT and P_E0 whole */
@@ -931,13 +903,6 @@ const parse = {
     return o;
   },
   [CMD.MENU_SET](a) { const r = new Reader(a); return { rc: r.b(), id: r.b(), value: r.v() }; },
-  /* (Skiff W3) a DRUM-X kit lane: lane, wave, filter, snap, pitch mod (shape), drive, A's five values, B's five */
-  [CMD.KIT_GET](a) {
-    const r = new Reader(a), o = { lane: r.b(), wave: r.b(), filt: r.b(), snap: !!r.b(), pmod: r.b(), drive: !!r.b() };
-    o.a = [0, 1, 2, 3, 4].map(() => r.b()); o.b = [0, 1, 2, 3, 4].map(() => r.b());
-    return o;
-  },
-  [CMD.KIT_PUT](a) { return parse[CMD.KIT_GET](a); },
   /* (Skiff W3) TRANSPORT: rc, playing, counting in, the request the audio has yet to take (1 start, 2 stop, 3 restart),
      the armed tracks (a bit each), the selected track; (2.8, #186) saved: 0 yes, 1 not yet, 2 RESTORE LAST OFF
      (-1: firmware before it) */
@@ -1181,8 +1146,6 @@ const req = {
   fm6Erase: (i) => [CMD.FM6_ERASE, [i & 0x7F]],
   menuDesc: (i) => [CMD.MENU_DESC, [i & 0x7F]],
   menuSet: (id, v) => [CMD.MENU_SET, [id & 0x7F, ...v14enc(v)]],
-  kitGet: (lane) => [CMD.KIT_GET, [lane & 7]],
-  kitPut: (k) => [CMD.KIT_PUT, [k.lane, k.wave, k.filt, +k.snap, k.pmod, +k.drive, ...k.a, ...k.b].map((x) => x & 0x7F)],
   transport: (op = 0) => [CMD.TRANSPORT, op ? [op] : []],            /* 1 PLAY, 2 STOP, 3 RESTART, 4 REC; none: the state */
   /* id: CLEAR it ((2.0, INFO 58 01) op 2: EMPTY it; 3, no id: CLEAR UNUSED); none: the pool */
   pool: (id, op = 1) => [CMD.POOL, op === 3 ? [3] : id == null ? [] : [op === 2 ? 2 : 1, id & 63]],
@@ -1211,7 +1174,6 @@ function replyMatches(cmd, args, a) {
     case CMD.MOTION: return a[0] === args[0];
     case CMD.MENU_DESC: return a[0] === args[0];
     case CMD.MENU_SET: return a[1] === args[0];
-    case CMD.KIT_GET: case CMD.KIT_PUT: return a[0] === args[0];
     case CMD.PROJ_NAME: case CMD.POOL: case CMD.LIST: case CMD.LIST2: case CMD.PERFORM: return a[0] === (args[0] || 0);
     case CMD.BACKUP_GET: return a[0] === args[0] && a.slice(2, 7).every((v, i) => v === args[i + 1]);
     case CMD.BACKUP_PUT: return a[0] === args[0] && a[1] === args[1];
@@ -2436,7 +2398,7 @@ function makeMockDevice(opt = {}) {
     E("MIDI", ["USB", "TRS"], 0), E("SYNC", NDASH, 0), E("ROUTE", ["CH1-6", "SEL"], 0), D("CPU", F.INT, 0, 0, 0),
     D("SLOT", F.INT, 1, 4, 1), E("NAME", NDASH, 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
     E("ENGINE", ["ANALOG", "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL",
-      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DRUM-X"], 0), E("SET", NGO, 0),
+      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "-"], 0), E("SET", NGO, 0),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     E("TYPE", ["ROOM", "SPRING", "HALL"], 0),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model ((Skiff phase 9) HALL) */
     E("MODE", ["CHORUS", "FLANGER", "PHASER"], 0), D("FEEDBACK", F.PCT, 0, 127, 0),   /* 25, 26: (Skiff phase 9) the CHORUS bus
@@ -2623,21 +2585,9 @@ function makeMockDevice(opt = {}) {
         P("ROLL LOOP", [0, 3, 0, 0, 2, 0, 127, 127], [0, 127, 127, 20]),
         /* (Skiff phase 9) more for every engine (src/eng_*.c) */
         P("FUNK BREAK", [5, 1, 0, 0, 0, 0, 127, 127], [0, 127, 127, 30])] },
-    { name: "DRUM-X", titles: ["KIT", "HIT"], edit: [D("MORPH", F.PCT, 0, 127, 64), D("PITCH", F.ST16, 0, 127, 64),   /* (Skiff: JIANT FM's) */
-        D("COLOR", F.PCT, 0, 127, 64), D("DECAY", F.PCT, 0, 127, 64), D("NOISE", F.PCT, 0, 127, 64), D("FM", F.PCT, 0, 127, 0),
-        D("FOLD", F.PCT, 0, 127, 0), D("DRIVE", F.PCT, 0, 127, 0)],
-      presets: [P("OWN KIT", [64, 64, 70, 64, 64, 0, 0, 0], [0, 100, 127, 100], 0, 12),
-        /* (Skiff) the themes' sounds (src/eng_*.c) */
-        P("HADRON KIT", [100, 72, 90, 40, 80, 70, 60, 25], [0, 100, 127, 100]),
-        /* (Skiff phase 9) more for every engine (src/eng_*.c) */
-        P("FACTORY KIT", [64, 64, 70, 64, 64, 0, 0, 0], [0, 100, 127, 100]),
-        P("DEEP KIT", [64, 60, 64, 62, 60, 0, 0, 10], [0, 100, 127, 100]),
-        P("CLICK KIT", [64, 64, 70, 64, 64, 0, 0, 0], [0, 100, 127, 100]),
-        P("INDUSTRIAL", [64, 62, 70, 64, 70, 20, 30, 40], [0, 100, 127, 100]),
-        P("SOFT KIT", [64, 64, 56, 60, 56, 0, 0, 0], [0, 100, 127, 100]),
-        P("GLITCH KIT", [64, 64, 70, 60, 64, 30, 20, 0], [0, 100, 127, 100]),
-        P("TRIBAL KIT", [64, 64, 64, 64, 60, 0, 0, 0], [0, 100, 127, 100]),
-        P("LASER KIT", [64, 64, 70, 64, 64, 10, 0, 10], [0, 100, 127, 100])] },
+    { name: "-", titles: ["-", "-"], edit: [D("-", F.INT, 0, 7, 0), D("-", F.INT, 0, 14, 1), D("-", F.INT, 0, 14, 1),
+        D("-", F.INT, 0, 14, 1), D("-", F.PCT, 0, 127, 60), D("-", F.INT, 0, 127, 60), D("-", F.PCT, 0, 127, 0), NONE],
+      presets: [] },
   ];
   const FM6_E = ENG.findIndex((e) => e.name === "FM6"), FM6_OWN = FM6.FACTORY_PK.length, DRUM_E = ENG.findIndex((e) => e.name === "DRUM");
   /* factory PATTERNS[] (engines.c; the device loads them from SEQ > PATTERNS, presets only suggest one): absolute
@@ -2711,7 +2661,7 @@ function makeMockDevice(opt = {}) {
     uiCaps: opt.legacy || opt.v3 || opt.v5 ? 0 : opt.uiCaps ?? 25,   /* ((Skiff #27) 16: COLORS) */
     custom: { flags: 0, look: 0, c: new Array(11).fill(0), preview: null },   /* ((Skiff #27) THEME CUSTOM's set) */
     palette: 0, font: 0, monitor: 0, filter: 0, bankSig: 0,
-    palettes: ["SKIPP", "HI-CON", "PAPER", "CRYPT", "NEON", "QUARK"],   // (Skiff, R1) THEME: the device's list (tools/gen_ui_palettes.py)
+    palettes: PAL_BUILTIN.map((x) => x.name),   // (Skiff, R1) THEME: the device's list (tools/gen_ui_palettes.py)
     favorites: Array.from({ length: ENG.length + 1 }, () => []),
     watch: false, v4: false, lastReq: 0,
   };
@@ -2750,8 +2700,6 @@ function makeMockDevice(opt = {}) {
     st.p[37] = pr.mono ? 2 : 0;
     st.p[33] = 0; st.p[34] = 24; st.p[35] = 28; st.p[36] = 36;
     for (const [id, v] of pr.more) st.p[id] = v;  /* (Skiff) its LFO, GLIDE, .. (core.h preset_t more) */
-    if (e.name === "DRUM-X" && DRUMX_PKIT[pi])   /* ((Skiff phase 9) its kit, the project's: eng_drumx.c DRUMX_PKIT) */
-      st.kit = DX_KITS[DRUMX_PKIT[pi] - 1].map(([mode, x, y]) => ({ mode, a: x.slice(), b: y.slice() }));
     if (st.engine === FM6_E) {                    /* eng_fm6.c fm6_track_loaded */
       const t = st.tracks[st.sel];
       t.own = null;
@@ -2800,8 +2748,7 @@ function makeMockDevice(opt = {}) {
   const ratchetOn = () => !!syncCaps() && !opt.noRatchet;   /* (INFO 52 01 04, after the sync tag) */
   const stepxOn = () => ratchetOn() && !opt.noStepx;   /* (Skiff W1) a step's FLAM, COND, NUDGE (INFO 43 01) */
   const locksOn = () => ratchetOn() && !opt.noLocks;   /* (1.1, INFO 4C 01 01) MOTION ops 5..7 */
-  const kitOn = () => stepxOn() && !opt.noKit;         /* (Skiff W3, INFO 4B 01 08) the DRUM-X kit */
-  const projOn = () => kitOn() && !opt.noProj;         /* (Skiff W3, INFO 57 01 03) TRANSPORT, PROJ_NAME */
+  const projOn = () => stepxOn() && !opt.noProj;         /* (Skiff W3, INFO 57 01 03) TRANSPORT, PROJ_NAME */
   const songOn = () => projOn() && !opt.noSong;        /* (Skiff W3, INFO 57 01 31) POOL, LIST, PERFORM */
   const tiesOn = () => songOn() && !opt.noTies;        /* ((2.0, #25) INFO 57 01 bit 6) a step's ties after its NUDGE */
   const song2On = () => songOn() && !opt.noSong2;      /* ((2.0) INFO 58 01: LIST2, NEW, COPY+, CHAIN, ONCE, the pool's 2 3) */
@@ -2900,7 +2847,6 @@ function makeMockDevice(opt = {}) {
       const e = ENG.reduce((m, x, i) => m | (x.name === "GRAIN" || x.name === "PHYS" ? 1 << i : 0), 0);
       [0x54, 1, 0x30, e, e >> 7, e >> 14].forEach(b);
       if (stepxOn()) [0x43, 1, TC_NAMES.length].forEach(b);   /* (Skiff W1) */
-      if (kitOn()) [0x4B, 1, 8].forEach(b);                    /* (Skiff W3) */
       if (projOn()) [0x57, 1, songOn() ? (tiesOn() ? 127 : 63) : 3].forEach(b);   /* ((#21) 32: SMP_MIX, with the song's; (2.0) 64 the ties) */
       if (projOn()) [0x49, 1, P_COUNT & 127, P_COUNT >> 7, P_E0 & 127, P_E0 >> 7].forEach(b);   /* ((Skiff 1.3) wide ids) */
       if (song2On()) [0x58, 1, sndM() ? 3 : 1].forEach(b);     /* ((2.0) LIST2, NEW, COPY+, CHAIN, ONCE, EMPTY, UNUSED;
@@ -3168,15 +3114,6 @@ function makeMockDevice(opt = {}) {
         const bits = st.scenes.reduce((m, x, i) => m | (x ? 1 << i : 0), 0);
         [a.length ? op : 0, rc, st.launch, st.sceneLast < 0 ? 127 : st.sceneLast, bits & 127, bits >> 7 & 127, bits >> 14 & 3].forEach(b);
         st.tracks.forEach((x, k) => { b(x.p[40] ? 1 : 0); b(st.muteArm[k]); });
-        break;
-      }
-      case CMD.KIT_GET: case CMD.KIT_PUT: {   /* (Skiff W3) editor.c: a lane; KIT_PUT its 15 values in range (else no reply) */
-        if (!kitOn() || a[0] > 7 || a.length !== (cmd === CMD.KIT_GET ? 1 : 16)) return null;
-        if (cmd === CMD.KIT_PUT && (a[1] > 3 || a[2] > 2 || a[3] > 1 || a[4] > 3 || a[5] > 1)) return null;
-        st.kit = st.kit || DX_KIT_DEF.map(([mode, x, y]) => ({ mode, a: x.slice(), b: y.slice() }));
-        const L = st.kit[a[0]];
-        if (cmd === CMD.KIT_PUT) { L.mode = a[1] | a[2] << 2 | a[3] << 4 | a[4] << 5 | (a[5] ? 0x80 : 0); L.a = a.slice(6, 11); L.b = a.slice(11, 16); }
-        [a[0], L.mode & 3, L.mode >> 2 & 3, L.mode >> 4 & 1, L.mode >> 5 & 3, L.mode >> 7 & 1, ...L.a, ...L.b].forEach(b);
         break;
       }
       case CMD.MOTION: {
@@ -3551,6 +3488,7 @@ async function readDevicePreferences(rq, info, names, previous = null, fresh = f
    and 4, once TRANH and PERC: PIANO 0), else the last with it (DRUM KIT 1..3, once HAND CYM H+CYM: 66 10 77 at 6 5 8;
    EDITOR_PROTOCOL.md). -> the original's index */
 function aliasOf(names, i) {
+  if (names[i] === "-") return i;                 /* (reserved numbers, not one another's) */
   if (!names || names[i] == null) return i;
   const k = names[0] === names[i] ? 0 : names.lastIndexOf(names[i]);
   return k >= 0 ? k : i;
@@ -3728,7 +3666,6 @@ const TEXT = {
     deviceAll: "すべてのプリセット",
     deviceFavorites: "お気に入りのみ",
     deviceEmpty: "お気に入りはまだありません。「すべてのプリセット」から追加してください。",
-    dxKitHelp: "DRUM-X のキット: すべての DRUM-X トラックで共通の 8 音で、プロジェクトと一緒に保存されます。EDIT の MORPH で A から B へ移ります。",
     customColors: "カスタムカラー", customHelp: "THEME › CUSTOM の色を自分で選べます。選んだ見た目のまま、変えるとすぐ本体に表示され、保存で本体に残ります。",
     customLook: "見た目", customFrom: "ここから始める…", customLive: "本体に表示", customSave: "保存", customRevert: "元に戻す",
     customRemove: "削除", customRemoveConfirm: "カスタムカラーを削除しますか? テーマはその見た目の色に戻ります。", customHard: "読みにくい色: ",
@@ -3798,7 +3735,10 @@ const TEXT = {
     lightRefused: "このトラックでは使えないエンジンです（T5、T6 は GRAIN と PHYS を使えません）: ",
     loadRefused: "本体が読み込みを断りました: スロット ",
     confirmClear: "シーケンスを全部消しますか？", confirmInit: "音色を初期化しますか？ シーケンスはそのままです（本体の SAVE 長押しで元に戻せます）。",
-    samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。", smpLib: "音のライブラリ", smpLibHelp: "試聴してから、USR1〜3 のどれかに入れます。その枠の今の中身は消えます。戻すには元のファイルが要ります。",
+    samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。", smpLib: "音のライブラリ", pack: "パックとして保存", packHelp: "この音をまとめた .zip です。保管や共有に使えます。共有するのは自分で作った音だけにしてください。",
+    pack_title: "タイトル", pack_about: "どんな音か", pack_author: "名前", packKind: "鳴らし方", packSave: ".zip を保存",
+    packSaved: "保存しました: {f}", packNeed: "タイトル、どんな音か、名前を入れてください。", packTitle: "タイトルには英字か数字が1つ以上要ります。",
+    packName: "枠の名前は A–Z、0–9、空白、. _ + & - だけです。", packRoots: "同じルートの音が2つあります。別々にしてください。", smpReport: "このパックを報告", smpLibHelp: "試聴してから、USR1〜3 のどれかに入れます。その枠の今の中身は消えます。戻すには元のファイルが要ります。",
     smpLibKind_all: "すべて", smpLibKind_keys: "楽器", smpLibKind_kit: "ドラムキット", smpLibKind_loop: "ループ", smpLibOne_keys: "楽器", smpLibOne_kit: "ドラムキット", smpLibOne_loop: "ループ", smpLibHear: "試聴", smpLibTo: "書き込み先", smpLibOn: "本体の",
     smpLibUse_keys: "SAMPLE の SET を USR{n} に", smpLibUse_kit: "DRUM の KIT を USR{n} に", smpLibUse_loop: "SLICE の SOURCE を USR{n} に",
     zones: "ゾーン", smpName: "名前", chooseFiles: "ファイルを選ぶ", upload: "書き込む", erase: "消去", clearList: "リストを消す",
@@ -3848,7 +3788,7 @@ const TEXT = {
     scrStart: "スタート", scrStop: "ストップ", scrNeedDev: "先に FM-1 を接続してください。",
     scrFull: "全画面", scrExit: "全画面を終了", scrCtl: "操作", scrCtlNeedFw: "操作には FM-1 の Skiff 2.7 以降が必要です。",
     scrNoPanel: "パネルの絵を読み込めませんでした。",
-    scrKeys: "キーボード：Z〜' と Q〜O で鍵盤、1〜= でボタン（FX … REC）、[ ] で OCT、↑↓ で SELECT、←→ で ALGORITHM。ボタンは Shift＋クリックか右クリックで押したままになります（SHIFT は HOME を押したまま）。",
+    scrKeys: "キーボード：Z〜' と Q〜O で鍵盤、1〜= でボタン（FX … REC）、[ ] で OCT、↑↓ で SELECT、←→ で ALGORITHM。ボタンは Shift＋クリックか右クリックで押したままになります（Skipp では OCT− を押している間、追加の機能が使えます）。",
     scrNeedFw: "このファームウェアは画面を送れません。画面タブには Skiff 2.6 以降（FM-1）、Skiff 2.7 以降（SMK-37）が必要です。",
     scrBackup: "FM-1 のバックアップ中… ", scrRestart: "FM-1 を再起動しています。触らないでください…",
     scrWait: "FM-1 を待っています…", scrFollow: "FM-1 に合わせて表示しています（ずれなし）。フレームの {pct} % が完全に一致。",
@@ -3864,7 +3804,7 @@ const TEXT = {
     bankConnect: "FM-1 を接続すると本体のユーザープリセットも扱えます。", bankNone: "このファームウェアにはユーザープリセットがありません。",
     mixer: "ミキサー", mixHelp: "本体の MIXER ページと同じ全トラック。フェーダーはレベル。パンはどのトラックも選択を変えずに書き込みます（0.8 のファームウェアでは一瞬そのトラックを選びます）。REC は本体での録音待機の表示です。",
     level: "レベル", pan: "パン", rev: "REV", mute: "ミュート", rec: "REC", selectTrack: "選択", selectedTrack: "選択中",
-    projHelp: "プロジェクト（A〜D）は、全トラックの音色、各トラックのリスト（どのパターンを何回）、シーン、DRUM-X キット、グローバル設定を保存します。パターンそのものは全プロジェクト共通の 64 個のプール（本体の SAVE › PATTERNS）にあり、プロジェクトには入りません。パターンを変えると、それを使うすべてのプロジェクトで変わります。",
+    projHelp: "プロジェクト（A〜D）は、全トラックの音色、各トラックのリスト（どのパターンを何回）、シーン、グローバル設定を保存します。パターンそのものは全プロジェクト共通の 64 個のプール（本体の SAVE › PATTERNS）にあり、プロジェクトには入りません。パターンを変えると、それを使うすべてのプロジェクトで変わります。",
     slot: "スロット",
     system: "システム", firmware: "ファームウェア", sync: "同期", tracksN: "トラック", stepsN: "ステップ数", enginesL: "エンジン",
     smpSlots: "サンプルスロット", userBank: "ユーザープリセット", none: "なし",
@@ -3901,7 +3841,6 @@ const TEXT = {
     deviceAll: "All presets",
     deviceFavorites: "Favorites only",
     deviceEmpty: "No favorites yet. Choose All presets to add some.",
-    dxKitHelp: "The DRUM-X kit: 8 sounds shared by every DRUM-X track, kept with the project. EDIT's MORPH moves each from A to B.",
     customColors: "Custom colours", customHelp: "Your own colours for THEME › CUSTOM, in the look you pick. The device shows them as you change them; Save keeps them there.",
     customLook: "Look", customFrom: "Start from…", customLive: "Show on the device", customSave: "Save", customRevert: "Revert",
     customRemove: "Remove", customRemoveConfirm: "Remove the custom colours? THEME goes back to the look's own colours.", customHard: "Hard to read: ",
@@ -3971,7 +3910,10 @@ const TEXT = {
     lightRefused: "This track can't play that engine (T5 and T6 can't play GRAIN or PHYS): ",
     loadRefused: "The device refused to load slot ",
     confirmClear: "Clear the whole sequence?", confirmInit: "Reset the sound to the engine defaults? The sequence stays (hold SAVE on the device to undo).",
-    samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.", smpLib: "Sound libraries", smpLibHelp: "Listen, then pick the slot to load it into. It replaces what the slot holds, and a slot can't be read back, so keep the files of your own sounds.",
+    samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.", smpLib: "Sound libraries", pack: "Save as pack", packHelp: "A pack is a .zip of this sound to keep or share. Only share sounds you made yourself.",
+    pack_title: "Title", pack_about: "What it sounds like", pack_author: "Your name", packKind: "Plays as", packSave: "Save the .zip",
+    packSaved: "Saved {f}", packNeed: "Fill in the title, what it sounds like and your name.", packTitle: "The title needs a letter A–Z or a digit.",
+    packName: "The slot's name can have A–Z, 0–9, space and . _ + & - only.", packRoots: "Two sounds have the same root. Give each its own.", smpReport: "Report this pack", smpLibHelp: "Listen, then pick the slot to load it into. It replaces what the slot holds, and a slot can't be read back, so keep the files of your own sounds.",
     smpLibKind_all: "All", smpLibKind_keys: "Instruments", smpLibKind_kit: "Drum kits", smpLibKind_loop: "Loops", smpLibOne_keys: "Instrument", smpLibOne_kit: "Drum kit", smpLibOne_loop: "Loop", smpLibHear: "Listen", smpLibTo: "Load into", smpLibOn: "now in",
     smpLibUse_keys: "on a SAMPLE track, set SET to USR{n}", smpLibUse_kit: "on a DRUM track, set KIT to USR{n}", smpLibUse_loop: "on a SLICE track, set SOURCE to USR{n}",
     zones: "zones", smpName: "Name", chooseFiles: "Choose files", upload: "Upload", erase: "Erase", clearList: "Clear list",
@@ -4021,7 +3963,7 @@ const TEXT = {
     scrStart: "Start", scrStop: "Stop", scrNeedDev: "Connect your FM-1 first.",
     scrFull: "Full screen", scrExit: "Exit full screen", scrCtl: "Controls", scrCtlNeedFw: "Controls need Skiff 2.7 or later on the FM-1.",
     scrNoPanel: "The panel's drawing didn't load.",
-    scrKeys: "Keyboard: Z–' and Q–O play the keys, 1–= the buttons (FX … REC), [ ] OCT, ↑ ↓ SELECT, ← → ALGORITHM. Shift-click or right-click holds a button down (SHIFT is HOME held).",
+    scrKeys: "Keyboard: Z–' and Q–O play the keys, 1–= the buttons (FX … REC), [ ] OCT, ↑ ↓ SELECT, ← → ALGORITHM. Shift-click or right-click holds a button down (on Skipp, OCT− held adds the extra functions).",
     scrNeedFw: "This firmware can't send its screen. The Screen tab needs Skiff 2.6 or later on an FM-1, 2.7 or later on an SMK-37.",
     scrBackup: "Taking a backup of your FM-1… ", scrRestart: "Restarting your FM-1. Please don't touch it…",
     scrWait: "Waiting for your FM-1…", scrFollow: "Following your FM-1, in step. {pct} % of frames exactly alike.",
@@ -4037,7 +3979,7 @@ const TEXT = {
     bankConnect: "Connect the FM-1 to see its user presets too.", bankNone: "This firmware has no user presets.",
     mixer: "Mixer", mixHelp: "Every track of the device's MIXER page. The fader is the level. Pan is written to any track without changing the selection (firmware 0.8: by selecting it for a moment). REC shows a track armed for live recording on the device.",
     level: "Level", pan: "Pan", rev: "REV", mute: "Mute", rec: "REC", selectTrack: "Select", selectedTrack: "Selected",
-    projHelp: "A project (A to D) keeps every track's sound, each track's list (which patterns it plays, how many times), the scenes, the DRUM-X kit and the global settings. The patterns themselves live in one pool of 64 that every project shares (SAVE › PATTERNS on the device): a project doesn't hold them, and changing a pattern changes it in every project that uses it.",
+    projHelp: "A project (A to D) keeps every track's sound, each track's list (which patterns it plays, how many times), the scenes and the global settings. The patterns themselves live in one pool of 64 that every project shares (SAVE › PATTERNS on the device): a project doesn't hold them, and changing a pattern changes it in every project that uses it.",
     slot: "Slot",
     system: "System", firmware: "Firmware", sync: "Sync", tracksN: "Tracks", stepsN: "Steps", enginesL: "Engines",
     smpSlots: "Sample slots", userBank: "User presets", none: "none",
@@ -4086,7 +4028,6 @@ function showTab(name) {
   if (name === "tracks" && prev !== "tracks" && hasTracks() && dev.dump) op(readMixer);
   if (name === "sequencer" && prev !== "sequencer" && dev && dev.dump && dev.stepsStale) op(() => loadSteps());   /* ((Skiff W7)) */
   if (name === "settings" && prev !== "settings" && dev && dev.dump && dev.info.menuCount) op(() => readMenu());   /* ((Skiff W3)) */
-  if (name === "sound" && prev !== "sound" && kitShown()) op(() => readKit());
   if (name === "projects" && prev !== "projects" && dev && dev.dump && dev.info.skiff & 2) op(() => readProj());   /* ((Skiff W3)) */
   if (name === "song" && prev !== "song" && dev && dev.dump && dev.info.skiff & 28) op(() => readSong());   /* ((Skiff W3) the kit as the device has it) */
   if (name === "fm6" && prev !== "fm6" && dev && dev.dump && dev.info.fm6 && !fm6Listing) op(fm6Refresh);
@@ -4819,61 +4760,7 @@ function buildGroups() {
     groups.groups.push(a, b);
     groups.setgroups.push(c);
   }
-  if (kitShown()) groups.groups.push(kitGroup());     /* ((Skiff W3)) */
   for (const [id, divs] of Object.entries(groups)) $(id).replaceChildren(...divs);
-  if (kitShown()) { renderKit(); op(() => readKit()); }
-}
-
-/* (Skiff W3) the DRUM-X kit on a DRUM-X track's Sound tab (INFO 4B): one kit for every DRUM-X track, the project's (as
-   the device's EDIT > SOUND). A lane picked, its sound read (KIT_GET) when shown and each time the tab opens (the
-   device's own edits push nothing), each change sent whole (KIT_PUT: the lane's latest wins) */
-let kitLane = 0;
-const kitShown = () => !!dev && !!dev.dump && !!dev.info.kitLanes && dev.info.engines[dev.dump.engine] === "DRUM-X";
-function kitGroup() {
-  return el("div", { class: "group", id: "dxkit" }, el("h2", { ic: HEAD_IC.EDIT, text: "DRUM-X KIT" }),
-    el("p", { class: "dim", "data-t": "dxKitHelp", text: t("dxKitHelp") }),
-    el("p", { class: "bar" }, el("span", { class: "seg", role: "group", "aria-label": "DRUM-X KIT" },
-      ...DX.lanes.map((n, i) => el("button", { type: "button", "data-i": i, onclick: () => { kitLane = i; renderKit(); op(() => readKit()); } }, n)))),
-    el("div", { id: "dxkitctl" }));
-}
-async function readKit(d = dev) {
-  if (!kitShown()) return;
-  const k = parse[CMD.KIT_GET](await sessionRequest(d, req.kitGet(kitLane)));
-  if (d === dev && k.lane === kitLane) { d.kit = k; renderKit(); }
-}
-async function kitSend(k) {
-  try { await sessionRequest(dev, req.kitPut(k), { key: "kit:" + k.lane }); } catch (e) { report(e); }
-}
-function renderKit() {
-  const box = $("dxkitctl"), k = dev && dev.kit;
-  if (!box) return;
-  for (const b of $("dxkit").querySelectorAll(".seg button")) b.setAttribute("aria-pressed", String(+b.dataset.i === kitLane));
-  if (!k || k.lane !== kitLane) { box.replaceChildren(); return; }
-  if (box.contains(document.activeElement) && box.dataset.lane === String(k.lane)) return;   /* (being edited) */
-  box.dataset.lane = String(k.lane);
-  const pick = (label, names, f) => {
-    const s = el("select", { "aria-label": label }, ...names.map((n, i) => el("option", { value: i, text: n })));
-    s.value = String(k[f]);
-    s.addEventListener("change", () => { k[f] = +s.value; kitSend(k); });
-    return el("label", {}, el("span", { class: "dim", text: label }), " ", s);
-  };
-  const tog = (label, f) => {
-    const c = el("input", { type: "checkbox" });
-    c.checked = k[f];
-    c.addEventListener("change", () => { k[f] = c.checked; kitSend(k); });
-    return el("label", {}, c, " ", label);
-  };
-  const slider = (n, side, i) => {
-    const r = el("input", { type: "range", min: 0, max: 127, step: 1, "aria-label": `${n} ${side.toUpperCase()}` }), o = el("span", { class: "v" });
-    r.value = o.textContent = String(k[side][i]);
-    r.addEventListener("input", () => { k[side][i] = +r.value; o.textContent = r.value; kitSend(k); });
-    return [r, o];
-  };
-  box.replaceChildren(
-    el("p", { class: "bar" }, pick("WAVE", DX.waves, "wave"), pick("FILTER", DX.filters, "filt"), tog("SNAP", "snap"),
-      pick("P SHAPE", DX.shapes, "pmod"), tog("DRIVE", "drive")),
-    el("div", { class: "row kitrow dim" }, el("span"), el("span", { text: "A" }), el("span"), el("span", { text: "B" }), el("span")),
-    ...DX.values.map((n, i) => el("div", { class: "row kitrow" }, el("span", { text: n }), ...slider(n, "a", i), ...slider(n, "b", i))));
 }
 
 function paramRow(s, id) {
@@ -5000,7 +4887,6 @@ async function afterSoundChange(msg = "ready", d = dev) {
   needReload = false;                               /* this re-reads everything a RELOAD asks for */
   d.dump = await getDump(d);
   await rereadEngineDesc(d);
-  if (d === dev && kitShown()) await readKit(d);   /* ((Skiff phase 9) a DRUM-X preset loads its own kit) */
   updateBrowser();
   refreshAll();
   await loadStepsIfShown(d);                         /* (a sound load keeps them; read anyway after a RELOAD) */
@@ -6183,27 +6069,36 @@ function preview(f) {
 const SMP_LIB_URL = new URL("../../library/", location.href);
 const smpLib = { list: null, kind: "", asked: false, play: null, pending: "", files: new Map() };   /* play: the id heard; pending: the id loading */
 const smpLibKinds = ["keys", "kit", "loop"];
+/* the packs people sent in and were approved (the repository skipp-samples: the same format, its own index.json); the editor does without
+   them when it isn't there. m.base: where a library's files are */
+const SMP_PACKS_URL = "https://raw.githubusercontent.com/Klokwurk/skipp-samples/main/packs/";
+const smpReportUrl = (m) => `https://github.com/Klokwurk/skipp-samples/issues/new?template=report.yml&pack=${encodeURIComponent(m.id)}`;
+async function smpLibIndex(base) {
+  const r = await fetch(new URL("index.json", base));
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json();
+  if (j.format !== "skipp-library" || j.version !== 1) throw new Error("format");
+  return j.libraries.map((m) => ({ ...m, base: String(base), key: `${base}${m.id}`, pack: base === SMP_PACKS_URL }));
+}
 async function smpLibLoad() {
   if (smpLib.asked) return;
   smpLib.asked = true;
   try {
-    const r = await fetch(new URL("index.json", SMP_LIB_URL));
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const j = await r.json();
-    if (j.format !== "skipp-library" || j.version !== 1) throw new Error("format");
-    smpLib.list = smpLibKinds.flatMap((k) => j.libraries.filter((m) => m.kind === k));
-    renderSmpLib();
+    const own = await smpLibIndex(SMP_LIB_URL);
+    const show = (all) => { smpLib.list = smpLibKinds.flatMap((k) => all.filter((m) => m.kind === k)); renderSmpLib(); };
+    show(own);
+    smpLibIndex(SMP_PACKS_URL).then((packs) => { if (packs.length) show([...own, ...packs]); }, () => { /* none, or no connection */ });
   } catch (e) { smpLib.asked = false; console.warn("sound libraries:", e.message); }   /* (an editor without them; asked again next time) */
 }
 /* a library's sounds, decoded once: [{file, root | lane, s, raw}] */
 async function smpLibFiles(m) {
-  if (!smpLib.files.has(m.id))
-    smpLib.files.set(m.id, await Promise.all(m.files.map(async (f) => {
-      const r = await fetch(new URL(`${m.id}/${f.file}`, SMP_LIB_URL));
+  if (!smpLib.files.has(m.key))
+    smpLib.files.set(m.key, await Promise.all(m.files.map(async (f) => {
+      const r = await fetch(new URL(`${m.id}/${f.file}`, m.base));
       if (!r.ok) throw new Error(`${f.file}: HTTP ${r.status}`);
       return { ...await decodeFile(new File([await r.blob()], f.file, { type: "audio/wav" })), ...f };
     })));
-  return smpLib.files.get(m.id);
+  return smpLib.files.get(m.key);
 }
 /* -> the zones of buildSlot */
 function smpLibZones(m, files) {
@@ -6214,7 +6109,7 @@ function smpLibZones(m, files) {
 async function smpLibPut(m, k) {
   if (smpBusy || recActive() || smpLib.pending) return;
   smpLibStop();
-  smpLib.pending = m.id;
+  smpLib.pending = m.key;
   renderSmpLib();
   let files = null;
   try { files = await smpLibFiles(m); }
@@ -6232,10 +6127,10 @@ function smpLibStop() {
   if (was) { clearTimeout(was.end); was.src.forEach((x) => { try { x.stop(); } catch (e) { /* already ended */ } }); }
 }
 async function smpLibHear(m) {
-  const same = smpLib.play && smpLib.play.id === m.id;
+  const same = smpLib.play && smpLib.play.id === m.key;
   smpLibStop();
   if (same) { renderSmpLib(); return; }
-  const play = smpLib.play = { id: m.id, src: [], end: 0 };
+  const play = smpLib.play = { id: m.key, src: [], end: 0 };
   previewCtx = previewCtx || new AudioContext();    /* (in the click: a browser starts no sound later on its own) */
   const ctx = previewCtx;
   ctx.resume().catch(() => {});
@@ -6274,12 +6169,12 @@ function renderSmpLib() {
     onclick: () => { smpLib.kind = k; renderSmpLib(); } });
   const card = (m) => {
     const on = dev.smp.slots.map((u, k) => (u.zones && u.name.trim() === m.name ? k : -1)).filter((k) => k >= 0);
-    const playing = !!smpLib.play && smpLib.play.id === m.id;
+    const playing = !!smpLib.play && smpLib.play.id === m.key;
     return el("div", { class: on.length ? "card on" : "card" },
       el("b", { text: m.title }),
       el("small", { text: `${t("smpLibOne_" + m.kind)}, ${kib(m.bytes)} KiB` + (on.length ? `, ${t("smpLibOn")} ${on.map((k) => "USR" + (k + 1)).join(", ")}` : "") }),
       el("p", { text: m.about }),
-      el("small", { text: `${m.author}, ${m.license}` }),
+      el("small", { text: `${m.author}, ${m.license}` }, ...(m.pack ? [" · ", el("a", { href: smpReportUrl(m), target: "_blank", rel: "noopener", text: t("smpReport") })] : [])),
       el("div", { class: "bar" },
         el("button", { ic: playing ? "control_stop_f" : "control_play_f", "aria-label": `${t(playing ? "stopRec" : "smpLibHear")}: ${m.title}`, onclick: () => smpLibHear(m) }, t(playing ? "stopRec" : "smpLibHear")),
         el("span", { class: "seg", role: "group", "aria-label": t("smpLibTo") }, ...dev.smp.slots.map((u, k) =>
@@ -6289,6 +6184,78 @@ function renderSmpLib() {
   box.replaceChildren(el("h3", { text: t("smpLib") }), el("p", { class: "dim", text: t("smpLibHelp") }),
     el("span", { class: "seg", role: "group", "aria-label": t("smpLib") }, ...["", ...smpLibKinds].map(kindBtn)),
     el("div", { class: "cards" }, ...smpLib.list.filter((m) => !smpLib.kind || m.kind === smpLib.kind).map(card)));
+}
+/* a draft as a pack: a .zip of library.json and its WAVs, what skipp-samples' form takes (tools/check_pack.py there) */
+function zipStore(files) {                           /* [{name, data: Uint8Array}] -> a .zip, stored */
+  const out = [], dir = [];
+  let off = 0;
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name), h = new DataView(new ArrayBuffer(46)), n = f.data.length;
+    h.setUint32(0, 0x02014B50, true); h.setUint16(4, 20, true); h.setUint16(6, 20, true); h.setUint16(8, 0x800, true);
+    h.setUint16(14, 0x21, true);                      /* (1980-01-01: a pack says nothing of when) */
+    h.setUint32(16, crc32(f.data), true); h.setUint32(20, n, true); h.setUint32(24, n, true);
+    h.setUint16(28, name.length, true); h.setUint32(42, off, true);
+    const c = new Uint8Array(h.buffer), l = new Uint8Array(30);
+    l.set([0x50, 0x4B, 3, 4]); l.set(c.subarray(6, 32), 4);
+    out.push(l, name, f.data); dir.push(c, name);
+    off += 30 + name.length + n;
+  }
+  const size = dir.reduce((a, x) => a + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054B50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, size, true); e.setUint32(16, off, true);
+  const all = [...out, ...dir, new Uint8Array(e.buffer)], z = new Uint8Array(off + size + 22);
+  let o = 0;
+  for (const x of all) { z.set(x, o); o += x.length; }
+  return z;
+}
+function wavOf(s) {                                  /* Int16Array at SMP.RATE -> a mono 16-bit .wav */
+  const v = new DataView(new ArrayBuffer(44 + s.length * 2)), w = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + s.length * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, SMP.RATE, true); v.setUint32(28, SMP.RATE * 2, true); v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, s.length * 2, true);
+  s.forEach((x, i) => v.setInt16(44 + i * 2, x, true));
+  return new Uint8Array(v.buffer);
+}
+/* -> {name, files, bytes} of the .zip, or {err: a text key} */
+function packOf(d, p) {
+  const clean = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const m = { id: "", name: d.name.trim(), title: clean(p.title, 40), about: clean(p.about, 120), author: clean(p.author, 60),
+              kind: d.asKit ? "kit" : d.files.length === 1 && p.loop ? "loop" : "keys", files: [] };
+  if (!m.title || !m.about || !m.author) return { err: "packNeed" };
+  if (!/^[A-Z0-9][A-Z0-9 ._+&-]*$/.test(m.name)) return { err: "packName" };
+  m.id = m.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").slice(0, 24).replace(/^-+|-+$/g, "");
+  if (!m.id) return { err: "packTitle" };
+  const wavs = [];
+  const add = (file, s, at) => { m.files.push({ file, ...at }); wavs.push({ name: file, data: wavOf(s) }); };
+  if (m.kind === "kit") {
+    for (const z of kitZones(d.kit)) { const lane = LANES[LANE_NOTE.indexOf(z.root)]; add(`${lane}.wav`, z.s, { lane }); }
+  } else if (m.kind === "loop") add("loop.wav", d.files[0].s, {});
+  else {
+    const fs = d.files.slice().sort((a, b) => a.root - b.root);
+    if (fs.some((f, i) => i && f.root === fs[i - 1].root)) return { err: "packRoots" };
+    for (const f of fs) add(`${String(f.root).padStart(3, "0")}.wav`, f.s, { root: f.root });
+  }
+  return { name: `${m.id}.zip`, files: [{ name: "library.json", data: new TextEncoder().encode(JSON.stringify(m, null, 1)) }, ...wavs] };
+}
+const packForm = { title: "", about: "", author: "", loop: false, open: -1 };   /* open: the slot whose form shows */
+function packPanel(k, d) {
+  const say = el("p", { class: "dim", role: "status" });
+  const field = (key, max) => {
+    const inp = el("input", { type: "text", maxlength: max, value: packForm[key] });
+    inp.addEventListener("input", () => { packForm[key] = inp.value; });
+    return el("label", {}, el("span", { text: t("pack_" + key) }), inp);
+  };
+  const kind = el("select", {}, el("option", { value: "", text: t("smpLibOne_keys") }), el("option", { value: "1", text: t("smpLibOne_loop") }));
+  kind.value = packForm.loop ? "1" : "";
+  kind.addEventListener("change", () => { packForm.loop = !!kind.value; });
+  return el("div", { class: "pack" }, el("p", { class: "dim", text: t("packHelp") }),
+    field("title", 40), field("about", 120), field("author", 60),
+    !d.asKit && d.files.length === 1 ? el("label", {}, el("span", { text: t("packKind") }), kind) : "",
+    el("div", { class: "head" }, el("button", { ic: "symbol_download", onclick: () => {
+      const z = packOf(d, packForm);
+      if (!z.err) downloadBytes(z.name, zipStore(z.files));
+      say.textContent = z.err ? t(z.err) : t("packSaved").replace("{f}", z.name);
+    } }, t("packSave"))), say);
 }
 async function addFiles(k, list) {
   const d = smpDraft[k];
@@ -6335,7 +6302,7 @@ function kitPanel(k, d, tooBig, prog) {
     });
     const lv = el("input", { type: "range", min: 0, max: 100, value: Math.round((f ? f.lvl : 1) * 100), title: t("smpLevel"), disabled: off || !f });
     lv.addEventListener("input", () => { f.lvl = lv.value / 100; });
-    grid.append(el("b", { text: DX.lanes[i] }), btn, file, lv, el("span", {}, ...(f ? [
+    grid.append(el("b", { text: LANE_LABEL[i] }), btn, file, lv, el("span", {}, ...(f ? [
       el("button", { ic: "control_play_f", title: t("preview"), onclick: () => preview(f) }),
       el("button", { ic: "symbol_trash", title: t("remove"), disabled: off, onclick: () => { d.kit[i] = null; renderSamples(); } })] : [])));
   });
@@ -6469,6 +6436,12 @@ function renderSamples() {
               } }))));
       });
       blk.append(tb);
+    }
+    if (isSkipp() && (d.asKit ? d.kit.some(Boolean) : d.files.length)) {
+      const open = packForm.open === k;
+      blk.append(el("div", { class: "head" }, el("button", { class: "tog", "aria-expanded": String(open), disabled: smpBusy || recActive() || tooBig || !d.name,
+        onclick: () => { packForm.open = open ? -1 : k; renderSamples(); } }, t("pack"))));
+      if (open && !tooBig && d.name) blk.append(packPanel(k, d));
     }
     blk.addEventListener("dragover", (e) => { e.preventDefault(); blk.classList.add("over"); });
     blk.addEventListener("dragleave", () => blk.classList.remove("over"));
@@ -6994,14 +6967,15 @@ function renderMenu() {
 const ced = { key: "", c: [], look: 0, live: true, last: 0, timer: 0 };
 function colorsBlock(d, p) {
   const C = p.colors, inUse = p.palettes[p.state.palette] === "CUSTOM";
-  const from = inUse ? C.look : Math.min(p.state.palette, PAL_BUILTIN.length - 1);
+  const named = PAL_BUILTIN.findIndex((x) => x.name === p.palettes[inUse ? C.look : p.state.palette]);   /* (an older unit's list differs) */
+  const from = inUse ? C.look : p.state.palette;
   const key = JSON.stringify([C.stored, C.look, C.c, from]);
   if (ced.key !== key) {                             /* (the device's set; none: the THEME in use's to start from) */
     ced.key = key;
-    ced.c = (C.stored ? C.c : PAL_BUILTIN[from].c).slice();
+    ced.c = (C.stored ? C.c : PAL_BUILTIN[Math.max(0, named)].c).slice();
     ced.look = C.stored ? C.look : from;
   }
-  const names = PAL_BUILTIN.map((x, i) => el("option", { value: i, text: x.name }));
+  const names = p.palettes.filter((x) => x !== "CUSTOM").map((x, i) => el("option", { value: i, text: x }));   /* (the unit's own list) */
   const look = el("select", { "aria-label": t("customLook") }, ...names);
   const start = el("select", { "aria-label": t("customFrom") }, el("option", { value: "", text: t("customFrom") }),
     ...PAL_BUILTIN.map((x, i) => el("option", { value: i, text: x.name })));
@@ -7029,7 +7003,7 @@ function colorsBlock(d, p) {
   look.addEventListener("change", () => { ced.look = +look.value; changed(); });
   start.addEventListener("change", () => {
     if (start.value === "") return;
-    ced.c = PAL_BUILTIN[+start.value].c.slice(); ced.look = +start.value; start.value = "";
+    ced.c = PAL_BUILTIN[+start.value].c.slice(); if (names[start.value]) ced.look = +start.value; start.value = "";
     changed();
   });
   live.addEventListener("change", () => { ced.live = live.checked; if (ced.live) changed(); else colorsOp(d, 3, true); });
@@ -7066,14 +7040,12 @@ function applyCustom(c) {
 }
 function renderPreferences(force = false) {
   const d = dev, p = d && d.preferences;
-  const LOOK = { SKIFF: "dark", "HI-CON": "dark", PAPER: "light", CRYPT: "crypt", NEON: "neon", QUARK: "quark" };   /* (Skiff 1.0) */
   const cu = p && p.palettes[p.state.palette] === "CUSTOM" && p.colors && p.colors.stored ? p.colors : null;
-  const lk = cu && LOOK[(PAL_BUILTIN[cu.look] || {}).name];
-  const look = !p ? null : cu ? (["crypt", "neon", "quark"].includes(lk) ? lk : luma565(cu.c[0]) > 128 ? "light" : "dark") :
-    LOOK[p.palettes[p.state.palette]];                                                     /* unit's THEME; none: the system's */
-  if (look) document.documentElement.dataset.theme = look;
+  const own = p && !cu && PAL_BUILTIN.find((x) => x.name === p.palettes[p.state.palette]);   /* (a theme not listed: the page's own) */
+  const c = cu ? cu.c : own ? own.c : null;
+  if (p) document.documentElement.dataset.theme = c && luma565(c[0]) > 128 ? "light" : "dark";
   else delete document.documentElement.dataset.theme;
-  applyCustom(cu ? cu.c : null);
+  applyCustom(cu || (own && PAL_BUILTIN.indexOf(own) > 2) ? c : null);                       /* (SKIPP, HI-CON, PAPER: the page's) */
   $("device-display").hidden = !p || !(p.state.caps & 7);
   $("device-presets").hidden = !p || !(p.state.caps & 8);
   if (!p) { renderPreferences.sig = null; return; }

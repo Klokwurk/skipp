@@ -53,7 +53,7 @@
   <p><a href="../editor/" style="color:inherit" data-t="editor"></a></p>
   <p><a href="../../learn/" style="color:inherit" data-t="learn"></a></p>
   <p class="small">Skipp is Jason's (Klokwurk) version of Skiff by illuminus5, built on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener" style="color:inherit">Hügelton Instruments</a>, with its CrispyZebra waveforms, drum voices, Sample Pack and Fukiai icons (MIT).<br>
-    USB sampler: skiff-hybrid by voxelobj (GPL-3.0). USB host code after Felucca's BSP and fm1-base (MPL-2.0). Font: Barlow Condensed (The Barlow Project Authors, SIL OFL 1.1). DRUM-X: JIANT FM by juanjiant-bit (GPL-3.0). Samples: Versilian Studios VSCO-2 Community Edition and VCSL (CC0 1.0).<br>
+    USB sampler: skiff-hybrid by voxelobj (GPL-3.0). USB host code after Felucca's BSP and fm1-base (MPL-2.0). Font: Barlow Condensed (The Barlow Project Authors, SIL OFL 1.1). Samples: Versilian Studios VSCO-2 Community Edition and VCSL (CC0 1.0).<br>
     FM6 engine: msfa from Dexed (Google Inc., Pascal Gauthier, Apache-2.0). The package also holds three JieLi AC79 SDK files, uboot.boot, cfg_tool.bin and eq_cfg_hw.bin (JieLi Technology, Apache-2.0). <a href="../../firmware/LICENSING.md" style="color:inherit">Licences</a>: <a href="../../firmware/LICENSE" style="color:inherit">GPL-3.0</a>, <a href="../../firmware/LICENSES/Apache-2.0.txt" style="color:inherit">Apache-2.0</a>, <a href="../../firmware/LICENSES/" style="color:inherit">all</a>.<br>
     M-VAVE and FM-1 are trademarks of their respective owners.<br>
     <span data-t="license"></span> <a href="https://github.com/Klokwurk/skipp" target="_blank" rel="noopener" style="color:inherit">github.com/Klokwurk/skipp</a></p>
@@ -1056,7 +1056,7 @@ applyLang();
 const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; };
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
 const log = (t) => { $("log").textContent += t + "\n"; };
-const meta = {"version": "2.8-skipp.4", "product": "FM-1_700", "label": "4 (based on Skiff 2.8)", "untested": false, "pkg": "../../firmware/skipp-4.fwsc", "packages": [{"product": "FM-1_700", "pkg": "../../firmware/skipp-4.fwsc"}]};
+const meta = {"version": "0.8", "product": "FM-1_700", "label": "0.8 pre-release (based on Skiff 2.8)", "untested": true, "pkg": "../../firmware/skipp-0.8.fwsc", "packages": [{"product": "FM-1_700", "pkg": "../../firmware/skipp-0.8.fwsc"}]};
 // one package per model ({ product, pkg }); a site made before the SMK builds carries only product + pkg
 const packages = meta.packages || [{ product: meta.product, pkg: meta.pkg }];
 const images = new Map();             // product -> logical image, loaded on first use
