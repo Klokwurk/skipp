@@ -59,11 +59,13 @@ static const layer_t LAYERS[LAYER_N] = {
     {B_EDIT, LK_SET, FAM_HOME, "[EDIT] SET", {{KC_KEYS, "ENGINE"}, {KC_OCTDN, "UNDO"}, {KC_EDIT, "DONE"}}},
     {B_SEQ, LK_SET, FAM_SEQ, "[SEQ] TOOLS", {{KC_KEYS, "TOOLS"}, {KC_OCTDN, "UNDO"}, {KC_SEQ, "DONE"}}},
     {B_REC, LK_SET, FAM_HOME, "[REC] SET", {{KC_KEYS, "RECORDING"}, {KC_OCTDN, "UNDO"}, {KC_REC, "DONE"}}},
-    {B_ARP, LK_SET, FAM_HOME, "[ARP] PERFORM", {{KC_SELECT, "LAUNCH"}, {KC_PRESETS, "KEYS"}, {KC_OCTDN, "CANCEL"}}},   /* (Skiff;
+    {B_ARP, LK_SET, FAM_HOME, "[ARP] PERFORM", {{KC_SELECT, "LAUNCH"}, {KC_OCTDN, "CANCEL"}, {0, 0}}},   /* (Skiff;
                                                      * the footer drawn as the B mockup's: draw_layer; BLOCKS' header too:
                                                      * ui_blocks.c) */
+    {B_OCTUP, LK_HOLD, FAM_HOME, "[OCT+] HOLD", {{KC_WHITE, "PLAY"}, {0, 0}, {0, 0}}},   /* (Skipp) VARIATIONS (the
+                                                     * footer: draw_layer): held only, never locked; its tap the octave */
 };
-static const uint8_t LY_KC[LAYER_N] = {0, KC_FX, KC_GLO, KC_SCL, KC_EDIT, KC_SEQ, KC_REC, KC_ARP};
+static const uint8_t LY_KC[LAYER_N] = {0, KC_FX, KC_GLO, KC_SCL, KC_EDIT, KC_SEQ, KC_REC, KC_ARP, KC_OCTUP};
 /* SCL's knobs: the key and its chord (cur_page() while the layer edits or draws them: page_over) */
 static const page_t LY_SCL = {"SCALE", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_CHRD, P_VOIC}};
 /* SEQ TOOLS' knobs: the PATTERN page's (the length the tools work in) */
@@ -95,6 +97,7 @@ static struct {
     uint8_t quiet;                     /* #39: a layer closed after it opened: KNOB 1..4 do nothing until quiet_t + */
     uint32_t quiet_t;                  /* LY_QUIET_MS (fm1_ms) */
     uint32_t clr_t;                    /* (Skiff U2) REC's CLEAR key pressed (fm1_ms | 1; 0: none): it clears when held */
+    uint8_t ord;                       /* (Skipp) VARIATIONS: 1 + the track whose PLAY ORDER this hold sets, 0 none yet */
     uint8_t mute[NTRK];                /* ((1.3) EDIT: the DRUM lanes' mutes when it opened (eng_drum.c drum_mute; OCT-) */
 } lys;
 #define LY_BPM (2u * NTRK)             /* lys.v: the BPM's */
@@ -103,13 +106,16 @@ static struct {
 static int layer_allowed(void) { return !ui.menu && !ui.confirm && !ui.uboot && !name_on(); }
 static uint32_t ly_bit(uint32_t l) { return 1u << panel.btn[LAYERS[l].btn]; }
 /* a layer's button held opens it, on every page ((Skiff U2) SEQ's too); REC's never (it arms on its press: SHIFT + REC) */
-static int ly_avail(uint32_t l) { return l != LAYER_REC; }
+static int ly_avail(uint32_t l)                 /* ((Skipp) OCT+ not where it answers itself, nor with OCT- down) */
+{
+    return l == LAYER_VAR ? !ui.ml.on && !fr.on && !((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u) : l != LAYER_REC;
+}
 static uint32_t ly_down(uint32_t l) { return l && ((fm1_in.buttons & ly_bit(l)) != 0u || ui.lock == l); }   /* (locked: held) */
 static uint32_t layer_bits(void)
 {
     uint32_t l, m = 0;
     for (l = LAYER_FX; l < LAYER_N; l++)
-        m |= ly_avail(l) ? ly_bit(l) : 0u;
+        m |= l != LAYER_VAR && ly_avail(l) ? ly_bit(l) : 0u;   /* (OCT+'s keys: var_young) */
     return m;
 }
 static uint32_t layer_btn(void) { return LAYERS[ui.layer % LAYER_N].btn; }
@@ -119,7 +125,22 @@ static int layer_set_open(void)                 /* (FX LATCH: FX is one too, OCT
 {
     return layer_open() && (LAYERS[layer_open()].kind == LK_SET || (layer_open() == LAYER_FX && perf_latch_on));
 }
-static uint32_t layer_held(void) { return ui.ly && ly_down(ui.ly) && layer_allowed(); }
+/* (Skipp) OCT+ just pressed: for VAR_MS the keys still play (its tap is the octave, often played over), then they are
+ * the layer's */
+#define VAR_MS 150u
+static int var_young(void)
+{
+    return ui.ly == LAYER_VAR && !(ui.ly_t0 & LY_OPEN) &&
+           fm1_ticks() - (ui.ly_t0 & ~15u) < VAR_MS * 1000u * FM1_TICKS_PER_US;
+}
+static int var_down(void) { return ui.ly == LAYER_VAR && (ui.ly_t0 & (LY_OPEN | LY_DEAD)) == LY_OPEN; }   /* (opened: no tap) */
+static void layer_var_off(void)                 /* (OCT- pressed with it: both, the octave) */
+{
+    if (ui.ly == LAYER_VAR)
+        ui.ly_t0 |= LY_DEAD;
+}
+static uint32_t layer_held(void) { return ui.ly && ly_down(ui.ly) && layer_allowed() && !var_young() &&
+                                          !(ui.ly == LAYER_VAR && (ui.ly_t0 & LY_DEAD)); }
 
 /* each pass, before the keys: what the ISR (seq.c keyboard_block) gives to a layer. Armed: its button; none
  * armed: any layer button not already down (one pressed meanwhile is armed below; one held over from before
@@ -127,7 +148,7 @@ static uint32_t layer_held(void) { return ui.ly && ly_down(ui.ly) && layer_allow
  * since): nothing, its keys stay notes and FX starts no effect with no map shown; FX's effects only with FX */
 static void layer_masks(void)
 {
-    uint32_t m = !layer_allowed() || (ui.ly && (ui.ly_t0 & LY_DEAD)) ? 0u
+    uint32_t m = !layer_allowed() || (ui.ly && (ui.ly_t0 & LY_DEAD)) || var_young() ? 0u
                : ui.ly ? ly_bit(ui.ly) : layer_bits() & ~fm1_in.buttons;
     kb_mask = m;
     perf_mask = m & ly_bit(LAYER_FX);
@@ -140,8 +161,10 @@ static void layer_arm(uint32_t pressed, uint32_t now)
     uint32_t l, other = 0;
     if (ui.ly) {                                        /* ((Skiff U4, F7) a second layer's button: ignored, and said) */
         for (l = LAYER_FX; l < LAYER_N; l++)
-            if (l != ui.ly && ly_avail(l))
+            if (l != ui.ly && l != LAYER_VAR && ly_avail(l))
                 other |= ly_bit(l);
+        if (ui.ly == LAYER_VAR)                         /* (Skipp) (EDIT + a key deletes there) */
+            other &= ~(1u << panel.btn[B_EDIT]);
         if ((pressed & other) && layer_open())
             ui_message("ONE LAYER AT A TIME");
         return;
@@ -183,12 +206,12 @@ static void layer_let_go(uint32_t quiet)
 /* each pass before the layer's buttons are read: a locked layer closes. Its own button pressed: the lock goes, the
  * button held keeps it open (a peek: let go, it closes, no tap). Another button but PLAY, REC, HOME and OCT- / OCT+
  * (another page button, another layer's, SAVE, SEQ): closed now, and that button acts as always ((Skiff U2) HOME: SHIFT,
- * its tap goes HOME anyway and the lock with it, layer_allowed). (Skiff) PERFORM's KEYS SCENE: SAVE is the layer's
+ * its tap goes HOME anyway and the lock with it, layer_allowed). (Skiff) PERFORM: SAVE is the layer's
  * (held + a key stores), so it stays open */
 static void layer_lock_input(uint32_t pressed)
 {
     uint32_t keep = 1u << panel.btn[B_PLAY] | 1u << panel.btn[B_REC] | 1u << panel.btn[B_OCTDN] | 1u << panel.btn[B_OCTUP] |
-                    (ui.lock == LAYER_PERF && perf_scenes() ? 1u << panel.btn[B_SAVE] : 0u);
+                    (ui.lock == LAYER_PERF ? 1u << panel.btn[B_SAVE] : 0u);
     if (!ui.lock)
         return;
     if (pressed & ly_bit(ui.lock))
@@ -228,7 +251,7 @@ static void layer_unlock(void) { if (ui.lock) layer_let_go(1); }   /* (HOME tapp
  * its snapshot kept if it was open). REC never: it is never armed held (ly_avail); a dead one never */
 static void layer_home_lock(void)
 {
-    if (ui.ly && !(ui.ly_t0 & LY_DEAD)) {
+    if (ui.ly && ui.ly != LAYER_VAR && !(ui.ly_t0 & LY_DEAD)) {
         ui.lock = ui.ly;
         ui.entry_open = 0;
         ui.force = 1;
@@ -238,7 +261,7 @@ static void layer_home_lock(void)
 static uint32_t layer_bits_all(void)
 {
     uint32_t l, m = 0;
-    for (l = LAYER_FX; l < LAYER_N; l++)
+    for (l = LAYER_FX; l < LAYER_VAR; l++)
         m |= ly_bit(l);
     return m;
 }
@@ -247,7 +270,8 @@ static uint32_t layer_bits_all(void)
 static void layer_opened(uint32_t l)
 {
     uint32_t k;
-    if (!((layer_seen >> l) & 1u)) {
+    lys.ord = 0;
+    if (l < 8u && !((layer_seen >> l) & 1u)) {
         layer_seen |= (uint8_t)(1u << l);
         settings_save();                                /* (deferred while playing) */
     }
@@ -341,6 +365,8 @@ static void free_hint(void)
 static void layer_tap(uint32_t l)
 {
     uint8_t m = ui.msg_t;
+    if (l == LAYER_VAR)                                 /* (Skipp) (OCT+: the octave, oct_taps) */
+        return;
     (void)page_tap(LAYERS[l].btn);                      /* ((Skiff U2) REC is no layer button: its press arms, ui_input) */
     if (!((layer_seen >> l) & 1u) && ui.msg_t == m && !ui.confirm && !ui.menu && !ui_hints_off) {
         ui_say("HOLD [", KC[LY_KC[l]].label);
@@ -497,35 +523,52 @@ static void rec_key(uint32_t p)
     ui_say(r == 2u ? "CLICK LEVEL " : r ? "COUNT-IN " : "CLICK ", rl_name(r, v));
 }
 
-/* (Skiff) PERFORM's SELECT (ls) the LAUNCH point, PRESETS (lp) the KEYS: said, kept with the settings when the layer
- * lets go; the footer says them */
-static void perf_encoders(int32_t ls, int32_t lp)
+/* (Skiff) PERFORM's SELECT, (Skipp) VARIATIONS' too: the LAUNCH point, said, kept with the settings when the layer lets
+ * go */
+static void launch_turn(int32_t ls)
 {
     uint32_t m = (uint32_t)clamp((int32_t)launch_mode() + ls, 0, LAUNCH_N - 1);
-    if (ls && m != launch_mode()) {
+    if (m != launch_mode()) {
         ui_launch = (uint8_t)m;
         lys.rp_dirty = 1;
         ui.force = 1;
         ui_say("LAUNCH ", LAUNCH_NAME[m]);
     }
-    if (lp && (lp > 0) != perf_scenes()) {
-        ui_perf_keys = (uint8_t)(lp > 0);
-        lys.rp_dirty = 1;
-        ui.force = 1;
-        ui_say("KEYS ", perf_scenes() ? "SCENE" : "TRACK");
-    }
 }
 
-/* (Skiff) PERFORM, KEYS TRACK: entry p's key: the selected track to that entry of its list (bank.c entry_ui) */
-static void perf_slot_key(uint32_t k, uint32_t p)
+/* (Skipp) OCT+ held, white key p: the selected track's variation p. EDIT held too: deleted (SAVE held brings it back);
+ * an empty one: the loop playing copied there, played on; else the first pressed in a hold is launched, the ones after
+ * it, one after another, make the PLAY ORDER with it (bank.c ord_*) */
+static void var_key(uint32_t p)
 {
-    (void)k;
-    if ((fm1_in.buttons >> panel.btn[B_EDIT]) & 1u)     /* (Skipp) EDIT held too: deleted (SAVE held brings it back) */
+    uint32_t k = song.sel % NTRK, b0, b1, i;
+    char b[24] = "ORDER ";
+    if ((fm1_in.buttons >> panel.btn[B_EDIT]) & 1u) {
         song_del(p);
-    else if (ent_on(song.sel % NTRK, p))
-        entry_ui(p);
-    else                                                /* (Skipp) an empty one: the loop playing copied there, played on */
-        (void)vary(song.sel, p);
+        return;
+    }
+    if (!ent_on(k, p)) {
+        lys.ord = 0;
+        if (vary(k, p))
+            return;
+    } else if (lys.ord != k + 1u) {
+        lys.ord = 0;
+        if (entry_go(k, p) & ~2)                        /* (0, 2: it is, or will be, on it) */
+            return;
+    } else {
+        lists.song = 0;                                 /* (an old project's SONG: over) */
+        if (!ord_add(k, ent_block(k, p, &b0, &b1) ? b0 : p)) {
+            ui_message("ORDER FULL");
+            return;
+        }
+        for (i = 0; i < ord_len(k); i++)
+            b[6u + i] = (char)('A' + lists.ord[k][1u + i]);
+        b[6u + i] = 0;
+        ui_message(b);
+        return;
+    }
+    (void)ord_add(k, ent_block(k, p, &b0, &b1) ? b0 : p);
+    lys.ord = (uint8_t)(k + 1u);
 }
 
 /* GLO's white keys F3 .. G4 (the keys, their LEDs, the solo bits): SOLO T1..T6 on F3..D4, then E4 ALL, F4 FILL,
@@ -606,11 +649,12 @@ static void layer_key(uint32_t l, uint32_t k)
     } else if (l == LAYER_REC) {
         if (!key_black(k) && p < 4u)
             rec_key(p);
-    } else if (l == LAYER_PERF) {                       /* (Skiff) the white keys: the list's A..P or (KEYS SCENE) the */
-        if (!key_black(k) && p < BANK_SLOTS && perf_scenes())   /* scenes, SAVE held: stored (bank.c); the black */
-            scene_key(p, (fm1_in.buttons >> panel.btn[B_SAVE]) & 1u);   /* keys 1..6 the tracks' MUTEs, staged */
-        else if (!key_black(k) && p < BANK_SLOTS)
-            perf_slot_key(k, p);                        /* ((2.0) the black keys: mute_keys) */
+    } else if (l == LAYER_PERF) {                       /* (Skiff) the white keys: the scenes, SAVE held: stored */
+        if (!key_black(k) && p < BANK_SLOTS)            /* (bank.c); the black keys 1..6 the tracks' MUTEs (mute_keys) */
+            scene_key(p, (fm1_in.buttons >> panel.btn[B_SAVE]) & 1u);
+    } else if (l == LAYER_VAR) {
+        if (!key_black(k) && p < NENT)
+            var_key(p);
     } else if (l == LAYER_SEQ) {
         if (!key_black(k))
             tools_key(p);
@@ -666,6 +710,11 @@ static void layer_knob(uint32_t k, int32_t s)
         throw_turn(song.sel, k, accel(EN_K1 + k, s, d->max - d->min));
         ui.hot_col = (uint8_t)k;
         ui.hot_t = 40;
+    } else if (l == LAYER_VAR) {                        /* (Skipp) KNOB 3 left: the PLAY ORDER's last place off; 4: LAUNCH */
+        if (k == 2u && s < 0)
+            ord_drop(song.sel);
+        else if (k == 3u)
+            launch_turn(s);
     } else if (l == LAYER_REC) {                        /* CLICK, COUNT-IN, LEVEL, (Skiff) FEEL */
         if (k < 3u)
             rec_set(k, (uint32_t)clamp((int32_t)rp_get(RL_F[k]) + s, 0, 2));
@@ -838,10 +887,10 @@ static uint32_t layer_leds(uint32_t *br)
         } else if (l == LAYER_PERF && b && p < NTRK) {  /* (Skiff) a track sounding lit; a muted one, a staged one */
             on = !trk[p].p[P_MUTE] && !mute_arm[p] && !trk_cut(p);   /* breathe ((2.0) a hold cutting too) */
             can = 1;
-        } else if (l == LAYER_PERF && !b && p < BANK_SLOTS && perf_scenes()) {   /* (Skiff) the scene recalled or */
+        } else if (l == LAYER_PERF && !b && p < BANK_SLOTS) {   /* (Skiff) the scene recalled or */
             on = p == scene_now();                      /* stored last lit, the other kept ones breathe */
             can = scene_used(p);
-        } else if (l == LAYER_PERF && !b && p < BANK_SLOTS) {   /* (Skiff) the slot playing and the one staged lit, */
+        } else if (l == LAYER_VAR && !b && p < BANK_SLOTS) {   /* (Skiff) the slot playing and the one staged lit, */
             on = p == bank_cur(song.sel) || p == bank_next(song.sel);   /* the other kept ones breathe */
             can = ent_on(song.sel, p);                   /* ((#28) a REST too: the track drops out) */
         } else if (l == LAYER_REC && !b && p < 4u) {    /* a setting on (LEVEL: the click on) lit, the rest breathe; */
@@ -1040,105 +1089,87 @@ static void layer_scl(void)                             /* KNOB 2's scales, 4 x 
         cv_text_in(x, y + CAP_IN(S, 25), LC_W, &AF_S, TP[P_SCALE].names[i], ink, fill);
     }
 }
-/* (Skiff) PERFORM, as the chosen mockup draws it (design/mock.py, B perform): a row per track, its number in its
- * colour, its list's 16 entries A..P across as the white keys run (F3 = A .. G5 = P): one naming a pattern its letter,
- * an empty one a dot, the one the track is on a tile of the track's colour (DIM: muted), the one staged to come in
- * that tile's outline (it wins where both: the new one is the news); at the row's end M
- * (REC) while muted, outlined while a MUTE is staged to turn (bank.c mute_switch: the M's colour says how it is now).
- * The selected track's row (the keys' and knobs' track) a band of its colour, everything on it INK, as on HOME. Under
- * the tracks SCN and the 16 scenes in the keys' order: a kept one its number in a box (TEXT while KEYS SCENE puts
- * them on the keys), the one recalled or stored last filled (outlined bright: still to come), an empty one a dot.
- * BLOCKS: on the black ground, as HOME's lanes; FLAT and LINE: on the panel, the band RAISE. (Phase 6) With six tracks
- * the rows of the four shown (ui.c trk_top), the scroll bar at x 238 over them (design/mock_p6.py perform) */
-#define PR_X(p) (17 + 13 * (int32_t)(p))              /* column p's tile, 12 wide (column 16: the MUTE's): x 17 .. 236 */
-#define PR_W 12
-#define PR_SIX (NTRK > 4)                             /* ((Skiff U3, N1) every track and the scenes: 7 rows, 17 px, 19
-                                                       * apart, 13 px tiles; four tracks: 22, 27, 16 as before) */
-#define PR_TH (PR_SIX ? 13 : 16)
-#define PR_H (PR_SIX ? 17 : 22)                       /* a row; the tile in its middle */
-#define PR_Y(r) ((PR_SIX ? 3 : 4) + (PR_SIX ? 19 : 27) * (int32_t)(r))   /* row r (NTRK: the scenes) */
-#define PS_X(p) (28 + 13 * (int32_t)(p))              /* scene p's cell, after SCN: x 28 .. 234 */
-enum { PC_EMPTY, PC_KEPT, PC_ON, PC_NEXT };
-/* the cell at x in the row at y: s its letter (number), in state st; c a tile's fill and a staged one's outline and
- * letter, ink a tile's letter, kc a kept one's letter, dc an empty one's dot, g the ground; u: underlined */
-static void perf_cell(int32_t x, int32_t y, const char *s, uint32_t st, uint16_t c, uint16_t ink, uint16_t kc,
-                      uint16_t dc, uint16_t g, int u)
+/* a white key's tile, x across, s in it: on (c filled), next (its outline), there (RAISE), or not (dim) */
+enum { PC_EMPTY, PC_KEPT, PC_NEXT, PC_ON };
+#define PT_X(i) (4 + 29 * (int32_t)(i))                 /* eight across, 26 px */
+#define PT_W 26
+static void key_tile(int32_t x, int32_t y, int32_t h, const char *s, uint32_t st, uint16_t c)
 {
-    int32_t ty = y + (PR_H - PR_TH) / 2, b[4];
-    uint16_t lc = st == PC_ON ? ink : st == PC_NEXT ? c : kc, on = st == PC_ON ? c : g;
-    if (st == PC_EMPTY) {
-        cv_rect(x + PR_W / 2 - 1, y + PR_H / 2 - 1, 2, 2, dc);
-        return;
+    uint16_t bg = st == PC_ON ? c : st == PC_EMPTY ? T_SURF : T_RAISE;
+    cv_rect(x, y, PT_W, h, bg);
+    if (st == PC_NEXT) {
+        cv_frame(x, y, PT_W, h, c);
+        cv_frame(x + 1, y + 1, PT_W - 2, h - 2, c);
     }
-    if (st == PC_ON)
-        cv_rrect(x, ty, PR_W, PR_TH, 2, c, g);
-    else if (st == PC_NEXT)
-        cv_frame(x, ty, PR_W, PR_TH, c);
-    GFX_HOOK_ALIGN(x, ty, x + PR_W, ty + PR_TH, AL_HV, "perform cell letter centred");
-    cv_text_in(x, ty + CAP_IN(S, PR_TH), PR_W, &AF_S, s, lc, on);
-    if (u) {                                          /* (under the letter's ink, 2 px below its foot) */
-        text_ink(&AF_S, s, b);
-        cv_rect(x + ink_in(&AF_S, s, PR_W) + b[0], ty + PR_TH - 2, b[2] - b[0], 1, lc);
-    }
+    GFX_HOOK_ALIGN(x, y, x + PT_W, y + h, AL_HV, "key tile letter centred");
+    if (s[0])
+        cv_text_in(x, y + CAP_IN(M, h), PT_W, &AF_M, s, st == PC_ON ? T_INK : st == PC_EMPTY ? T_DIM : T_TEXT, bg);
 }
+/* (Skipp) PERFORM: the six tracks as the black keys mute them, 3 across: the number, the variation it is on (> the one
+ * to come), MUTE (outlined: a mute staged to turn; bank.c mute_switch); under them the 16 scenes in the keys' order, the
+ * one recalled or stored last filled (outlined: still to come). Were (Skiff) a row of 16 patterns a track: OCT+'s now */
 static void layer_perf(void)
 {
-    int blocks = 1;                                   /* ponytail: FLAT and LINE retired (U2); U3's six rows redraw this */
-    uint16_t g0 = blocks ? T_BG : T_SURF;
-    uint32_t k, p, pos, now = scene_now(), act = (uint32_t)perf_scenes();
-    if (blocks) {                                     /* (over the panel, as HOME: the rows are on the ground) */
-        cv_rect(0, 0, 240, H_GRAPH + (int32_t)foot_less(), T_BG);
-        cv_bg = T_BG;
-    }
-    for (pos = 0, k = 0; k < NTRK; pos++, k++) {        /* ((Skiff U3, N1) every track) */
-        int32_t y = PR_Y(pos), ty = y + (PR_H - PR_TH) / 2;
-        int band = k == song.sel % NTRK, cb = band && blocks, muted = trk[k].p[P_MUTE] != 0;
-        uint16_t col = T_TRK(k), g = cb ? col : band ? T_RAISE : g0;
-        uint16_t tile = cb ? T_INK : muted ? T_DIM : col;   /* (on the band: the M says it) */
+    uint32_t k, p, now = scene_now();
+    for (k = 0; k < NTRK; k++) {
+        int32_t x = 4 + 78 * (int32_t)(k % 3u), y = 2 + 33 * (int32_t)(k / 3u);
+        int muted = trk[k].p[P_MUTE] != 0, sel = k == song.sel % NTRK;
+        uint16_t col = T_TRK(k), bg = muted ? T_SURF : col, ink = muted ? col : T_INK;
         uint32_t cur = bank_cur(k), nx = bank_next(k);
-        char d[2] = {(char)('1' + k), 0};
-        if (cb)
-            cv_rect(3, y, 234, PR_H, col);
-        else if (band)
-            cv_rrect(3, y, 234, PR_H, 3, T_RAISE, g0);
-        GFX_HOOK_ALIGN(0, y, 0, y + PR_H, AL_V, "perform track number on its row's middle");
-        cv_text_on(6, y + CAP_IN(M, PR_H), &AF_M, d, cb ? T_INK : col, g);
-        for (p = 0; p < BANK_SLOTS; p++) {
-            char s[2] = {(char)('A' + p), 0};
-            uint32_t st = p == nx ? PC_NEXT : p == cur ? PC_ON : ent_on(k, p) ? PC_KEPT : PC_EMPTY;
-            perf_cell(PR_X(p), y, s, st, st == PC_ON ? tile : cb ? T_INK : col, cb ? col : muted ? T_TEXT : T_INK,
-                      cb ? T_INK : T_MID, cb ? ux_mix(col, T_INK, 55) : T_DIM, g, 0);   /* (on DIM: TEXT, the far end
-                                                     * from it in every palette) */
-        }
-        if (muted || mute_arm[k]) {
-            if (mute_arm[k])
-                cv_frame(PR_X(16), ty, PR_W, PR_TH, cb ? T_INK : T_REC);
-            GFX_HOOK_ALIGN(PR_X(16), ty, PR_X(16) + PR_W, ty + PR_TH, AL_HV, "perform cell letter centred");
-            cv_text_in(PR_X(16), ty + CAP_IN(S, PR_TH), PR_W, &AF_S, "M", cb ? T_INK : muted ? T_REC : T_MID, g);
+        char b[8] = {(char)('1' + k), 0}, v[4] = {(char)('A' + (cur < NENT ? cur : 0u)), 0};
+        cv_rect(x, y, 74, 30, bg);
+        if (sel)
+            cv_frame(x, y, 74, 30, T_TEXT);
+        if (mute_arm[k])
+            cv_frame(x + 1, y + 1, 72, 28, T_REC);
+        cv_text_on(x + 6, y + CAP_IN(M, 30), &AF_M, b, ink, bg);
+        if (muted) {
+            cv_text_r(x + 68, y + CAP_IN(S, 30), &AF_S, "MUTE", T_MID, bg);
+        } else {
+            if (nx < NENT && nx != cur) {
+                v[1] = '>';
+                v[2] = (char)('A' + nx);
+            }
+            cv_text_r(x + 68, y + CAP_IN(M, 30), &AF_M, cur < NENT || nx < NENT ? v + (cur >= NENT) : "-", ink, bg);
         }
     }
-    GFX_HOOK_ALIGN(0, PR_Y(NTRK), 0, PR_Y(NTRK) + PR_H, AL_V, "perform SCN on its row's middle");
-    cv_text_on(6, PR_Y(NTRK) + CAP_IN(S, PR_H), &AF_S, "SCN", act ? T_TEXT : T_MID, g0);
-    for (p = 0; p < BANK_SLOTS; p++) {                 /* (the 16 scenes: bank.c SCENES) */
+    for (p = 0; p < BANK_SLOTS; p++) {
         char s[3];
-        uint32_t st = !scene_used(p) ? PC_EMPTY : p != now ? PC_KEPT : stage_pending() ? PC_NEXT : PC_ON;
         fmt_int(s, (int32_t)p + 1);
-        perf_cell(PS_X(p), PR_Y(NTRK), s, st, T_TEXT, T_INK, act ? T_TEXT : T_MID, T_DIM, g0, 0);
-        if (st == PC_KEPT)                             /* (a kept one boxed, as the mockup's: after its number, the
-                                                        * outline over its edge) */
-            cv_frame(PS_X(p), PR_Y(NTRK) + (PR_H - PR_TH) / 2, PR_W, PR_TH, T_DIM);
+        key_tile(PT_X(p % 8u), 70 + 34 * (int32_t)(p / 8u), 31, s,
+                 !scene_used(p) ? PC_EMPTY : p != now ? PC_KEPT : stage_pending() ? PC_NEXT : PC_ON, T_THEME);
     }
 }
-/* what the PERFORM map shows of every track and the scenes (draw_layer: redrawn when it changes) */
+/* (Skipp) VARIATIONS, OCT+ held: the selected track's sixteen in the white keys' order (+ an empty one), the one it is on
+ * filled, the one to come outlined; under them its PLAY ORDER, the place playing filled */
+static void layer_var(void)
+{
+    uint32_t k = song.sel % NTRK, p, n = ord_len(k), cur = bank_cur(k), nx = bank_next(k);
+    uint16_t c = T_TRK(k);
+    for (p = 0; p < NENT; p++) {
+        char s[2] = {(char)(ent_on(k, p) ? 'A' + p : '+'), 0};
+        key_tile(PT_X(p % 8u), 2 + 34 * (int32_t)(p / 8u), 31, s,
+                 p == cur ? PC_ON : p == nx ? PC_NEXT : ent_on(k, p) ? PC_KEPT : PC_EMPTY, c);
+    }
+    cv_text(6, 76, &AF_S, "PLAY ORDER", T_MID);
+    cv_text_r(234, 76, &AF_S, n > 1u ? "ROUND AND ROUND" : "PRESS KEYS IN TURN", T_DIM, T_BG);
+    for (p = 0; p < ORD_N; p++) {
+        char s[2] = {(char)(p < n && n > 1u ? 'A' + lists.ord[k][1u + p] : 0), 0};
+        key_tile(PT_X(p), 94, 31, s, !s[0] ? PC_EMPTY : p == ord_pos[k] && lists.ord[k][1u + p] == cur ? PC_ON : PC_KEPT, c);
+    }
+}
+/* what the PERFORM and VARIATIONS maps show of the tracks and the scenes (draw_layer: redrawn when it changes) */
 static uint32_t perf_sig(void)
 {
     uint32_t k, p, h = 2166136261u, m;
     for (k = 0; k < NTRK; k++) {
         for (m = 0, p = 0; p < BANK_SLOTS; p++)
             m |= (uint32_t)ent_on(k, p) << p;
-        h = (h ^ (bank_cur(k) | bank_next(k) << 8 | (uint32_t)(trk[k].p[P_MUTE] != 0) << 16 | (uint32_t)mute_arm[k] << 17))
-            * 16777619u;
+        h = (h ^ (bank_cur(k) | bank_next(k) << 8 | (uint32_t)(trk[k].p[P_MUTE] != 0) << 16 | (uint32_t)mute_arm[k] << 17 |
+                  (uint32_t)ord_pos[k] << 20)) * 16777619u;
         h = (h ^ m) * 16777619u;
+        for (p = 0; p <= ORD_N; p++)
+            h = (h ^ lists.ord[k][p]) * 16777619u;
     }
     for (m = 0, p = 0; p < BANK_SLOTS; p++)
         m |= (uint32_t)scene_used(p) << p;
@@ -1305,6 +1336,15 @@ static void layer_cards(uint32_t l)
             draw_column(c, c ? TL[c] : d->label, val, "", out ? VR_ACCENT : VR_LIVE, 500 + o * 500 / (r ? r : 1),
                         param_icon(d, TSEL->p[id]));
         }
+    } else if (l == LAYER_VAR) {                        /* (Skipp) NOW NEXT, the PLAY ORDER's places, LAUNCH */
+        uint32_t cur = bank_cur(song.sel), nx = bank_next(song.sel), n = ord_len(song.sel);
+        char s[2] = {(char)('A' + cur), 0};
+        draw_column(0, "PLAYING", cur < NENT ? s : "--", "", cur < NENT ? VR_LIVE : VR_DIM, -1, ICON_NONE);
+        s[0] = (char)('A' + nx);
+        draw_column(1, "NEXT", nx < NENT ? s : "--", "", nx < NENT ? VR_LIVE : VR_DIM, -1, ICON_NONE);
+        fmt_int(val, (int32_t)n);
+        draw_column(2, "ORDER", n > 1u ? val : "OFF", "", n > 1u ? VR_LIVE : VR_DIM, -1, ICON_NONE);
+        draw_column(3, "LAUNCH", LAUNCH_NAME[launch_mode()], "", VR_LIVE, -1, ICON_NONE);
     } else if (l == LAYER_REC) {                        /* CLICK COUNT-IN LEVEL, (Skiff) FEEL */
         for (c = 0; c < 3u; c++) {
             uint32_t v = rp_get(RL_F[c]);
@@ -1349,9 +1389,8 @@ static void draw_layer(void)
         sig += (uint32_t)TSEL->p[P_SCALE] * 31u;
     else if (l == LAYER_REC)
         sig += (uint32_t)ui_rec_prefs * 31u + (uint32_t)rec_clearable() * 5u + song.sel * 977u;
-    else if (l == LAYER_PERF)                           /* (Skiff) */
-        sig += bank_gen() * 31u + launch_mode() * 5u + song.sel * 977u + perf_sig() * 131u +
-               perf_scenes() * 1299709u + (scene_now() + 1u) * 15485863u + (uint32_t)stage_pending() * 32452843u;
+    else if (l == LAYER_PERF || l == LAYER_VAR)         /* (Skiff) */
+        sig += bank_gen() * 31u + launch_mode() * 5u + song.sel * 977u + perf_sig() * 131u + (scene_now() + 1u) * 15485863u + (uint32_t)stage_pending() * 32452843u;
     else if (l == LAYER_SEQ)
         sig += (uint32_t)drum_track(TSEL) * 31u + ui.lane * 5u + (uint32_t)TSEL->p[P_E0] * 131u + song.sel * 977u +
                (eu.on ? 7u + eu.hits * 13u + eu.steps * 1031u + eu.rot * 65537u + (uint32_t)TSEL->p[P_SLEN] * 257u : 0u);
@@ -1365,7 +1404,7 @@ static void draw_layer(void)
                                                       * graph_h: a layer keeps the layout above in MENU > LARGE) */
         cv_bg = T_BG;                                  /* ((Skiff) the cells are the tiles, on the ground, as the
                                                         * mockup's: no panel under them) */
-        cv_oy = l == LAYER_PERF ? 0 : graph_pad();
+        cv_oy = l == LAYER_PERF || l == LAYER_VAR ? 0 : graph_pad();
         if (l == LAYER_FX)
             layer_fx();
         else if (l == LAYER_GLO)
@@ -1378,6 +1417,8 @@ static void draw_layer(void)
             layer_rec();
         else if (l == LAYER_PERF)
             layer_perf();
+        else if (l == LAYER_VAR)
+            layer_var();
         else
             layer_edit();
         cv_oy = 0;
@@ -1390,9 +1431,9 @@ static void draw_layer(void)
         cv_begin(240, foot_h(), T_BG);
         if (rs) {                                       /* ((2.0) FX's macros, a throw out: LET GO .., OCT+: KEEP) */
             ret_hints(rs, foot_line_y());
-        } else if (l == LAYER_PERF) {                   /* (Skiff) as the B mockup: what the keys do, on the names' */
-            const char *r = perf_scenes() ? "[SAVE] + WHITE: STORE" : "[EDIT] + WHITE: DELETE";   /* line (SCENE: storing) */
-            cv_free_hint(8, foot_line_y(), perf_scenes() ? "WHITE: SCENE" : "WHITE: PLAY, COPY", T_MID, T_BG, 110);
+        } else if (l == LAYER_PERF || l == LAYER_VAR) {   /* (Skiff) as the B mockup: what the keys do, on the names' line */
+            const char *r = l == LAYER_PERF ? "[SAVE] + WHITE: STORE" : "[EDIT] + WHITE: DELETE";
+            cv_free_hint(8, foot_line_y(), l == LAYER_PERF ? "WHITE: SCENE" : "WHITE: PLAY, COPY", T_MID, T_BG, 110);
             cv_free_hint(232 - head_hint_w(r, 120), foot_line_y(), r, T_MID, T_BG, 120);
         } else {
             const khint_t *ft = l == LAYER_FX && perf_latch_on ? FX_LATCH_FOOT
@@ -1405,76 +1446,60 @@ static void draw_layer(void)
     }
 }
 
-/* (Skiff U5, A1; DESIGN.md: every SHIFT combo is on it) HOME held alone (ui.shift): what every control does on this
- * page, 4 rows of 3 cells under the page's cards, drawn as the layer maps (design/mock_u5.py): this page's own jobs
- * TEXT, the ones the same everywhere MID, SHIFT's combos lit; the footer: LET GO: MENU and the page */
+/* (Skiff U5, A1; DESIGN.md: every SHIFT combo is on it) OCT- (SHIFT) held alone (ui.shift): what goes with it on
+ * this page, 3 rows of 3 cells under the page's cards ((Skipp) its button map): SHIFT's combos lit, then what else is
+ * near; the footer: the page */
 typedef struct {
     const char *key, *job;
     uint8_t kind;                                    /* 0 everywhere, 1 this page's, 2 a SHIFT combo */
 } smap_t;
 static void shift_map(smap_t *m)
 {
-    uint32_t g = ui.home ? GR_NONE : cur_page()->graph, sel = !ui.home && (step_page(g) || g == GR_FEEL),
-             drum = drum_track(TSEL);
-    static const char SND[] = "SOUND";              /* (PRESETS' job on most pages: not this page's own) */
-    const sheet_t *sh = sheet_of(g);
-    const char *pj = ui.home || g == GR_BROWSE ? SND : sel ? "STEP" : g == GR_STEPS ? "DIR" : g == GR_DELAY || g == GR_FXDLY ? "MODE" :
-                     g == GR_INS ? "MIX" :            /* ((2.5) INSERT 2's page before) */
-                     g == GR_USER || g == GR_SLOTS ? "SLOT" : g == GR_BANK ? "PATTERN" : g == GR_EVENTS ? "ROW" :
-                     g == GR_SONG ? "PICK" : sh ? sh->pj : g == GR_SLICES ? "SLICE" : SND;
-    static const smap_t ALL[9] = {{"BUTTONS", "PAGES", 0}, {"HOLD ONE", "ITS LAYER", 0}, {"HOLD SAVE", "UNDO", 0},
-                                  {"+ SAVE", "TAKE", 2}, {"+ REC", "REC SET", 2}, {"+ BUTTON", "LOCK", 2},
-                                  {"+ PRESETS", "RANGE", 2}, {"+ OCT-", "COPY", 2}, {"+ OCT+", "PASTE", 2}};   /* ((2.0)
-                                                     * NOTES, FEEL: the selection's, ui_input.c sel_shift, sel_copy) */
-    uint32_t i;
-    m[0] = (smap_t){"PRESETS", pj, (uint8_t)(pj != SND)};
-    if (!(ui_prefs & PREF_BPM_LOCK) && !sh)
-        m[1] = (smap_t){"SELECT", "TEMPO", 1};
-    else if (ui.home)
-        m[1] = (smap_t){"GLO + SELECT", "TEMPO", 0};
-    else
-        m[1] = (smap_t){"SELECT", sh ? "ROWS" : "PAGE", (uint8_t)(sh != 0)};
-    m[2] = (smap_t){"ALGO", "TRACK", 0};
-    m[3] = (smap_t){"KEYS", drum ? "DRUMS" : "NOTES", 0};
-    m[4] = !ui.home && act_cols() ? (smap_t){"OCT+", "DO IT", 1} : (smap_t){"OCT- +", "OCTAVE", 0};
-    m[5] = (smap_t){"PLAY", song.playing ? "STOP" : "START", 0};   /* (what it would do now) */
-    if (step_page(g) && !drum) {                     /* ((2.0) NOTES: the keys pick, with REC write) */
-        m[3] = (smap_t){"KEYS", "PICK", 1};
-        m[4] = (smap_t){"KEYS + REC", "WRITE", 1};
-        m[5] = (smap_t){"EDIT + REC", "CLEAR", 1};
-    } else if (step_page(g)) {                       /* (the grid: the keys its steps) */
-        m[3] = (smap_t){"KEYS", "STEPS", 1};
-        m[4] = (smap_t){"EDIT + REC", "CLEAR", 1};
+    uint32_t g = ui.home ? GR_NONE : cur_page()->graph, sel = !ui.home && (step_page(g) || g == GR_FEEL), n = 0;
+    if (sel) {                                       /* NOTES, FEEL: the selection's ((2.0) ui_input.c sel_shift, sel_copy) */
+        if (g == GR_ROLL && !grid_page(TSEL, g)) {   /* (how far START and LENGTH go a detent: move_turn) */
+            m[n++] = (smap_t){"KNOB 2", "START BY", 2};
+            m[n++] = (smap_t){"KNOB 3", "LEN BY", 2};
+        }
+        m[n++] = (smap_t){"PRESETS", "RANGE", 2};
+        m[n++] = (smap_t){"ENV", "COPY", 2};
+        m[n++] = (smap_t){"LFO", "PASTE", 2};
     }
-    for (i = 0; i < 6u; i++)
-        m[6 + i] = ALL[i < 3u && sel ? 6u + i : i];
-    if (g == GR_ROLL && !grid_page(TSEL, g))         /* (Skipp) how far START and LENGTH go a detent (move_turn) */
-        m[10] = (smap_t){"+ KNOB 2 3", "MOVE BY", 2};
-    if (sel)                                         /* ((2.0) there SHIFT + EDIT deletes, ui_input.c sel_delete) */
-        m[11] = (smap_t){"+ EDIT", "DELETE", 2};
-    if (g == GR_SONG) {                              /* ((2.5) SONG: + PLAY the song from the entry, + EDIT empties it) */
-        m[6] = (smap_t){"+ OCT+", "NEW COPY", 2};
-        m[11] = (smap_t){"+ EDIT", "DELETE", 2};
+    if (sel || g == GR_SONG)
+        m[n++] = (smap_t){"EDIT", "DELETE", 2};
+    m[n++] = (smap_t){"SAVE", "TAKE", 2};
+#if FELUCCA_SAMPLER
+    if (ui.home && TSEL->eng_req == ENGI_SAMPLE && !transport_busy()) {   /* (ui_sample_record.c) */
+        m[n++] = (smap_t){"REC", "SAMPLE", 2};
+        m[n++] = (smap_t){"EDIT", "TRIM", 2};
+    } else
+#endif
+        m[n++] = (smap_t){"REC", "REC SET", 2};
+    m[n++] = (smap_t){"BUTTON", "LOCK", 2};
+    if (n < 7u) {                                    /* (room: what is held on its own) */
+        m[n++] = (smap_t){"HOLD OCT+", "VARIATION", 0};
+        m[n++] = (smap_t){"HOLD HOME", "SETTINGS", 0};
+        m[n++] = (smap_t){"HOLD SAVE", "UNDO", 0};
     }
+    while (n < 9u)
+        m[n++] = (smap_t){"", "", 0};
 #if BOARD_SMK37
-    {   /* (SMK-37 Pro, SMK37_UX.md question 10) the controls by the SMK's printed names: K2 SELECT, K3 ALGORITHM, K4
-         * PRESETS, PARA EDIT, BT SAVE, SEQ REC REC, KNOB BANK SHIFT. PLAY stays PLAY: the SMK prints a play sign there,
-         * which the screen's fonts don't have */
-        static const char *const FM[] = {"PRESETS", "SELECT", "GLO + SELECT", "ALGO", "EDIT + REC", "HOLD SAVE",
-                                         "+ SAVE", "+ REC", "KEYS + REC", "+ PRESETS", "+ EDIT"};
-        static const char *const SMK[] = {"K4", "K2", "GLOBE + K2", "K3", "PARA + SEQ REC", "HOLD BT",
-                                          "+ BT", "+ SEQ REC", "KEYS + SEQ REC", "+ K4", "+ PARA"};
-        uint32_t j;
-        for (i = 0; i < 12u; i++)
+    {   /* (SMK-37 Pro) the controls by the SMK's printed names: K4 PRESETS, PARA EDIT, BT SAVE, SEQ REC REC */
+        static const char *const FM[] = {"PRESETS", "EDIT", "SAVE", "REC", "HOLD SAVE"};
+        static const char *const SMK[] = {"K4", "PARA", "BT", "SEQ REC", "HOLD BT"};
+        uint32_t i, j;
+        for (i = 0; i < 9u; i++)
             for (j = 0; j < NELEM(FM); j++)
-                if (str_eq(m[i].key, FM[j]))
+                if (str_eq(m[i].key, FM[j])) {
                     m[i].key = SMK[j];
+                    break;
+                }
     }
 #endif
 }
 static void draw_shift(void)
 {
-    smap_t m[12];
+    smap_t m[9];
     char ti[20];
     uint32_t i, sig = 0x5A1F7u + ui.page * 7919u + ui.home * 31u + song.sel * 977u + ux.gen * 13u + ui_prefs * 3u + song.playing * 104729u;
     if (!ui.force && sig == ui.layer_sig)
@@ -1483,21 +1508,18 @@ static void draw_shift(void)
     shift_map(m);
     cv_begin(240, H_GRAPH + foot_less(), T_BG);
     cv_bg = T_BG;
-    for (i = 0; i < 12u; i++) {
-        int32_t x = 4 + 78 * (int32_t)(i % 3u), y = 2 + 34 * (int32_t)(i / 3u);
+    for (i = 0; i < 9u; i++) {
+        int32_t x = 4 + 78 * (int32_t)(i % 3u), y = 4 + 44 * (int32_t)(i / 3u);
         uint16_t bg = m[i].kind == 2u ? T_TEXT : T_SURF;
-        cv_rect(x, y, 74, 31, bg);
-        cv_text_on(x + 5, y + 12 - AF_S.asc, &AF_S, m[i].key, m[i].kind == 2u ? T_INK : T_MID, bg);
-        cv_text_fit(x + 5, y + 27 - AF_M.asc, &AF_M, m[i].job, m[i].kind == 2u ? T_INK : m[i].kind ? T_TEXT : T_MID, bg, 66);
+        if (!m[i].key[0])
+            continue;
+        cv_rect(x, y, 74, 40, bg);
+        cv_text_on(x + 5, y + 16 - AF_S.asc, &AF_S, m[i].key, m[i].kind == 2u ? T_INK : T_MID, bg);
+        cv_text_fit(x + 5, y + 33 - AF_M.asc, &AF_M, m[i].job, m[i].kind == 2u ? T_INK : m[i].kind ? T_TEXT : T_MID, bg, 66);
     }
     cv_blit(0, Y_GRAPH);
     cv_begin(240, foot_h(), T_BG);
-#if BOARD_SMK37
-    if (!((fm1_in.buttons >> panel.btn[B_HOME]) & 1u))   /* (KNOB BANK's SHIFT: let go, nothing) */
-        cv_free_hint(8, foot_line_y(), "SHIFT", T_MID, T_BG, 110);
-    else
-#endif
-    cv_free_hint(8, foot_line_y(), "LET GO: MENU", T_MID, T_BG, 110);
+    cv_free_hint(8, foot_line_y(), "WITH " SHIFT_BTN " HELD", T_MID, T_BG, 130);
     if (ui.home)
         str_cpy(ti, "HOME", sizeof ti);
     else

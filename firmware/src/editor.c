@@ -597,7 +597,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
                                                          * not bit 0, so an editor before 2.7 offers it no Screen tab) */
 #endif
         };
-        ed_str("FELUCCA " FELUCCA_VERSION, 24);
+        ed_str("FELUCCA Skipp " FELUCCA_VERSION, 24);   /* (the editor knows Skipp by its name there) */
         ed_b(NENGINES);
         ed_b(P_COUNT > 127u ? 127u : P_COUNT);            /* ((1.3) more: INFO 49 01) */
         ed_b(G_COUNT);

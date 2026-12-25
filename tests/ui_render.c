@@ -790,7 +790,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_COUNTIN, S_COUNTIN2, S_MENU_AUDIO, S_HEAD_PLAY_REC, S_HEAD_REC_OTHER, S_HEAD_BPM_TURN, S_HEAD_BPM_LOCK,
        S_HEAD_BPM_LOCKED, S_HEAD_GLO_TURN, S_HEAD_DOWNBEAT, S_HEAD_BEAT_2, S_HEAD_PROJECT,
        S_TAKE_BOX, S_TAKE_PARTIAL, S_CONFIRM_INIT, S_UNDO_BOX, S_CHANCE_FLAM,
-       S_PLAY_DIR, S_POOL, S_CONFIRM_POOL, S_PERF_LAYER, S_DUCK, S_DUCK_OFF, S_PLAY_GATE, S_PERF_SCENES, S_TILES, S_TILES_BAR2, S_TILES_DRUM,
+       S_PLAY_DIR, S_POOL, S_CONFIRM_POOL, S_PERF_LAYER, S_VAR_LAYER, S_DUCK, S_DUCK_OFF, S_PLAY_GATE, S_PERF_SCENES, S_TILES, S_TILES_BAR2, S_TILES_DRUM,
        S_SONG, S_SONG_PLAYING, S_SONG_COPY, S_SONG_CLEAR, S_CONFIRM_ENTRY, S_CONFIRM_ENTRY_LAST, S_STEP_MARK,
        S_SIX_HOME, S_SIX_SONG, S_SIX_PERF, S_SIX_MIXER, S_SIX_GLO, S_SIX_FX,                  /* (Skiff phase 6) */
        S_SIX_EDIT, S_SIX_EDIT_SAID,
@@ -834,7 +834,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "countin", "countin_2bars", "menu_audio", "head_play_rec", "head_rec_other", "head_bpm_turn", "head_bpm_lock",
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2", "head_project",
     "take_box", "take_partial", "confirm_init", "undo_box", "chance_flam", "play_dir", "pool",
-    "confirm_pool", "layer_perform", "fx_duck", "fx_duck_off", "play_gate", "layer_perform_scenes",
+    "confirm_pool", "layer_perform", "layer_variations", "fx_duck", "fx_duck_off", "play_gate", "layer_perform_scenes",
     "step_tiles", "step_tiles_bar2", "step_tiles_drum",
     "song", "song_playing", "song_copy", "song_clear", "confirm_entry", "confirm_entry_last", "step_mark",
     "six_home", "six_song", "six_perform", "six_mixer", "six_glo", "six_fx", "six_edit", "six_edit_said",
@@ -1224,7 +1224,7 @@ static void setup(int s)
         else ui.home = 1;
         ui.shift = 1;
         break;
-    case S_HINT_FREE: go_home(); ui_message("HOME + SAVE: FREE TAKE"); ui.msg_t = 130; break;   /* ((2.5) once, free_hint) */
+    case S_HINT_FREE: go_home(); ui_message("OCT- + SAVE: FREE TAKE"); ui.msg_t = 130; break;   /* ((2.5) once, free_hint) */
     case S_VOICE: go_title("VOICE"); break;
     case S_GLOBAL: go_title("GLOBAL"); break;
     case S_CHORUS: go_title("CHORUS"); break;   /* ((U3, N4) GLO's; SYSTEM gone, R2) */
@@ -1593,12 +1593,13 @@ static void setup(int s)
         ent_go(0, 0); scene_store(0);
         trk[3].p[P_MUTE] = 1; scene_store(4);
         ent_go(0, 2); scene_store(2);
-        ui_perf_keys = 1; ui_launch = LAUNCH_BAR;
+        ui_launch = LAUNCH_BAR;
         launch_q[0].slot = 0; launch_q[0].armed = 1;
         song.playing = 1;
         go_home(); ui.layer = LAYER_PERF;
         break;
     case S_PERF_LAYER:                              /* (Skiff) PERFORM: A F P kept (P 64 steps), C playing (saved */
+    case S_VAR_LAYER:                               /* (Skipp) VARIATIONS, OCT+ held: the same T1, its PLAY ORDER */
     case S_SIX_PERF:                                /* last), F staged for the next bar. ((phase 6) six_perform: the */
         song.playing = 0;                           /* last track but one selected, as design/mock_p6.py perform) */
         keep_as(0, 0); keep_as(0, 5);
@@ -1624,6 +1625,12 @@ static void setup(int s)
         }
         song.playing = 1;
         go_home(); ui.layer = LAYER_PERF;
+        if (s == S_VAR_LAYER) {
+            static const uint8_t o[6] = {5, 0, 2, 2, 5, 15};
+            memcpy(lists.ord[0], o, sizeof o);
+            ord_pos[0] = 2;
+            ui.layer = LAYER_VAR;
+        }
         break;
     case S_PLAY_GATE:                               /* (Skiff) notes on 1 3 5 7, 3 its own GATE 25 % ((2.0) NOTES' LENGTH
                                                      * turned; a lock) */

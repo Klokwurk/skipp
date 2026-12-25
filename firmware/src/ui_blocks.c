@@ -112,7 +112,7 @@ static void draw_head_blocks(void)
     else
         id = song.playing ? ICON_X_PLAY : ICON_X_STOP, ic = song.playing ? T_THEME : T_MID;
     sig = str_hash(str_hash(id * 31u + ic, pos), b) + (ui.msg_t ? str_hash(7u, ui.msg) : ui.layer * 7919u +
-          (uint32_t)layer_locked() * 3u + (ui.layer == LAYER_PERF ? launch_mode() * 131u : 0u)) + (ui.bpm_t != 0) * 31u +
+          (uint32_t)layer_locked() * 3u + (ui.layer >= LAYER_PERF ? launch_mode() * 131u : 0u)) + (ui.bpm_t != 0) * 31u +
           (uint32_t)(song.octave + 8) * 11u +
           (uint32_t)batt_shown() * 7777u + 0xB10C5u +
           str_hash(9u + (uint32_t)ui.home, head_title(pn)) +   /* (the title) */
@@ -138,6 +138,9 @@ static void draw_head_blocks(void)
         if (ui.layer == LAYER_PERF) {                  /* in (LAUNCH); locked: the lock before it */
             str_cpy(h, "PERFORM ", sizeof h);
             str_cpy(h + 8, LAUNCH_NAME[launch_mode()], sizeof h - 8u);
+        } else if (ui.layer == LAYER_VAR) {            /* (Skipp) whose they are */
+            str_cpy(h, "T1 VARIATIONS", sizeof h);
+            h[1] = (char)('1' + song.sel % NTRK);
         } else {
             kc_words(h, sizeof h, layer_head(), 0);
             if (layer_locked() && ui.layer != LAYER_FX) {   /* ((Skiff U2) locked: says so, as FX LATCH does; its

@@ -778,9 +778,9 @@ static void draw_foot(void)
 #else
             cv_free_hint(8, ly,
 #if FELUCCA_SAMPLER
-                TSEL->eng_req == ENGI_SAMPLE && !transport_busy() ? "HOME+OCT+ SAMPLE" :
+                TSEL->eng_req == ENGI_SAMPLE && !transport_busy() ? "HOLD OCT-, REC: SAMPLE" :
 #endif
-                "HOLD [HOME] MORE", T_MID, T_BG, 160);
+                "HOLD OCT-: MORE   OCT+: VARIATIONS", T_MID, T_BG, 226);
 #endif
         if ((home_lanes() && !ui_hints_off) || hints) {   /* (an action page's or a grid's hints: the title) */
             if (pi != ICON_NONE) {
