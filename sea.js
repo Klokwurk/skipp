@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The sea of Skipp's HOME screen (firmware/src/ui_skipp.c): a half-set sun, and six waves, one a track, from track 6 at
-// the horizon to track 1 in front. Any <canvas class="sea" data-px="4"> gets one; data-px is the size of a pixel,
+// the horizon to track 1 in front. Any <canvas class="sea" data-px="4"> gets one; data-px is the size of a pixel (data-px-phone in a narrow window),
 // data-base the address of this folder. SKIPPER: the figure, close up at the left (a PNG at 1x), or none.
 (() => {
   "use strict";
-  const SKIPPER = "";
+  const SKIPPER = "skipper.png";
   const TRACKS = ["#ff7a59", "#2dd4bf", "#facc50", "#60b0ff", "#e88cdc", "#b2e86e"];       // 1 .. 6
   const SKY = "#082431", SEA = "#031a26", ACC = "#ffba4a", FOAM = "#f6faf6";
   const LEVEL = [0.70, 0.48, 0.31, 0.18, 0.09, 0.02], BODY = [0.52, 0.47, 0.42, 0.36, 0.31, 0.26];
@@ -18,13 +18,13 @@
     const figure = SKIPPER ? image(base + SKIPPER) : null;
     let W = 0, H = 0, seen = true, last = 0;
     const size = () => {
-      const px = innerWidth < 700 ? Math.max(2, (+cv.dataset.px || 4) - 1) : +cv.dataset.px || 4;
+      const px = +(innerWidth < 700 && cv.dataset.pxPhone || cv.dataset.px || 4);
       W = cv.width = Math.max(80, Math.ceil(cv.clientWidth / px));
       H = cv.height = Math.max(40, Math.ceil(cv.clientHeight / px));
     };
     const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
     function draw(t) {
-      const hz = Math.round(H * 0.4), sx = Math.round(W * 0.72), r = Math.max(8, Math.round(H * 0.15));
+      const hz = Math.round(H * 0.4), sx = Math.round(W * 0.78), r = Math.max(8, Math.round(H * 0.15));
       rect(SKY, 0, 0, W, hz);
       for (let i = 0; i < 4; i++) rect(mix(SKY, TRACKS[0], 0.06 * (i + 1)), 0, hz - (4 - i) * Math.round(H * 0.045), W, Math.round(H * 0.045) + 1);
       for (let i = 0, n = W >> 4; i < n; i++) {                                              // the stars, always the same ones
@@ -53,7 +53,7 @@
           if (s > 0.86 && k < 4) rect(FOAM, x, y - 1, 1, 1);
         }
       }
-      if (figure && figure.complete && figure.naturalWidth) g.drawImage(figure, Math.round(W * 0.04), H - figure.naturalHeight);
+      if (figure && figure.complete && figure.naturalWidth) g.drawImage(figure, 0, H - figure.naturalHeight);
     }
     const frame = (now) => {
       if (seen && !document.hidden && now - last > 50) { last = now; draw(now / 1000); }
