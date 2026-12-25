@@ -96,6 +96,7 @@ static void draw_head_blocks(void)
     uint32_t s_n = lists.song && song.playing ? song_at(&s_k, &s_at) : 0u;
     int32_t x, lx;
     uint16_t ic;
+    const char *now = play_now();                    /* (Skipp) the note, chord or lane it plays (ui_play.c) */
     int mark = head_mark(mk);                        /* ((Skiff phase 5) SONG ON, the pattern edited) */
     project_cur_name(pn);                            /* (HOME's title) */
     if (song.playing) {                              /* (in time: REV, PING, RAND count up too) */
@@ -115,6 +116,7 @@ static void draw_head_blocks(void)
           (uint32_t)(song.octave + 8) * 11u +
           (uint32_t)batt_shown() * 7777u + 0xB10C5u +
           str_hash(9u + (uint32_t)ui.home, head_title(pn)) +   /* (the title) */
+          (msg ? 0u : str_hash(5u + song.sel, now)) +
           (mark ? str_hash(3u + song.sel, mk) : 0u) + project_mark() * 104729u +
           (s_n ? s_n * 31u + 240u * s_at / s_n * 7919u + s_k : 0u);
     ui.roll_bpm = song.g[G_BPM];                      /* (no rolling digits: none left to finish in another style) */
@@ -175,12 +177,22 @@ static void draw_head_blocks(void)
         char h[16];                                     /* the octave or the song row before it while they matter */
         draw_battery(HEAD_BAT_X);
         str_cpy(h, head_title(pn), sizeof h);   /* ((U5) SHIFT's map) */
+        if (now[0]) {                                   /* (Skipp) what the track plays, always at the same place; the */
+            const aafont_t *f = &AF_M;                  /* title, then the rest, only where they still fit */
+            lx = lx + 12 > HB_MSG_X ? lx + 12 : HB_MSG_X;
+            if (lx + text_w(f, now) > r)
+                f = &AF_S;
+            GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
+            lx = cv_text(lx, f == &AF_M ? HEAD_MY : HEAD_SY, f, now, T_TRK(song.sel));
+            if (r - text_w(&AF_S, h) < lx + 8)
+                h[0] = 0;
+        }
         x = r;
         if (h[0]) {
             GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
             x = cv_text_r(r, HEAD_SY, &AF_S, h, T_MID, T_BG) - 8;
         }
-        if ((id = project_mark()) != 0u) {            /* ((Skiff U3, A2) the project: its letter in a box before the
+        if ((id = project_mark()) != 0u && (!now[0] || x - 14 >= lx + 8)) {            /* ((Skiff U3, A2) the project: its letter in a box before the
                                                         * title, a dot on its corner while it changed since saved or
                                                         * loaded) */
             char pl[2] = {(char)(id & 0xFFu), 0};

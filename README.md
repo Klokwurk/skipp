@@ -14,6 +14,7 @@ Skipp 4 has run on one FM-1 so far. Install it at your own risk; the installer s
 - **Finer notes:** choose how far a click moves a note's start and length, from 1/64 of a step to a bar.
 - **Sampling over USB** from a phone or computer (after [skiff-hybrid](https://github.com/voxelobj/skiff-hybrid)), and WAV files from a FAT32 thumb drive.
 - **START and END** for a sample, per track, while the pattern runs.
+- **What you play, at the top of the screen:** the selected track's note or chord by name, a drum's lane, a slice or a pad.
 - The BREAK and FUNK loops moved out of the firmware to `assets/breaks/`.
 - Fixes by rpekarsky and Skiff pull request 178.
 

@@ -258,6 +258,7 @@ static uint32_t span_face(uint32_t c, const card_span_t *sp, uint32_t (*face)(co
     }
     return got[c];
 }
+#include "ui_play.c"                                   /* (Skipp) what the selected track plays: the header's */
 #include "ui_blocks.c"                                 /* Skiff: STYLE BLOCKS' header and card (draw_head_blocks, draw_column_blocks) */
 
 static void draw_head(void) { draw_head_blocks(); }   /* (U2: BLOCKS, the only look: ui_blocks.c) */

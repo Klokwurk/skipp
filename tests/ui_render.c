@@ -651,6 +651,8 @@ static void state(void)                          /* a playing song with steps on
 {
     uint32_t i;
     ui_power_on();
+    memset(&play, 0, sizeof play);                /* (Skipp: the header's note of the scene before; its voices) */
+    for (i = 0; i < NTRK * NVOICE; i++) trk[i / NVOICE].v[i % NVOICE].gate = trk[i / NVOICE].v[i % NVOICE].active = 0;
     if (large_on) ui_prefs |= PREF_LARGE;
     song.playing = 1;
     song.g[G_BPM] = 124;
@@ -816,7 +818,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
        S_KIT_TOO,                                                                             /* (2.8, #172) */
-       S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -851,7 +853,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "kit_too", "notes_part", "sample_part", "variations", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "kit_too", "notes_part", "sample_part", "variations", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1260,6 +1262,21 @@ static void setup(int s)
         (void)len64_set(TSEL, 4, 0, 16, 0);
         (void)len64_set(TSEL, 8, 0, 224, 0);
         ui.hot_col = 2; ui.hot_t = 30; ui.msg_t = 0;
+        break;
+    }
+    case S_PLAY_CHORD: case S_PLAY_LANES: case S_PLAY_PAGE: case S_PLAY_WIDE: {   /* (Skipp) the header says what the */
+        static const uint8_t N[4][4] = {{60, 63, 67, 70}, {36, 42, 0, 0}, {61, 0, 0, 0}, {63, 67, 72, 80}};   /* track */
+        uint32_t i, k = s - S_PLAY_CHORD;                                         /* plays: Cm7; KICK +1; C#4; G#maj7/D# */
+        if (s == S_PLAY_LANES) eng(ENGI_DRUM);
+        if (s == S_PLAY_PAGE || s == S_PLAY_WIDE) go_title("ENV"); else ui.home = 1;
+        ui.home_scope = s == S_PLAY_CHORD;
+        song.playing = 1;
+        if (s == S_PLAY_WIDE) song.octave = 2;
+        for (i = 0; i < 4u && N[k][i]; i++) {
+            voice_t *v = &TSEL->v[i];
+            v->active = v->gate = v->stage = 1; v->note = N[k][i]; v->age = 200u + i;
+        }
+        TSEL->peak = 20000; ui.msg_t = 0;
         break;
     }
     case S_VARIATIONS:                              /* .. VARIATIONS, no song on: SWITCH; an empty one picked */

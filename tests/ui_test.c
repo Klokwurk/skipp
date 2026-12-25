@@ -10389,6 +10389,77 @@ static int test_cpu_boot_byte(void)
     return bad;
 }
 
+/* (Skipp) the header's note, chord or lane (ui_play.c), from the voices the real note input starts */
+static int play_is(const char *want)
+{
+    const char *got;
+    events_block(CTL);
+    got = play_now();
+    if (!str_eq(got, want))
+        printf("    play_now \"%s\", not \"%s\"\n", got, want);
+    return str_eq(got, want);
+}
+static int test_play_now(void)
+{
+    static const struct { uint8_t n[5]; const char *s; } C[] = {
+        {{60}, "C4"}, {{61}, "C#4"}, {{21}, "A0"}, {{60, 72}, "C4"}, {{60, 67}, "C G"}, {{60, 61}, "C C#"},
+        {{60, 64, 67}, "C"}, {{60, 63, 67}, "Cm"}, {{64, 67, 72}, "C/E"}, {{60, 63, 67, 70}, "Cm7"},
+        {{57, 60, 64, 67}, "Am7"}, {{60, 64, 67, 69}, "C6"}, {{60, 65, 67}, "Csus4"}, {{60, 62, 67}, "Csus2"},
+        {{60, 64, 68}, "Caug"}, {{59, 62, 65, 69}, "Bm7b5"}, {{60, 63, 66, 69}, "Cdim7"}, {{55, 59, 65}, "G7"},
+        {{60, 64, 67, 71}, "Cmaj7"}, {{60, 61, 62}, "C C# D"}, {{60, 61, 62, 63, 64}, "C C# D D#"},
+        {{63, 67, 72, 80}, "G#maj7/D#"}};
+    uint32_t i, j;
+    int bad = 0, ok = 1;
+    int32_t w = 0;
+    ui_power_on();
+    sel_set(0);
+    trk[0].p[P_VOICE] = V_POLY;
+    song.g[G_ROUTE] = 1;
+    memset(&play, 0, sizeof play);
+    for (i = 0; i < NVOICE; i++) memset(&trk[0].v[i], 0, sizeof trk[0].v[i]);
+    bad += check("PLAY: nothing before the first note", play_is(""));
+    for (i = 0; i < NELEM(C); i++) {
+        for (j = 0; j < 5u && C[i].n[j]; j++) midi_event(0x90, 0, C[i].n[j], 100);
+        ok &= play_is(C[i].s);
+        if (C[i].n[1]) {                               /* the keys come up one by one: the name stays */
+            midi_event(0x80, 0, C[i].n[0], 0);
+            ok &= play_is(C[i].s);
+        }
+        for (j = 0; j < 5u && C[i].n[j]; j++) midi_event(0x80, 0, C[i].n[j], 0);
+        ok &= play_is(C[i].s);
+        w = text_w(&AF_S, C[i].s) > w ? text_w(&AF_S, C[i].s) : w;
+    }
+    bad += check("PLAY: notes, chords, chords over another bass, notes that are no chord", ok);
+    bad += check("PLAY: the longest name fits the header", w <= HEAD_BAT_X - 4 - (HB_MSG_X + 2));
+    fm1_ms += PLAY_HOLD_MS - 100u;
+    ok = play_is("G#maj7/D#");
+    fm1_ms += 200u;
+    bad += check("PLAY: stays 2 s after the last note, then goes", ok && play_is(""));
+    midi_event(0x90, 0, 60, 100); events_block(CTL); midi_event(0x80, 0, 60, 0);
+    bad += check("PLAY: a note over before the header looked is still said", play_is("C4"));
+    midi_event(0x90, 0, 64, 100); ok = play_is("E4");
+    fm1_ms += 5000u;
+    bad += check("PLAY: a held note stays however long", ok && play_is("E4"));
+    sel_set(1);
+    ok = play_is("");
+    midi_event(0x80, 0, 64, 0); events_block(CTL);
+    sel_set(0);
+    bad += check("PLAY: another track starts from its next note", ok && play_is(""));
+    trk[0].p[P_VOICE] = V_LEGATO;
+    midi_event(0x90, 0, 60, 100); ok = play_is("C4");
+    midi_event(0x90, 0, 72, 100); ok &= play_is("C5");
+    midi_event(0x80, 0, 72, 0); ok &= play_is("C4");
+    midi_event(0x80, 0, 60, 0); events_block(CTL);
+    bad += check("PLAY: LEGATO up an octave and back", ok);
+    set_engine_of(&trk[0], ENGI_DRUM);
+    trk[0].engine = ENGI_DRUM;                         /* (track_block's, not run here) */
+    midi_event(0x90, 0, 36, 100); ok = play_is("KICK");
+    midi_event(0x90, 0, 42, 100); ok &= play_is("CL HAT");
+    midi_event(0x90, 0, 38, 100); midi_event(0x90, 0, 46, 100); ok &= play_is("SNARE +1");
+    bad += check("PLAY: a kit's lanes, two at once", ok);
+    ui_power_on();
+    return bad;
+}
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10488,6 +10559,7 @@ int main(void)
     bad += test_bughunt_ui();
     bad += test_bughunt_ui2();
     bad += test_piano_roll();
+    bad += test_play_now();
     bad += test_play_leds();
     bad += test_cursor_step_leds();
     bad += test_midi_leds();
