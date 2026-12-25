@@ -81,7 +81,7 @@ static int head_mark_short(char *b)
         }
     return 0;
 }
-/* the title at the header's right: HOME held (its map); (2.5) a FREE TAKE's picker; HOME: the project's name (pn); the page's */
+/* the title at the header's right: SHIFT held (its map); (2.5) a FREE TAKE's picker; HOME: the project's name (pn); the page's */
 static const char *head_title(const char *pn)
 {
     return ui.shift ? SHIFT_BTN " HELD" : fr.on ? "FREE TAKE" : ui.home ? pn : page_head();

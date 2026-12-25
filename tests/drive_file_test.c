@@ -43,7 +43,7 @@ static void files_open(void)
     TSEL->p[P_E0] = (int16_t)SMP_NSETS;
     frames(320);
     go_home(); frame();
-    chord(B_HOME, B_OCTUP);
+    chord(B_OCTDN, B_REC);
 }
 static int find(const char *s)                          /* the cursor onto the row of that name, by the knob */
 {

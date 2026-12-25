@@ -344,7 +344,7 @@ static struct {
     uint8_t act2;                /* (Skiff U2) the picked card's second action: USER's KNOB 3 NAME (not ERASE) */
     uint8_t ev_del;              /* (Skiff U2) AUTO LIST: VALUE turned past its lowest, DELETE picked */
     uint8_t edge_t;              /* (Skiff U4, F7) SELECT at a family's end: the footer's n/m flashes this many frames */
-    uint8_t shift;               /* (Skiff U5, A1) HOME held alone (SHIFT): its map of the page over the panel (ui_layer.c
+    uint8_t shift;               /* (Skiff U5, A1) SHIFT held alone: its map of the page over the panel (ui_layer.c
                                   * draw_shift) */
     uint8_t ev_top;              /* (Skiff U3, R5) AUTOMATION: the list's top row, the page's own (PLAY, CLEAR) */
     uint32_t save_t0;            /* SAVE press time (btn_hold: held = UNDO) */

@@ -1055,10 +1055,10 @@ static int takes(void)
     seq_start(); seq_tick(t, CTL);
     input_on(t, 65, 100); input_off(t, 65);
     for (i = 0; i < 8u; i++) lock_next(t);
-    btn_down(B_HOME); frame(); frame();
+    btn_down(B_OCTDN); frame(); frame();
     press(B_SAVE);
-    btn_up(B_HOME); frame(); frame();
-    bad += check("takes:   SHIFT (HOME held) + SAVE: the take; no SAVE page, no undo, no menu, HOME stays",
+    btn_up(B_OCTDN); frame(); frame();
+    bad += check("takes:   SHIFT (OCT- held) + SAVE: the take; no SAVE page, no undo, no menu, HOME stays",
                  tk_has(t, 65) && take_said(0) && ui.home && !ui.menu);
     seq_stop();
     return bad;
