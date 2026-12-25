@@ -15,7 +15,7 @@
   manifest.webmanifest, sw.js the site kept for use without a connection (web/site)
   panel.js, fonts/            the panel's drawing and the fonts the Learn page shares, at the paths it has in web/
 
-  web/make_site.py PACKAGE.fwsc 0.N-skipp OUT_DIR [--tested]
+  web/make_site.py PACKAGE.fwsc 0.N OUT_DIR [--tested]
 
 The package must be one made by tools/fm1pkg_make.py (Felucca's own loader, no vendor files), for the FM-1 (FM-1_7xx).
 Without --tested the installer and the front page call this build a test version, and the installer asks for a tick first.
@@ -44,10 +44,10 @@ def product_of(raw):
 
 
 def release(version):
-    """0.8-skipp -> 0.8; a build before 0.8 (2.8-skipp.7) -> 7"""
-    m = re.fullmatch(r"(\d+\.\d+(?:\.\d+)?)-skipp|\d+\.\d+(?:\.\d+)?-skipp\.(\d+)", version)
+    """0.8 -> 0.8; a build before 0.8 (2.8-skipp.7) -> 7"""
+    m = re.fullmatch(r"(\d+\.\d+(?:\.\d+)?)|\d+\.\d+(?:\.\d+)?-skipp\.(\d+)", version)
     if not m:
-        raise SystemExit(f"version {version!r}: expected like 0.8-skipp")
+        raise SystemExit(f"version {version!r}: expected like 0.8")
     return m[1] or m[2]
 
 
