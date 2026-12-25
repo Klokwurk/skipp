@@ -2044,45 +2044,6 @@ static int song_clear_at(uint32_t k, uint32_t e)
     return rc;
 }
 static void song_clear(uint32_t e) { (void)song_clear_at(song.sel % NTRK, e); }
-/* (2.5) SHIFT + PLAY on SONG: the song from the selected track's entry, playing or stopped. Its start in the song
- * (ent_at48) puts each track with a list on the entry its list is on then, its passes made and the step part-way
- * (seq.c seq_locate_at), a track without one that far into its pattern (as an SPP). ponytail: a list shorter than
- * that loops (SONG ONCE's end too); a chain's REPS count per part, as the song's bars (ent_at48) */
-static void song_from(void)
-{
-    uint32_t k = song.sel % NTRK, e = sg.entry % NENT, at = ent_at48(k, e), j, f, s, n, tot;
-    char b[8];
-    song_tag(b, k, e);
-    if (!ent_on(k, e)) {
-        ui_say(b, " EMPTY");
-        return;
-    }
-    if (song.g[G_CLOCK]) {
-        ui_message("CLOCK EXTERNAL");
-        return;
-    }
-    transport_stop_now();
-    for (j = 0; j < NTRK; j++)
-        launch_q[j].armed = 0;
-    bank_poll();                                   /* (a swap made: kept first, as song_rewind) */
-    for (j = 0; j < NTRK; j++) {
-        sl_at[j] = at;
-        if (!(tot = ent_at48(j, NENT)))
-            continue;
-        for (f = 0, s = 0, n = at % tot; n >= s + ent_len48(j, f) * ent_reps(j, f); f++)
-            s += ent_len48(j, f) * ent_reps(j, f);
-        (void)ent_go(j, f);
-        sl_at[j] = n - s;
-    }
-    song_end = 0;
-    fm1_irq_off();
-    sl_pos = at / 12u;
-    sl_on = 1;
-    transport_req = 1;
-    fm1_irq_on();
-    ui_say("FROM ", b);
-}
-
 /* ---- the editor's backup (editor_backup.c): each chunk an object, ids 16..31 ---- */
 /* chunk c, read into bk_buf: *len BK_LEN, 0 when every pattern in it is empty (or never saved) */
 static const uint8_t *bank_chunk(uint32_t c, uint32_t *len)

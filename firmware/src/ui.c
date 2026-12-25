@@ -72,7 +72,6 @@ static void pool_clear_unused(void);
 static void bank_poll(void);                   /* (Skiff) live switching (bank.c, launch.c) */
 static void song_poll(void);                   /* (Skiff phase 5) the song: each track's list in turn (bank.c) */
 static void song_top(void);
-static void song_from(void);                   /* ((2.5) SHIFT + PLAY on SONG: from its entry, bank.c) */
 static int vary(uint32_t k, uint32_t e);         /* (Skipp) a loop's copy into an empty entry (bank.c) */
 static void song_oct(void);                    /* .. SEQ > SONG's OCT+ OCT- and its dialog (bank.c) */
 static void song_back(void);

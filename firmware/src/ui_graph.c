@@ -1252,14 +1252,23 @@ static void graph_sample(uint16_t c)
 {
     uint32_t i;
     const smp_zone_t *z = sample_wave.zone;
+    uint32_t p0 = 0, p1 = z->n;
+    smp_zone_t w;
+    if (cur_page()->graph != GR_SMIX && smp_part(TSEL, sample_wave_zone(TSEL), &w)) {   /* (Skipp) START, END: the rest dim */
+        z = &w;
+        p0 = z->ls;
+        p1 = z->n;
+    }
     cv_rect(PANEL_X0, 48, PANEL_W, 1, T_RAISE);
     for (i = 0; i < SAMPLE_WAVE_COLS; i++) {
         int32_t x = 12 + (int32_t)i * 216 / (SAMPLE_WAVE_COLS - 1u);
+        uint32_t at = i * (sample_wave.zone->n / SAMPLE_WAVE_COLS);
         cv_line(x, 48 - sample_wave.hi[i] * 38 / sample_wave.peak,
-                x, 48 - sample_wave.lo[i] * 38 / sample_wave.peak, c);
+                x, 48 - sample_wave.lo[i] * 38 / sample_wave.peak, at >= p0 && at < p1 ? c : T_DIM);
     }
     if (z->looped && TSEL->p[P_E3]) {
-        int32_t left = 12 + (int32_t)(z->ls * 216u / z->n), right = 12 + (int32_t)(z->le * 216u / z->n);
+        uint32_t n = sample_wave.zone->n;
+        int32_t left = 12 + (int32_t)(z->ls * 216u / n), right = 12 + (int32_t)(z->le * 216u / n);
         cv_line(left, 4, left, 90, T_MID); cv_line(right, 4, right, 90, T_MID);
     }
 }
@@ -2107,7 +2116,8 @@ static void graph_song(void)
             if (rt)
                 cv_rect(x + 3, ty + SG_TH / 2 - 1, SG_W - 6, 2, ink);
             else {
-                pat_num(s, id);
+                s[0] = (char)('A' + p);              /* (Skipp) its letter, as PERFORM has it (the PATTERN card: which) */
+                s[1] = 0;
                 GFX_HOOK_ALIGN(x, ty, x + SG_W, ty + SG_TH, AL_HV, "song entry number centred");
                 cv_text_in(x, ty + CAP_IN(S, SG_TH), SG_W, &AF_S, s, ink, fill);
             }
@@ -2118,7 +2128,7 @@ static void graph_song(void)
                             cb && ux.neon && !in ? ne_ramp(st, 2, (x + 9 + (int32_t)r) * 1000 / (SG_BAND_W - 1)) : gi);
             if (p == nx || cpy)                      /* staged: comes in at its launch point; ((2.0) COPY+'s: TEXT) */
                 cv_frame(x - 1, ty - 1, SG_W + 2, SG_TH + 2, cpy ? T_TEXT : mk);
-            for (r = 0; r + 1u < reps && r < 3u; r++)
+            for (r = 0; lists.song && r + 1u < reps && r < 3u; r++)
                 cv_rect(x + 1 + 3 * (int32_t)r, ty + SG_TH + 1, 2, 1, mk);
         }
     }

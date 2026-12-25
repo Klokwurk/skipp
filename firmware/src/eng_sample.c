@@ -270,6 +270,56 @@ static __attribute__((noinline)) int32_t sample_next(const smp_zone_t *z, voice_
 #endif
 }
 
+/* (Skipp) a part of a user slot's sound: the track's START (E5) and END (E7), shares of the sound; the sound itself is
+ * never touched, so every track and every step (a lock) can play its own part of it. zi's zone as this voice reads it
+ * now into *w: 1, or 0 (the whole sound; a built-in set: no table to start inside it from). The decoder's state at START
+ * is decoded from SLICE's table (eng_slice.c slc_state_at: at most 1/128 of the slot) and kept, two a track: only a new
+ * START, or a third sound in turn, decodes again. LOOP goes round between the two */
+#define SMP_PART_MIN 64u                                /* the shortest part (samples) */
+static uint32_t smp_part_state(uint32_t k, uint32_t off, uint32_t pos);   /* (eng_slice.c) */
+static uint32_t trk_index(const track_t *t);            /* (seq.c) */
+static struct {
+    uint32_t key, st;                                   /* zone, its slot's version, the sample, + 1 (0: none), its state */
+} smp_part_c[NTRK][2];
+static uint8_t smp_part_i[NTRK];                        /* track k's entry to go next (a byte each: two cores) */
+static uint8_t smp_part_gen[SMP_USER_SLOTS];            /* a slot written again: its states with it (slc_user_scan) */
+static __attribute__((noinline)) int smp_part(const track_t *t, uint32_t zi, smp_zone_t *w)
+{
+    const smp_zone_t *z = smp_zone(zi);
+    uint32_t a, b, len, key, j, x, k = trk_index(t) % NTRK, s = (uint32_t)clamp(t->p[P_E5], 0, 127),
+             c = (uint32_t)clamp(-t->p[P_E7], 0, 127);
+    if (!(s | c) || zi < 0x8000u || !z->n)
+        return 0;
+    a = z->looped == SMP_TRIM_ZONE ? z->ls : 0u;
+    if (z->n <= a + SMP_PART_MIN)
+        return 0;
+    len = z->n - a;
+    b = a + len - (uint32_t)(((uint64_t)len * c) >> 7);
+    a += (uint32_t)(((uint64_t)len * s) >> 7);
+    a = a > z->n - SMP_PART_MIN ? z->n - SMP_PART_MIN : a;
+    b = b < a + SMP_PART_MIN ? a + SMP_PART_MIN : b;
+    *w = *z;
+    w->n = b;
+    w->le = b - 1u;
+    if (s || w->looped != SMP_TRIM_ZONE) {
+        key = (zi & 0x7Fu) << 24 | (uint32_t)(smp_part_gen[(zi >> 5) & 3u] & 31u) << 19;
+        key = (key | a) + 1u;
+        for (j = 0; j < 2u && smp_part_c[k][j].key != key; j++)
+            ;
+        if (j == 2u) {
+            j = smp_part_i[k] & 1u;
+            smp_part_i[k] ^= 1u;
+            smp_part_c[k][j].st = a ? smp_part_state((zi >> 5) & 3u, z->off, a) : 0u;
+            smp_part_c[k][j].key = key;
+        }
+        x = smp_part_c[k][j].st;
+        w->ls = a;
+        w->pred = (int16_t)(x & 0xFFFFu);
+        w->idx = (uint8_t)((x >> 16) & 127u);
+    }
+    return 1;
+}
+
 static void sample_note_on(track_t *t, voice_t *v)
 {
     uint32_t si = (uint32_t)t->p[P_E0] % SMP_NALL, i, zi = 0xFFFFu, width = 128u;
@@ -300,18 +350,27 @@ static void sample_note_on(track_t *t, voice_t *v)
     v->s[0] = 0;
     v->s[1] = 0;
     v->s[2] = v->s[3] = 0;
-#if FELUCCA_SAMPLER
     if (zi != 0xFFFFu) {
         const smp_zone_t *z = smp_zone((uint32_t)v->s[4]);
-        if (z->looped == SMP_TRIM_ZONE) {
+        smp_zone_t w;
+        int part = smp_part(t, (uint32_t)v->s[4], &w);
+        z = part ? &w : z;
+        if (part || (FELUCCA_SAMPLER && z->looped == SMP_TRIM_ZONE)) {
             v->ph[0] = z->ls;
             v->s[0] = z->pred;
             v->s[1] = z->idx;
         }
-    }
+        if (part && t->p[P_E5] > 0) {                   /* (it starts inside the sound: from its level there, falling in */
+            v->s[2] = v->s[0];                          /* below, no click) */
+#if FELUCCA_SAMPLER
+            v->s[2] = smp_normalize(v->s[0], smp_zone_gain((uint32_t)v->s[4]));
 #endif
+            v->s[3] = v->s[2];
+        }
+    }
     v->s[6] = zi == 0xFFFFu;     /* 1 = sample ended (one-shot); a kit key with no sound stays silent */
-    v->s[7] = 0;                 /* lo-pass state */
+    v->s[7] = zi == 0xFFFFu ? 0 : v->s[3];   /* lo-pass state ((Skipp) START's level; 0 without) */
+    v->s[5] = clamp(v->s[5] - v->s[7], -32767, 32767);
     if (smp_set_missing(si))
         v->s[6] = 2;             /* 2 = no sample data: the sine (smp_sine; ph[0] its phase) */
 }
@@ -334,6 +393,8 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 {
     const int16_t *p = t->p;
     const smp_zone_t *z = smp_zone((uint32_t)v->s[4]);
+    smp_zone_t w;
+    int part = v->s[6] != 2 && smp_part(t, (uint32_t)v->s[4], &w);
     uint32_t i, frac = v->ph[1];
     int32_t d16 = clamp(m->pitch16 + p[P_E1] * 16 - z->root16, -1536, 576);   /* <= 3 octaves up: bounded decode load */
     uint32_t r = pow2_q16(d16), stepq = (r >> 8) * (z->rate >> 8);   /* Q16 samples per output */
@@ -344,9 +405,14 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         return;
     }
     if (v->s[6] || !z->n) {
+        if (part && v->s[5]) {                        /* (Skipp) END: its last level still falling away */
+            sample_declick(v, out, n, m);
+            return;
+        }
         v->active = 0;
         return;
     }
+    z = part ? &w : z;
 #if FELUCCA_SAMPLER
     if (z->looped == SMP_TRIM_ZONE)
         stepq = ((r >> 8) * z->rate) >> 8;
@@ -383,6 +449,14 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     v->ph[1] = frac;
     if (v->s[5])
         sample_declick(v, out, n, m);
+    if (part && v->s[6]) {                            /* (Skipp) END, inside the sound: no click there either */
+        int32_t off = v->s[7];
+        for (i++; i < n && off; i++) {
+            out[i] += voice_amp2(off, m, i);
+            off -= (off >> 5) + (off > 0);
+        }
+        v->s[5] = off;
+    }
 }
 
 #if FELUCCA_SAMPLER
@@ -405,9 +479,9 @@ static const engine_t ENG_SAMPLE = {
         {"BITS", 0, 0, 127, 0, F_INT, 0},
         {"LOOP", N_ONOFF_E, 0, 1, 1, F_ENUM, 0},
         {"CUTOFF", 0, 0, 127, 127, F_INT, 0},
-        {"-", 0, 0, 0, 0, F_INT, 0},
+        {"START", 0, 0, 127, 0, F_PCT, 0},            /* (Skipp) a part of a user slot's sound: smp_part */
         {"DRIVE", 0, 0, 127, 0, F_PCT, 0},
-        {"-", 0, 0, 0, 0, F_INT, 0},
+        {"END", 0, -127, 0, 0, F_PCT, 0},             /* (0 the sound's own end, as every older sound has it) */
     },
     .presets = SMP_PRESET_TABLE,
     .npresets = SMP_NPRESETS,

@@ -460,6 +460,99 @@ static int sample_retrig_test(void)
           "position %u after the second note's block, step %d at it vs the level %d before", pos, step2, lvl);
     return 0;
 }
+/* (Skipp) SAMPLE's START and END (eng_sample.c smp_part), the slot's sound never written: the decoder's state at START as
+ * decoding from the sound's first sample gives it, in the slot's second sound too; the voice reads START .. END and ends
+ * there; no step at either; LOOP on a trimmed sound goes round between them; 0 and 0, a built-in set: the whole sound */
+static int sample_part_test(void)
+{
+    static int16_t x[16000];
+    static const int16_t ST[6] = {0, 1, 40, 64, 100, 127}, EN[6] = {0, -1, -30, -64, -100, -127};
+    uint8_t *b = (uint8_t *)host_slots + 1u * SMP_USER_SIZE;
+    smp_user_hdr_t h;
+    smp_zone_t w;
+    track_t *t = &trk[0];
+    uint32_t i, k, j, z, zi, n, a0, seen, lo, hi, bad_state = 0, bad_range = 0, e0 = host_erases;
+    int32_t o[2 * CTL], prev, lvl, step;
+    int ok;
+    slot_put(1, 2, 8000, 0);
+    memcpy(&h, b, sizeof h);
+    for (z = 0; z < 2u; z++) {
+        for (i = 0; i < 16000u; i++)
+            x[i] = (int16_t)(15000.0 * sin(i * 2.0 * 3.14159265 / (z ? 411.0 : 300.0)));
+        ima_enc(x, 16000u, b + SMP_USER_DATA + h.zone[z].off);
+    }
+    h.crc = st_crc32(b + SMP_USER_DATA, h.data_len);
+    memcpy(b, &h, sizeof h);
+    smp_user_scan(1);
+    (void)run((int16_t)(SMP_NSETS + 1u), 60, 0, 0, 100, 4);
+    for (z = 0; z < 2u; z++)
+        for (j = 0; j < 36u; j++) {
+            const smp_zone_t *q = &usr_zone[1][z];
+            int32_t ps[2] = {0, 0};
+            uint32_t pos = 0;
+            t->p[P_E5] = ST[j % 6u];
+            t->p[P_E7] = EN[j / 6u];
+            zi = 0x8000u | 1u << 5 | z;
+            if (!smp_part(t, zi, &w)) {
+                bad_range += j != 0u;
+                continue;
+            }
+            bad_range += j == 0u || w.ls + SMP_PART_MIN > w.n || w.n > q->n || w.le != w.n - 1u ||
+                         w.ls != (ST[j % 6u] == 127 ? w.ls : 16000u * (uint32_t)ST[j % 6u] / 128u);
+            while (pos < w.ls)
+                adpcm_next(q, &pos, ps);
+            bad_state += (int16_t)ps[0] != w.pred || (uint8_t)ps[1] != w.idx;
+        }
+    check("(Skipp) SAMPLE START: the state decoding from the first sample gives, both sounds", !bad_state && !bad_range,
+          "%u states, %u ranges off", bad_state, bad_range);
+    for (k = 0; k < 60u; k++)                            /* (the last note gone) */
+        mix_block(o, CTL);
+    for (ok = 1, n = 0; n < 3u; n++) {                   /* one-shot 1/2 .. 3/4; the same trimmed with LOOP on; live */
+        usr_zone[1][0].looped = n ? SMP_TRIM_ZONE : 0u;
+        usr_zone[1][0].ls = 0;
+        usr_zone[1][0].pred = 0;
+        usr_zone[1][0].idx = 0;
+        if (n)
+            usr_zone[1][0].rate = 65536u;
+        t->p[P_E3] = 1;
+        t->p[P_E5] = 64;
+        t->p[P_E7] = -32;
+        trk_note_on(t, 60, 100);
+        a0 = seen = 0; lo = ~0u; hi = 0; prev = lvl = step = 0;
+        for (k = 0; k < 400u; k++) {
+            if (n == 2u && k == 200u)
+                t->p[P_E5] = 80;                         /* (START turned while it loops: from the next round) */
+            if (n == 2u && k == 330u)
+                lo = ~0u;
+            mix_block(o, CTL);
+            for (i = 0; i < CTL; i++) {
+                step = abs(mix_l[i] - prev) > step ? abs(mix_l[i] - prev) : step;
+                prev = mix_l[i];
+                lvl = abs(prev) > lvl ? abs(prev) : lvl;
+            }
+            for (j = 0, seen = 0; j < NVOICE; j++)
+                if (t->v[j].active && t->v[j].note == 60) {
+                    seen = 1;
+                    lo = t->v[j].ph[0] < lo ? t->v[j].ph[0] : lo;
+                    hi = t->v[j].ph[0] > hi ? t->v[j].ph[0] : hi;
+                }
+            a0 += seen;
+        }
+        trk_note_off(t, 60);
+        for (k = 0; k < 60u; k++)
+            mix_block(o, CTL);
+        printf("  (part %u: %u blocks, samples %u .. %u, step %d of %d)\n", n, a0, lo, hi, step, lvl);
+        ok &= hi <= 12000u && lo >= (n == 2u ? 10000u : 8000u) && lvl > 1000;
+        ok &= n ? a0 == 400u : a0 >= 4000u / CTL && a0 <= 4000u / CTL + 12u && step * 10 < lvl;
+    }
+    check("(Skipp) SAMPLE START, END: a voice plays only between them, no click; LOOP round them, turned live", ok, 0);
+    t->p[P_E0] = 0;
+    ok = !smp_part(t, 0, &w) && host_erases == e0;
+    t->p[P_E5] = t->p[P_E7] = 0;
+    ok &= !smp_part(t, 0x8000u | 1u << 5, &w);
+    check("(Skipp) .. a built-in set, 0 and 0: the whole sound; nothing written", ok, 0);
+    return 0;
+}
 /* (2.1.1, found making the 2.1 video) a synthesized lane struck again while it still rings (WAR DRUMS' long DECAY, a tom
  * roll): the new hit starts from where the lane was, the step falling away, not the jump from the ringing tom to the new
  * hit's start. Struck again twice, 21 blocks apart, so the old jump can't hide at a zero crossing */
@@ -740,6 +833,7 @@ int main(void)
     drumkit_test();
     drumkit_retrig_test();
     sample_retrig_test();
+    sample_part_test();
     drumsynth_retrig_test();
     kit_after_slice_test();
     printf("%s\n", fails ? "SMPMIX TEST FAILED" : "smpmix test passed");

@@ -816,7 +816,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
        S_KIT_TOO,                                                                             /* (2.8, #172) */
-       S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -851,7 +851,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "kit_too", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "kit_too", "notes_part", "sample_part", "variations", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1246,6 +1246,34 @@ static void setup(int s)
     case S_EDIT_DIGITAL: eng(E_FM); go_title("EDIT 1"); break;
     case S_OP_ENV: eng(1); go_title("OP1 ENV"); break;
     case S_EDIT_WHEEL: eng(7); go_title("EDIT 1"); ui.hot_col = 1; ui.hot_t = 30; break;
+    case S_NOTES_PART: {                            /* (Skipp) START between the steps, LENGTH 2.25 STEPS; a quarter one */
+        uint32_t i;
+        roll_scene(S_ROLL_EMPTY);
+        track_defaults_steps(TSEL);
+        TSEL->p[P_SLEN] = 16;
+        for (i = 0; i < 3u; i++)
+            TSEL->step[4u * i] = (step_t){{(uint8_t)(60u + 4u * i)}, 1, ST_NOTE, 0, 100};
+        go_page(GR_ROLL); song.playing = 0;
+        cursor_set(0);
+        TSEL->step[0].nudge = 16;
+        (void)len64_set(TSEL, 0, 0, 144, 0);
+        (void)len64_set(TSEL, 4, 0, 16, 0);
+        (void)len64_set(TSEL, 8, 0, 224, 0);
+        ui.hot_col = 2; ui.hot_t = 30; ui.msg_t = 0;
+        break;
+    }
+    case S_VARIATIONS:                              /* .. VARIATIONS, no song on: SWITCH; an empty one picked */
+        song_lists(1); lists.song = SONG_OFF; go_page(GR_SONG); sg.entry = 5; ui.msg_t = 0;
+        break;
+    case S_SAMPLE_PART: {                           /* (Skipp) SAMPLE's START and END on a user slot: the rest DIM */
+        uint32_t i;
+        eng(4); host_slot_make(0); smp_user_scan(0);
+        TSEL->p[P_E0] = (int16_t)SMP_NSETS; TSEL->p[P_E5] = 32; TSEL->p[P_E7] = -40;
+        go_title("EDIT 2"); last_note = 60;
+        for (i = 0; i < 4000u && !sample_wave.ready; i++) sample_wave_tick(TSEL);
+        ui.hot_col = 1; ui.hot_t = 30; ui.msg_t = 0;
+        break;
+    }
     case S_EDIT_SAMPLE: {
         uint32_t i;
         eng(4); go_title("EDIT 1"); last_note = 60;

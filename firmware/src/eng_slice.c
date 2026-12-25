@@ -286,6 +286,7 @@ static void slc_user_scan(uint32_t k, int valid)
     char nm[9];
     s->len = 0;
     slc_stands[k] = 0;
+    smp_part_gen[k]++;                              /* (Skipp: SAMPLE's kept START states are the old sound's) */
     RING_PUBLISH();
     slc_man[k][0].n = slc_man[k][1].n = 0;          /* new material: its MAN slices are gone (slc_man_load: the stored) */
     if (!valid)
@@ -335,6 +336,17 @@ static uint32_t slc_state_at(const slc_src_t *s, uint32_t pos)
     while (d.pos < pos)
         slc_dec_next(s, &d);
     return slc_dec_st(&d);
+}
+
+/* (Skipp) SAMPLE's START (eng_sample.c smp_part): the state of slot k's data at off before its sample pos */
+static uint32_t smp_part_state(uint32_t k, uint32_t off, uint32_t pos)
+{
+    const slc_src_t *s = &slc_usr[k % SMP_USER_SLOTS];
+    uint32_t i, len = s->len;
+    for (i = 0; len && i < s->nseg; i++)
+        if (s->seg[i].off == off && pos && pos < s->seg[i].n)
+            return slc_state_at(s, s->seg[i].at + pos);
+    return 0;
 }
 
 /* the copy to edit for user slot k: the MAN slices in use, or the AUTO ones when there are none (those that keep

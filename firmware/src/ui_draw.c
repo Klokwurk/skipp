@@ -556,6 +556,8 @@ static int card_dead(const page_t *pg, uint32_t c)
     uint32_t id = pg->id[c & 3u];
     if (ENGINES[t->eng_req % NENGINES]->oneshot && (id == P_LPHASE || id == P_LFADE || id == P_LTRIG))
         return 1;                                       /* ((#16) TRIG too: the hits' LFO runs free) */
+    if ((id == P_E5 || id == P_E7) && t->eng_req == ENGI_SAMPLE && t->p[P_E0] < SMP_NSETS)
+        return 1;                                       /* (Skipp) START, END: a user slot's sound (smp_part) */
     if (id == P_LRATE && t->p[P_LSYNC])                 /* (#16) LFO 2 SYNC on: RATE does nothing */
         return 1;
     if (id == P_SPRD && trk_vmode(t) != V_POLY && trk_vmode(t) != V_UNISON)   /* ((1.3) SPREAD: POLY / UNISON only) */
@@ -724,7 +726,7 @@ static void draw_foot(void)
         str_cpy(so, "SOUND ", sizeof so);              /* ((2.0, #30, the user's pick 2A) no pick: the entry's sound */
         esnd_name(lists.snd[ek][ee], so + 6);           /* named after it) */
         sn[0] = 0;
-        if (el) {                                       /* ((2.5, the user's 2B) its bars in the song, before it */
+        if (el && lists.song) {                         /* ((2.5, the user's 2B) its bars in the song, before it */
             ea = ent_at48(ek, ee);
             str_cpy(sn, "BARS ", sizeof sn);
             fmt_int(sn + 5, (int32_t)(ea / 192u) + 1);
@@ -990,7 +992,7 @@ static void draw_columns(void)
         uint32_t v = p ? p : lists.ent[k][e][0], r = (uint32_t)lists.ent[k][e][1] + 1u;
         val[0] = (char)('A' + e);
         val[1] = 0;
-        draw_column(0, "VARI", val, "", VR_LIVE, ((int32_t)e * 2 + 1) * 1000 / 32, ICON_AUTO);
+        draw_column(0, "VARIANT", val, "", VR_LIVE, ((int32_t)e * 2 + 1) * 1000 / 32, ICON_AUTO);
         if (v >= SPICK_NEW || v == PAT_REST)            /* ((#28) REST: below 01, its gauge empty; (2.0) NEW, COPY+; (#30)
                                                          * SOUND, NO SOUND: no gauge) */
             str_cpy(val, v == PAT_REST ? "REST" : v == SPICK_NEW ? "NEW" : v == SPICK_COPY ? "COPY" :
