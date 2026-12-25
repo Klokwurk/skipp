@@ -115,6 +115,8 @@
   #smplib .card small { color: var(--dim); }
   .smp .head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
   .smp .head b { font-weight: 600; min-width: 40px; }
+  .smp .pack { max-width: 560px; }
+  .smp .pack label { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; align-items: center; margin: 6px 0; }
   .smp canvas.trim { width: 100%; height: 56px; display: block; touch-action: none; cursor: ew-resize; }
   .smp progress.rec { width: 120px; }
   .smp progress { width: 160px; height: 6px; accent-color: var(--fg); }
@@ -3729,7 +3731,10 @@ const TEXT = {
     lightRefused: "このトラックでは使えないエンジンです（T5、T6 は GRAIN と PHYS を使えません）: ",
     loadRefused: "本体が読み込みを断りました: スロット ",
     confirmClear: "シーケンスを全部消しますか？", confirmInit: "音色を初期化しますか？ シーケンスはそのままです（本体の SAVE 長押しで元に戻せます）。",
-    samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。", smpLib: "音のライブラリ", smpLibHelp: "試聴してから、USR1〜3 のどれかに入れます。その枠の今の中身は消えます。戻すには元のファイルが要ります。",
+    samples: "サンプル", smpHelp: "ファイルを選択、または入力から録音。波形の両端でトリム、ホイールで拡大。1枠に16音、合計約7秒。", smpLib: "音のライブラリ", pack: "パックとして保存", packHelp: "この音をまとめた .zip です。保管や共有に使えます。共有するのは自分で作った音だけにしてください。",
+    pack_title: "タイトル", pack_about: "どんな音か", pack_author: "名前", packKind: "鳴らし方", packSave: ".zip を保存",
+    packSaved: "保存しました: {f}", packNeed: "タイトル、どんな音か、名前を入れてください。", packTitle: "タイトルには英字か数字が1つ以上要ります。",
+    packName: "枠の名前は A–Z、0–9、空白、. + & - だけです。", packRoots: "同じルートの音が2つあります。別々にしてください。", smpReport: "このパックを報告", smpLibHelp: "試聴してから、USR1〜3 のどれかに入れます。その枠の今の中身は消えます。戻すには元のファイルが要ります。",
     smpLibKind_all: "すべて", smpLibKind_keys: "楽器", smpLibKind_kit: "ドラムキット", smpLibKind_loop: "ループ", smpLibOne_keys: "楽器", smpLibOne_kit: "ドラムキット", smpLibOne_loop: "ループ", smpLibHear: "試聴", smpLibTo: "書き込み先", smpLibOn: "本体の",
     smpLibUse_keys: "SAMPLE の SET を USR{n} に", smpLibUse_kit: "DRUM の KIT を USR{n} に", smpLibUse_loop: "SLICE の SOURCE を USR{n} に",
     zones: "ゾーン", smpName: "名前", chooseFiles: "ファイルを選ぶ", upload: "書き込む", erase: "消去", clearList: "リストを消す",
@@ -3901,7 +3906,10 @@ const TEXT = {
     lightRefused: "This track can't play that engine (T5 and T6 can't play GRAIN or PHYS): ",
     loadRefused: "The device refused to load slot ",
     confirmClear: "Clear the whole sequence?", confirmInit: "Reset the sound to the engine defaults? The sequence stays (hold SAVE on the device to undo).",
-    samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.", smpLib: "Sound libraries", smpLibHelp: "Listen, then pick the slot to load it into. It replaces what the slot holds, and a slot can't be read back, so keep the files of your own sounds.",
+    samples: "Samples", smpHelp: "Choose files or record an input. Drag waveform ends to trim; wheel to zoom. Up to 16 sounds and about 7 s per slot.", smpLib: "Sound libraries", pack: "Save as pack", packHelp: "A pack is a .zip of this sound to keep or share. Only share sounds you made yourself.",
+    pack_title: "Title", pack_about: "What it sounds like", pack_author: "Your name", packKind: "Plays as", packSave: "Save the .zip",
+    packSaved: "Saved {f}", packNeed: "Fill in the title, what it sounds like and your name.", packTitle: "The title needs a letter A–Z or a digit.",
+    packName: "The slot's name can have A–Z, 0–9, space and . + & - only.", packRoots: "Two sounds have the same root. Give each its own.", smpReport: "Report this pack", smpLibHelp: "Listen, then pick the slot to load it into. It replaces what the slot holds, and a slot can't be read back, so keep the files of your own sounds.",
     smpLibKind_all: "All", smpLibKind_keys: "Instruments", smpLibKind_kit: "Drum kits", smpLibKind_loop: "Loops", smpLibOne_keys: "Instrument", smpLibOne_kit: "Drum kit", smpLibOne_loop: "Loop", smpLibHear: "Listen", smpLibTo: "Load into", smpLibOn: "now in",
     smpLibUse_keys: "on a SAMPLE track, set SET to USR{n}", smpLibUse_kit: "on a DRUM track, set KIT to USR{n}", smpLibUse_loop: "on a SLICE track, set SOURCE to USR{n}",
     zones: "zones", smpName: "Name", chooseFiles: "Choose files", upload: "Upload", erase: "Erase", clearList: "Clear list",
@@ -6057,27 +6065,36 @@ function preview(f) {
 const SMP_LIB_URL = new URL("../../library/", location.href);
 const smpLib = { list: null, kind: "", asked: false, play: null, pending: "", files: new Map() };   /* play: the id heard; pending: the id loading */
 const smpLibKinds = ["keys", "kit", "loop"];
+/* the packs people sent in and were approved (the repository skipp-samples: the same format, its own index.json); the editor does without
+   them when it isn't there. m.base: where a library's files are */
+const SMP_PACKS_URL = "https://raw.githubusercontent.com/Klokwurk/skipp-samples/main/packs/";
+const smpReportUrl = (m) => `https://github.com/Klokwurk/skipp-samples/issues/new?template=report.yml&pack=${encodeURIComponent(m.id)}`;
+async function smpLibIndex(base) {
+  const r = await fetch(new URL("index.json", base));
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json();
+  if (j.format !== "skipp-library" || j.version !== 1) throw new Error("format");
+  return j.libraries.map((m) => ({ ...m, base: String(base), key: `${base}${m.id}`, pack: base === SMP_PACKS_URL }));
+}
 async function smpLibLoad() {
   if (smpLib.asked) return;
   smpLib.asked = true;
   try {
-    const r = await fetch(new URL("index.json", SMP_LIB_URL));
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const j = await r.json();
-    if (j.format !== "skipp-library" || j.version !== 1) throw new Error("format");
-    smpLib.list = smpLibKinds.flatMap((k) => j.libraries.filter((m) => m.kind === k));
-    renderSmpLib();
+    const own = await smpLibIndex(SMP_LIB_URL);
+    const show = (all) => { smpLib.list = smpLibKinds.flatMap((k) => all.filter((m) => m.kind === k)); renderSmpLib(); };
+    show(own);
+    smpLibIndex(SMP_PACKS_URL).then((packs) => { if (packs.length) show([...own, ...packs]); }, () => { /* none, or no connection */ });
   } catch (e) { smpLib.asked = false; console.warn("sound libraries:", e.message); }   /* (an editor without them; asked again next time) */
 }
 /* a library's sounds, decoded once: [{file, root | lane, s, raw}] */
 async function smpLibFiles(m) {
-  if (!smpLib.files.has(m.id))
-    smpLib.files.set(m.id, await Promise.all(m.files.map(async (f) => {
-      const r = await fetch(new URL(`${m.id}/${f.file}`, SMP_LIB_URL));
+  if (!smpLib.files.has(m.key))
+    smpLib.files.set(m.key, await Promise.all(m.files.map(async (f) => {
+      const r = await fetch(new URL(`${m.id}/${f.file}`, m.base));
       if (!r.ok) throw new Error(`${f.file}: HTTP ${r.status}`);
       return { ...await decodeFile(new File([await r.blob()], f.file, { type: "audio/wav" })), ...f };
     })));
-  return smpLib.files.get(m.id);
+  return smpLib.files.get(m.key);
 }
 /* -> the zones of buildSlot */
 function smpLibZones(m, files) {
@@ -6088,7 +6105,7 @@ function smpLibZones(m, files) {
 async function smpLibPut(m, k) {
   if (smpBusy || recActive() || smpLib.pending) return;
   smpLibStop();
-  smpLib.pending = m.id;
+  smpLib.pending = m.key;
   renderSmpLib();
   let files = null;
   try { files = await smpLibFiles(m); }
@@ -6106,10 +6123,10 @@ function smpLibStop() {
   if (was) { clearTimeout(was.end); was.src.forEach((x) => { try { x.stop(); } catch (e) { /* already ended */ } }); }
 }
 async function smpLibHear(m) {
-  const same = smpLib.play && smpLib.play.id === m.id;
+  const same = smpLib.play && smpLib.play.id === m.key;
   smpLibStop();
   if (same) { renderSmpLib(); return; }
-  const play = smpLib.play = { id: m.id, src: [], end: 0 };
+  const play = smpLib.play = { id: m.key, src: [], end: 0 };
   previewCtx = previewCtx || new AudioContext();    /* (in the click: a browser starts no sound later on its own) */
   const ctx = previewCtx;
   ctx.resume().catch(() => {});
@@ -6148,12 +6165,12 @@ function renderSmpLib() {
     onclick: () => { smpLib.kind = k; renderSmpLib(); } });
   const card = (m) => {
     const on = dev.smp.slots.map((u, k) => (u.zones && u.name.trim() === m.name ? k : -1)).filter((k) => k >= 0);
-    const playing = !!smpLib.play && smpLib.play.id === m.id;
+    const playing = !!smpLib.play && smpLib.play.id === m.key;
     return el("div", { class: on.length ? "card on" : "card" },
       el("b", { text: m.title }),
       el("small", { text: `${t("smpLibOne_" + m.kind)}, ${kib(m.bytes)} KiB` + (on.length ? `, ${t("smpLibOn")} ${on.map((k) => "USR" + (k + 1)).join(", ")}` : "") }),
       el("p", { text: m.about }),
-      el("small", { text: `${m.author}, ${m.license}` }),
+      el("small", { text: `${m.author}, ${m.license}` }, ...(m.pack ? [" · ", el("a", { href: smpReportUrl(m), target: "_blank", rel: "noopener", text: t("smpReport") })] : [])),
       el("div", { class: "bar" },
         el("button", { ic: playing ? "control_stop_f" : "control_play_f", "aria-label": `${t(playing ? "stopRec" : "smpLibHear")}: ${m.title}`, onclick: () => smpLibHear(m) }, t(playing ? "stopRec" : "smpLibHear")),
         el("span", { class: "seg", role: "group", "aria-label": t("smpLibTo") }, ...dev.smp.slots.map((u, k) =>
@@ -6163,6 +6180,78 @@ function renderSmpLib() {
   box.replaceChildren(el("h3", { text: t("smpLib") }), el("p", { class: "dim", text: t("smpLibHelp") }),
     el("span", { class: "seg", role: "group", "aria-label": t("smpLib") }, ...["", ...smpLibKinds].map(kindBtn)),
     el("div", { class: "cards" }, ...smpLib.list.filter((m) => !smpLib.kind || m.kind === smpLib.kind).map(card)));
+}
+/* a draft as a pack: a .zip of library.json and its WAVs, what skipp-samples' form takes (tools/check_pack.py there) */
+function zipStore(files) {                           /* [{name, data: Uint8Array}] -> a .zip, stored */
+  const out = [], dir = [];
+  let off = 0;
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name), h = new DataView(new ArrayBuffer(46)), n = f.data.length;
+    h.setUint32(0, 0x02014B50, true); h.setUint16(4, 20, true); h.setUint16(6, 20, true); h.setUint16(8, 0x800, true);
+    h.setUint16(14, 0x21, true);                      /* (1980-01-01: a pack says nothing of when) */
+    h.setUint32(16, crc32(f.data), true); h.setUint32(20, n, true); h.setUint32(24, n, true);
+    h.setUint16(28, name.length, true); h.setUint32(42, off, true);
+    const c = new Uint8Array(h.buffer), l = new Uint8Array(30);
+    l.set([0x50, 0x4B, 3, 4]); l.set(c.subarray(6, 32), 4);
+    out.push(l, name, f.data); dir.push(c, name);
+    off += 30 + name.length + n;
+  }
+  const size = dir.reduce((a, x) => a + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054B50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, size, true); e.setUint32(16, off, true);
+  const all = [...out, ...dir, new Uint8Array(e.buffer)], z = new Uint8Array(off + size + 22);
+  let o = 0;
+  for (const x of all) { z.set(x, o); o += x.length; }
+  return z;
+}
+function wavOf(s) {                                  /* Int16Array at SMP.RATE -> a mono 16-bit .wav */
+  const v = new DataView(new ArrayBuffer(44 + s.length * 2)), w = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + s.length * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, SMP.RATE, true); v.setUint32(28, SMP.RATE * 2, true); v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, s.length * 2, true);
+  s.forEach((x, i) => v.setInt16(44 + i * 2, x, true));
+  return new Uint8Array(v.buffer);
+}
+/* -> {name, files, bytes} of the .zip, or {err: a text key} */
+function packOf(d, p) {
+  const clean = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const m = { id: "", name: d.name.trim(), title: clean(p.title, 40), about: clean(p.about, 120), author: clean(p.author, 60),
+              kind: d.asKit ? "kit" : d.files.length === 1 && p.loop ? "loop" : "keys", files: [] };
+  if (!m.title || !m.about || !m.author) return { err: "packNeed" };
+  if (!/^[A-Z0-9][A-Z0-9 .+&-]*$/.test(m.name)) return { err: "packName" };
+  m.id = m.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").slice(0, 24).replace(/^-+|-+$/g, "");
+  if (!m.id) return { err: "packTitle" };
+  const wavs = [];
+  const add = (file, s, at) => { m.files.push({ file, ...at }); wavs.push({ name: file, data: wavOf(s) }); };
+  if (m.kind === "kit") {
+    for (const z of kitZones(d.kit)) { const lane = LANES[LANE_NOTE.indexOf(z.root)]; add(`${lane}.wav`, z.s, { lane }); }
+  } else if (m.kind === "loop") add("loop.wav", d.files[0].s, {});
+  else {
+    const fs = d.files.slice().sort((a, b) => a.root - b.root);
+    if (fs.some((f, i) => i && f.root === fs[i - 1].root)) return { err: "packRoots" };
+    for (const f of fs) add(`${String(f.root).padStart(3, "0")}.wav`, f.s, { root: f.root });
+  }
+  return { name: `${m.id}.zip`, files: [{ name: "library.json", data: new TextEncoder().encode(JSON.stringify(m, null, 1)) }, ...wavs] };
+}
+const packForm = { title: "", about: "", author: "", loop: false, open: -1 };   /* open: the slot whose form shows */
+function packPanel(k, d) {
+  const say = el("p", { class: "dim", role: "status" });
+  const field = (key, max) => {
+    const inp = el("input", { type: "text", maxlength: max, value: packForm[key] });
+    inp.addEventListener("input", () => { packForm[key] = inp.value; });
+    return el("label", {}, el("span", { text: t("pack_" + key) }), inp);
+  };
+  const kind = el("select", {}, el("option", { value: "", text: t("smpLibOne_keys") }), el("option", { value: "1", text: t("smpLibOne_loop") }));
+  kind.value = packForm.loop ? "1" : "";
+  kind.addEventListener("change", () => { packForm.loop = !!kind.value; });
+  return el("div", { class: "pack" }, el("p", { class: "dim", text: t("packHelp") }),
+    field("title", 40), field("about", 120), field("author", 60),
+    !d.asKit && d.files.length === 1 ? el("label", {}, el("span", { text: t("packKind") }), kind) : "",
+    el("div", { class: "head" }, el("button", { ic: "symbol_download", onclick: () => {
+      const z = packOf(d, packForm);
+      if (!z.err) downloadBytes(z.name, zipStore(z.files));
+      say.textContent = z.err ? t(z.err) : t("packSaved").replace("{f}", z.name);
+    } }, t("packSave"))), say);
 }
 async function addFiles(k, list) {
   const d = smpDraft[k];
@@ -6343,6 +6432,12 @@ function renderSamples() {
               } }))));
       });
       blk.append(tb);
+    }
+    if (isSkipp() && (d.asKit ? d.kit.some(Boolean) : d.files.length)) {
+      const open = packForm.open === k;
+      blk.append(el("div", { class: "head" }, el("button", { class: "tog", "aria-expanded": String(open), disabled: smpBusy || recActive() || tooBig || !d.name,
+        onclick: () => { packForm.open = open ? -1 : k; renderSamples(); } }, t("pack"))));
+      if (open && !tooBig && d.name) blk.append(packPanel(k, d));
     }
     blk.addEventListener("dragover", (e) => { e.preventDefault(); blk.classList.add("over"); });
     blk.addEventListener("dragleave", () => blk.classList.remove("over"));

@@ -2101,6 +2101,23 @@ function samplesMatch() {
     }
   }
 
+  /* (Skipp) Save as pack: a draft as a .zip of library.json and mono 16-bit WAVs, what skipp-samples' check takes */
+  {
+    const P = vm.runInNewContext(proto + html.slice(html.indexOf("function zipStore("), html.indexOf("const packForm")) + "\n;({ zipStore, packOf })", { console, TextEncoder, setTimeout, clearTimeout });
+    const raw = Float64Array.from({ length: 3000 }, (_, i) => Math.sin(i / 8)), f = (root) => ({ raw, a: 0, b: 3000, lvl: 1, root, s: E.takeSample(raw, 0, 3000) });
+    const say = { title: "Glass  bowl!", about: "A bowl.", author: "Sam" }, d = { name: "BOWL", asKit: false, files: [f(72), f(60)], kit: E.LANES.map((n, i) => (i < 2 ? f(0) : null)) };
+    const lib = (p) => JSON.parse(new TextDecoder().decode(p.files[0].data));
+    const keys = P.packOf(d, say), kit = P.packOf({ ...d, asKit: true }, say), loop = P.packOf({ ...d, files: [f(60)] }, { ...say, loop: true });
+    const w = E.parseWav(keys.files[1].data.slice().buffer), z = P.zipStore(keys.files), v = new DataView(z.buffer);
+    ok(keys.name === "glass-bowl.zip" && lib(keys).title === "Glass bowl!" && lib(keys).files.map((x) => x.root).join() === "60,72" && w.sr === E.SMP.RATE && w.x.length === 3000 &&
+       lib(kit).kind === "kit" && lib(kit).files.map((x) => x.lane).join() === "KICK,SNARE" && lib(loop).kind === "loop" && !("root" in lib(loop).files[0]),
+      "samples: Save as pack writes an instrument, a kit and a loop");
+    ok(v.getUint32(0, true) === 0x04034B50 && v.getUint32(z.length - 22, true) === 0x06054B50 && v.getUint16(z.length - 12, true) === 3 && v.getUint32(v.getUint32(z.length - 6, true), true) === 0x02014B50,
+      "samples: a pack's .zip has its three files and its directory");
+    ok(P.packOf(d, { ...say, author: " " }).err === "packNeed" && P.packOf({ ...d, name: "A/B" }, say).err === "packName" && P.packOf({ ...d, files: [f(60), f(60)] }, say).err === "packRoots" &&
+       P.packOf(d, { ...say, title: "!!" }).err === "packTitle", "samples: a pack that would be turned down isn't saved");
+  }
+
   /* the trimming view: zoom at the pointer, at least 256 samples, inside the input; pan; out to all */
   {
     const n = 22050;
