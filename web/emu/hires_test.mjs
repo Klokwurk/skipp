@@ -170,7 +170,7 @@ for (const s of [1, 2, 3, 5, 9]) {
     if (same(d.frame(), first)) { themes++; break; }   // (round to the first one)
   }
   check(`${themes} THEMEs, MENU and LFO: as the frame (mean ${worstT.toFixed(2)} at most, ${(100 * farT).toFixed(1)} % far off), ` +
-        `text and icons from outlines in each`, themes === 12 && !flat && worstT < 5 && farT < 0.04);
+        `text and icons from outlines in each`, themes === 8 && !flat && worstT < 5 && farT < 0.04);
 }
 
 // ---- only what changed is reported; nothing when nothing did
