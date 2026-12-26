@@ -2010,6 +2010,19 @@ function learnPage() {
   ok(/"learn"/.test(site) && /panel\.js/.test(site), "learn: make_site.py ships the page and panel.js");
 }
 
+/* ------------------------------------------------- the phone sampler (web/sampler) --- */
+{
+  const page = readFileSync(join(HERE, "sampler/index.html"), "utf8"), js = readFileSync(join(HERE, "sampler/sampler.js"), "utf8");
+  let err = null;
+  try { new vm.Script(smpJs + js); } catch (e) { err = e.message; }
+  ok(!err, "sampler: samples.js and sampler.js compile together" + (err ? ` (${err})` : ""));
+  const ids = new Set([...page.matchAll(/ id="([\w-]+)"/g)].map((m) => m[1]));
+  const lost = [...js.matchAll(/\$\("([\w-]+)"\)/g)].map((m) => m[1]).filter((x) => x !== "v-" && !ids.has(x));
+  ok(!lost.length, "sampler: every element the script uses is on the page" + (lost.length ? ` (${lost})` : ""));
+  const site = readFileSync(join(HERE, "make_site.py"), "utf8");
+  ok(/"sampler"/.test(site) && html.includes('<script src="samples.js">'), "sampler: make_site.py ships it; the editor loads samples.js");
+}
+
 /* ------------------------------------------------- editor icons (Fukiai) --- */
 function editorIcons() {
   const blk = html.slice(html.indexOf("const GLYPH = {"), html.indexOf("};", html.indexOf("const GLYPH = {")));

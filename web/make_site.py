@@ -8,6 +8,7 @@
                               JieLi SDK files under Apache-2.0, see LICENSING.md)
   webapp/installer/index.html index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, metadata inlined)
   webapp/editor/index.html    editor.html (+ its fonts, conv/, and felucca_cast.wasm, the Screen tab's copy)
+  sampler/                    the phone sampler (web/sampler), with samples.js, skipp.css, sea.js and fonts/ above it
   learn/                      Learn Skipp, the manual in chapters
   try/                        the browser emulator (build/emu from web/emu/build.sh, EMU_PREVIEW=0)
   library/index.json, ID/     the sound libraries (assets/library, tools/check_library.py)
@@ -120,6 +121,9 @@ def main(pkg, version, out, tested=False):
     if (HERE / "fonts").is_dir():                   # ((Skiff 1.0) the editor's Barlow Condensed, its OFL beside it)
         shutil.copytree(HERE / "fonts", ed / "fonts", dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("InterTight*"))   # (the Learn page's, not the editor's)
+    shutil.rmtree(out / "sampler", ignore_errors=True)   # (Skipp) the phone sampler; samples.js as the editor's
+    shutil.copytree(HERE / "sampler", out / "sampler")
+    shutil.copy(HERE / "samples.js", out / "samples.js")
     shutil.rmtree(out / "learn", ignore_errors=True)  # ((Skiff) Learn Skiff: ../panel.js and ../fonts/, as in web/)
     shutil.copytree(HERE / "learn", out / "learn", ignore=shutil.ignore_patterns("local"))
     shutil.copy(HERE / "panel.js", out / "panel.js")
