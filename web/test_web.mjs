@@ -54,10 +54,10 @@ const html = readFileSync(join(HERE, "editor.html"), "utf8");
   ok(edited && writes === 1 && dev.steps[0].vel === 0 && sq.vel === 97,
     "drum inspector: a pending velocity edit skips a removed hit");
 }
-const smpJs = readFileSync(join(HERE, "samples.js"), "utf8");      // the page loads it before its own script
+const smpJs = ["protocol.js", "samples.js", "themes.js"].map((f) => readFileSync(join(HERE, f), "utf8")).join("\n");   // the page loads them before its own script
 const proto = smpJs + html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
 const E = vm.runInNewContext(proto + `
-;({ frame, unframe, parse, songReply, req, Link, parseWav, resample, normalize, takeSample, kitZones, LANES, portPairs, apcPorts, apcAction, apcLeds, apcNear, APC, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
+;({ frame, unframe, parse, songReply, req, Link, parseWav, resample, normalize, takeSample, kitZones, LANES, portPairs, apcPorts, apcAction, apcLeds, apcNear, APC, autoTrim, zoomView, rootFromName, buildSlot, nearZero, makeMockDevice, CMD, SMP,
    UP, bank, bankPlan, capturePatch, auditionPatch, lightRefuses, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, TC_NAMES, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6, enumShown, F,
    FM4, fromDigital, fromPerc, DRUM_KIT_E,
@@ -2020,7 +2020,9 @@ function learnPage() {
   const lost = [...js.matchAll(/\$\("([\w-]+)"\)/g)].map((m) => m[1]).filter((x) => x !== "v-" && !ids.has(x));
   ok(!lost.length, "sampler: every element the script uses is on the page" + (lost.length ? ` (${lost})` : ""));
   const site = readFileSync(join(HERE, "make_site.py"), "utf8");
-  ok(/"sampler"/.test(site) && html.includes('<script src="samples.js">'), "sampler: make_site.py ships it; the editor loads samples.js");
+  ok(/"sampler"/.test(site) &&
+    E.nearZero([1, 2, 1, -1, -2, 3], 1) === 3 && E.nearZero([1, 1, 1], 1) === 1 && ["protocol.js", "samples.js", "themes.js"].every((f) => html.includes(`<script src="${f}">`) && page.includes(`<script src="../${f}">`) && site.includes(`"${f}"`)),
+    "sampler: make_site.py ships it and what it shares with the editor");
 }
 
 /* ------------------------------------------------- editor icons (Fukiai) --- */

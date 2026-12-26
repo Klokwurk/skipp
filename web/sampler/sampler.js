@@ -3,7 +3,8 @@
 // browser's own storage (IndexedDB), with nothing plugged in and no connection. A sound is
 //   { id, name, made: ms, raw: Float32Array at SMP.RATE, a, b }     (raw stays whole: a trim can always be undone)
 // Every change is stored at once, a new recording as soon as it stops, so closing the page loses nothing.
-// Sound code shared with the editor: ../samples.js.
+// With an FM-1 on the cable (Web MIDI) it fills the slots USR1..3 and swaps the tracks' presets. Shared with the editor:
+// ../protocol.js, ../samples.js, ../themes.js.
 "use strict";
 {
   const MAX_S = 60, SLOT_S = SMP.MAX_DATA * 2 / SMP.RATE;                 // the longest recording; what one FM-1 slot holds
@@ -29,7 +30,7 @@
   /* ---- screens ---- */
   function show(v) {
     if (rec && v !== "record") return;
-    for (const x of ["record", "trim", "sounds"]) $("v-" + x).hidden = x !== v;
+    for (const x of ["record", "trim", "sounds", "send", "library"]) $("v-" + x).hidden = x !== v;
     for (const b of document.querySelectorAll("nav button")) {
       if (b.dataset.v === (v === "trim" ? (fresh ? "record" : "sounds") : v)) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
@@ -37,6 +38,8 @@
     hush();
     if (v === "sounds") list();
     if (v === "trim") trimShow();
+    if (v === "send") sendShow();
+    if (v === "library") libShow();
   }
 
   /* ---- listening ---- */
@@ -150,7 +153,7 @@
   }
   /* a new sound, stored at once -> it */
   async function take(raw, name, edit) {
-    const [a, b] = autoTrim(raw);
+    const [a, b] = autoTrim(raw).map((i) => ($("snap").checked ? nearZero(raw, i) : i));
     let n = 1;
     while (sounds.some((s) => s.name === `Sound ${n}`)) n++;
     const s = { id: crypto.randomUUID(), name: name || `Sound ${n}`, made: Date.now(), raw, a, b };
@@ -220,15 +223,18 @@
     last = end;
     changed();
   }
+  const snap = (i) => ($("snap").checked ? nearZero(cur.raw, Math.round(i)) : i);
+  $("snap").onchange = () => { try { localStorage.setItem("skipp-snap", $("snap").checked ? "1" : "0"); } catch (e) { /* not remembered */ } if ($("snap").checked && cur) { move("b", snap(cur.b)); move("a", snap(cur.a)); } };
+  try { $("snap").checked = localStorage.getItem("skipp-snap") !== "0"; } catch (e) { /* on */ }
   const at = (e) => { const r = wave.getBoundingClientRect(); return v0 + (e.clientX - r.left) / r.width * (v1 - v0); };
   wave.addEventListener("pointerdown", (e) => {
     const i = at(e);
     drag = Math.abs(i - cur.a) < Math.abs(i - cur.b) ? "a" : "b";
     wave.setPointerCapture(e.pointerId);
     hush();
-    move(drag, i);
+    move(drag, snap(i));
   });
-  wave.addEventListener("pointermove", (e) => { if (drag) move(drag, at(e)); });
+  wave.addEventListener("pointermove", (e) => { if (drag) move(drag, snap(at(e))); });
   for (const t of ["pointerup", "pointercancel"]) wave.addEventListener(t, () => { drag = ""; });
   wave.addEventListener("keydown", (e) => {
     const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -243,7 +249,7 @@
   }
   $("zin").onclick = () => zoom(0.5);
   $("zout").onclick = () => zoom(2);
-  $("auto").onclick = () => { [cur.a, cur.b] = autoTrim(cur.raw); hush(); changed(); };
+  $("auto").onclick = () => { [cur.a, cur.b] = autoTrim(cur.raw).map(snap); hush(); changed(); };
   $("hear").onclick = () => {
     if (src) { hush(); return; }
     hear(cur, () => { $("hear").textContent = "Play"; });
@@ -286,9 +292,9 @@
     const d = new Date(ms), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
     return days === 0 ? "today" : days === 1 ? "yesterday" : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   function list() {
     $("none").hidden = sounds.length > 0;
-    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
     $("list").replaceChildren(...sounds.map((s) => {
       const li = el("li"), p = el("button", "play"), o = el("button", "open"), cv = el("canvas");
       p.setAttribute("aria-label", `Play ${s.name}`);
@@ -324,6 +330,324 @@
     if (bad.length) say(`Couldn't read ${bad.join(", ")}.`);
   });
 
+  /* ---- the FM-1 on the cable ---- */
+  let midi = null, fm = null, joining = false, want = false, busy = false;   // fm: { link, input, output, info, slots, names: [], tracks, sel, bank }
+  const ask = async (r, o) => { const d = fm; if (!d) throw new Error("closed"); const a = await d.link.request(r, o); if (d !== fm) throw new Error("closed"); return a; };
+  function chips() {
+    for (const c of document.querySelectorAll(".chip")) {
+      c.textContent = joining ? "Connecting" : fm ? "FM-1 connected" : "Connect FM-1";
+      c.classList.toggle("on", !!fm);
+      c.disabled = joining || !!fm;
+    }
+  }
+  const redraw = () => { chips(); if (!$("v-send").hidden) sendShow(); if (!$("v-library").hidden) libShow(); };
+  async function readSlots() { fm.slots = parse[CMD.SMP_INFO](await ask(req.smpInfo())).slots; }
+  async function join(quiet = false) {
+    if (joining || fm) return;
+    if (!navigator.requestMIDIAccess) { if (!quiet) say("This browser can't reach the FM-1. Use Chrome on Android or a computer."); return; }
+    joining = true; want = true;
+    chips();
+    if (!quiet) say();
+    try {
+      if (!midi) {
+        try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
+        catch (e) { say("Chrome needs permission for MIDI devices to reach the FM-1. Allow it in the site settings, then try again."); return; }
+        midi.onstatechange = ({ port: p }) => {
+          if (fm && p.state === "disconnected" && (p.id === fm.input.id || p.id === fm.output.id)) leave("The FM-1 was unplugged.");
+          else if (!fm && want && p.state === "connected" && p.type === "output" && UNIT_PORT.test(p.name || "")) { clearTimeout(join.tm); join.tm = setTimeout(() => join(true), 800); }
+        };
+      }
+      const pairs = portPairs(midi);
+      for (const [i, o] of pairs) {
+        const link = new Link((d) => o.send(d), { timeout: 400 });
+        i.onmidimessage = (e) => link.receive(e.data);
+        try {
+          if (i.open) await i.open();
+          const info = parse[CMD.INFO](await link.request(req.info(), { timeout: 500, retries: 3 }));   // (the first frame can be lost)
+          fm = { link, input: i, output: o, info, slots: [], names: [], tracks: [], sel: 0, bank: null };
+          break;
+        } catch (e) { link.close(); i.onmidimessage = null; }
+      }
+      if (!fm) {
+        if (!quiet || pairs.length) say(pairs.length ? "The FM-1 isn't answering. If the Skipp editor is open in another tab, close it and try again." : "No FM-1 found. Plug it in with its USB cable and switch it on.");
+        return;
+      }
+      await readSlots();
+      say();
+    } catch (e) { leave(e.message === "closed" ? "" : "The FM-1 stopped answering. Unplug it and try again."); }
+    finally { joining = false; redraw(); }
+  }
+  function leave(why) {
+    if (fm) { fm.link.close(); fm.input.onmidimessage = null; }
+    fm = null;
+    if (why) say(why);
+    redraw();
+  }
+  for (const c of document.querySelectorAll(".chip")) c.onclick = () => join();
+  /* fills USR(k + 1); after: what plays it -> done */
+  async function fill(k, built, after, bar) {
+    if (busy || !fm) return false;
+    busy = true;
+    hush();
+    say();
+    bar.hidden = false; bar.value = 0;
+    redraw();
+    let ok = false;
+    try {
+      await sendSlot(ask, k, built, (n) => { bar.value = n / built.data.length; });
+      if (fm.info.skiff & 32) await ask(req.smpMix(k, built.zones.map(() => [127, 0, 0])));   // (each sound's LEVEL, REV, DLY as new)
+      ok = true;
+      say(`USR${k + 1} is ready. ${after}`);
+    } catch (e) {
+      say(e.message === "closed" ? `The FM-1 was unplugged while sending. USR${k + 1} may be empty now: connect it and send again.`
+        : `USR${k + 1} didn't take it, and may be empty now. Stop the music and send again. (${e.message})`);
+    }
+    try { if (fm) await readSlots(); } catch (e) { /* read again at the next connection */ }
+    bar.hidden = true;
+    busy = false;
+    redraw();
+    return ok;
+  }
+  const PLAYS = { kit: (n) => `On a DRUM track, set KIT to ${n}.`, keys: (n) => `On a SAMPLE track, set SET to ${n}.`, loop: (n) => `On a SLICE track, set SOURCE to ${n}.` };
+  /* a slot that holds something is asked about first: the button's second tap does it (a slot can't be read back) */
+  let asking = null;
+  function unask() { if (asking) { clearTimeout(asking.tm); const a = asking; asking = null; a.undo(); } }
+  function sure(k, key, show, undo) {
+    if (!fm.slots[k] || !fm.slots[k].zones || (asking && asking.key === key)) { unask(); return true; }
+    unask();
+    asking = { key, undo, tm: setTimeout(unask, 5000) };
+    show(`Replace ${fm.slots[k].name || "the sound"} in USR${k + 1}?`);
+    return false;
+  }
+
+  /* ---- send: sounds of the phone into a slot ---- */
+  let out = { slot: 0, mode: "kit", kit: LANES.map(() => ""), one: "", root: 60, name: "" };
+  try { out = { ...out, ...JSON.parse(localStorage.getItem("skipp-send") || "{}") }; } catch (e) { /* the default */ }
+  const PAD = ["Kick", "Snare", "Clap", "Closed hat", "Open hat", "Tom", "Rim", "Bell"];
+  const byId = (id) => sounds.find((s) => s.id === id);
+  const outName = () => (out.name || (out.mode === "one" && byId(out.one) ? byId(out.one).name : out.mode === "kit" ? "KIT" : "SOUND")).toUpperCase().normalize("NFKD").replace(/[^A-Z0-9 ._+&-]/g, "").trim().slice(0, 8) || "SOUND";
+  const picked = () => (out.mode === "kit" ? out.kit : [out.one]).map(byId).filter(Boolean);
+  const choose = (sel, value) => { sel.replaceChildren(new Option(sounds.length ? "Tap to add" : "No sounds yet", ""), ...sounds.map((s) => new Option(`${s.name} (${secs(s.b - s.a, 1)})`, s.id))); sel.value = byId(value) ? value : ""; };
+  function sendShow() {
+    unask();
+    try { localStorage.setItem("skipp-send", JSON.stringify(out)); } catch (e) { /* not remembered */ }
+    $("slots").replaceChildren(...[0, 1, 2].map((k) => {
+      const b = el("button", "", `USR${k + 1}`), u = fm && fm.slots[k];
+      b.append(el("small", "", !fm ? "Not connected" : u && u.zones ? u.name || "In use" : "Empty"));
+      b.setAttribute("aria-pressed", String(out.slot === k));
+      b.disabled = busy;
+      b.onclick = () => { out.slot = k; sendShow(); };
+      return b;
+    }));
+    for (const b of $("mode").children) b.setAttribute("aria-pressed", String(b.dataset.m === out.mode));
+    $("pads").hidden = out.mode !== "kit";
+    $("one").hidden = out.mode !== "one";
+    $("pads").replaceChildren(...LANES.map((_, l) => {
+      const lab = el("label", byId(out.kit[l]) ? "on" : ""), sel = el("select");
+      lab.style.setProperty("--c", `var(--sk-t${l % 6 + 1})`);
+      choose(sel, out.kit[l]);
+      sel.onchange = () => { out.kit[l] = sel.value; if (byId(sel.value)) hear(byId(sel.value)); sendShow(); };
+      lab.append(el("b", "", PAD[l]), sel);
+      return lab;
+    }));
+    choose($("which"), out.one);
+    $("root").value = String(out.root);
+    if (document.activeElement !== $("sname")) $("sname").value = out.name;
+    $("sname").placeholder = outName();
+    const all = picked(), n = all.reduce((a, s) => a + s.b - s.a, 0), over = n / 2 > SMP.MAX_DATA;
+    $("used").textContent = `${secs(n, 1)} of ${SLOT_S.toFixed(1)} s used${over ? ". That's too long for one slot: trim a sound or take one out." : ""}`;
+    $("used").classList.toggle("over", over);
+    $("send").textContent = busy ? "Sending" : fm ? `Send to USR${out.slot + 1}` : joining ? "Connecting" : "Connect FM-1";
+    $("send").disabled = busy || joining || (!!fm && (!all.length || over));
+  }
+  for (const b of $("mode").children) b.onclick = () => { out.mode = b.dataset.m; sendShow(); };
+  $("root").append(...Array.from({ length: 73 }, (_, i) => i + 24).map((n) => new Option(["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][n % 12] + (Math.floor(n / 12) - 1), n)));
+  $("which").onchange = () => { out.one = $("which").value; if (byId(out.one)) hear(byId(out.one)); sendShow(); };
+  $("root").onchange = () => { out.root = +$("root").value; sendShow(); };
+  $("sname").addEventListener("input", () => { out.name = $("sname").value; $("sname").placeholder = outName(); });
+  $("sname").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sname").blur(); });
+  $("send").onclick = async () => {
+    if (!fm) { join(); return; }
+    const k = out.slot, b = $("send");
+    if (!sure(k, "send", (q) => { b.textContent = `${q} Tap again`; }, () => sendShow())) return;
+    let built;
+    try {
+      if (out.mode === "one") { const s = byId(out.one); built = buildSlot(outName(), [{ s: takeSample(s.raw, s.a, s.b), root: out.root }]); }
+      else built = buildSlot(outName(), kitZones(out.kit.map(byId).map((s) => {   // every sound as loud as the loudest: recordings differ a lot
+        if (!s) return null;
+        let top = 1e-9;
+        for (let i = s.a; i < s.b; i++) top = Math.max(top, Math.abs(s.raw[i]));
+        return { raw: s.raw, a: s.a, b: s.b, lvl: 1 / top };
+      })));
+    } catch (e) { say(`Can't make the slot: ${e.message}`); return; }
+    await fill(k, built, PLAYS[out.mode === "kit" ? "kit" : "keys"](`USR${k + 1}`), $("prog"));
+  };
+
+  /* ---- library: presets on the tracks, sample sets in the slots ---- */
+  let ltab = "presets", eng = null, last1 = "";                           // eng: an engine's number, or "user"; last1: the preset set last
+  for (const b of $("ltab").children) b.onclick = () => { ltab = b.dataset.m; hush(); setStop(); libShow(); };
+  function libShow() {
+    unask();
+    for (const b of $("ltab").children) b.setAttribute("aria-pressed", String(b.dataset.m === ltab));
+    $("presets").hidden = ltab !== "presets";
+    $("sets").hidden = ltab !== "sets";
+    if (ltab === "sets") setsShow(); else presetsShow();
+  }
+  let reading = false;
+  async function presetsShow() {
+    const box = $("names");
+    $("tracks").hidden = !fm;
+    $("engine").parentElement.hidden = !fm;
+    if (!fm) { box.replaceChildren(); const b = el("button", "", joining ? "Connecting" : "Connect the FM-1 to see its presets"); b.style.gridColumn = "1 / -1"; b.disabled = joining; b.onclick = () => join(); box.append(b); return; }
+    if (reading) return;
+    reading = true;
+    try {
+      const d = fm, t = parse[CMD.TRACK](await ask(req.track()));
+      d.sel = t.sel; d.tracks = t.tracks;
+      if (eng === null) eng = t.tracks[t.sel].engine;
+      if (!$("engine").options.length || $("engine").fm !== d) {
+        $("engine").fm = d;
+        $("engine").replaceChildren(...engineOrder(d.info.engines).map((e) => new Option(d.info.engines[e], e)), new Option("Your saved sounds", "user"));
+      }
+      $("engine").value = String(eng);
+      if (eng === "user" && !d.bank) {
+        d.bank = [];
+        for (let total = 1; d.bank.length < total;) { const r = parse[CMD.UP_LIST](await ask(req.upList(d.bank.length, UP.LIST_MAX))); total = r.total; if (!r.count) break; d.bank.push(...r.slots); }
+      } else if (eng !== "user" && !d.names[eng]) d.names[eng] = parse[CMD.NAMES](await ask(req.names(eng))).names;
+      presetsDraw(d);
+    } catch (e) { if (e.message !== "closed") say("The FM-1 didn't answer. Try again."); }
+    reading = false;
+  }
+  function presetsDraw(d) {
+    $("tracks").replaceChildren(...d.tracks.map((t, k) => {
+      const b = el("button", "", `T${k + 1}`);
+      b.append(el("small", "", d.info.engines[t.engine] || ""));
+      b.setAttribute("aria-pressed", String(k === d.sel));
+      b.onclick = async () => { try { await ask(req.track(k)); eng = d.tracks[k].engine; last1 = ""; } catch (e) { return; } presetsShow(); };
+      return b;
+    }));
+    const now = d.tracks[d.sel], rows = eng === "user"
+      ? d.bank.map((u, i) => ({ i, name: u.name, engine: u.engine, used: u.used })).filter((u) => u.used)
+      : d.names[eng].map((name, i) => ({ i, name, engine: eng })).filter((x) => aliasOf(d.names[eng], x.i) === x.i);
+    const refused = rows.length && eng !== "user" && lightRefuses(d.info, d.sel, eng);
+    $("names").replaceChildren(...(refused || !rows.length ? [el("p", "sm", refused ? `Track ${d.sel + 1} can't play ${d.info.engines[eng]}. Pick another track or engine.` : "Nothing saved on the FM-1 yet.")] : rows.map((x) => {
+      const b = el("button", "", x.name), key = `${eng}/${x.i}`;
+      b.classList.toggle("on", last1 ? last1 === key : eng !== "user" && now.engine === eng && now.preset === x.i);
+      b.onclick = async () => {
+        if (lightRefuses(d.info, d.sel, x.engine)) { say(`Track ${d.sel + 1} can't play ${d.info.engines[x.engine]}.`); return; }
+        try {
+          if (eng === "user") { if (parse[CMD.UP_LOAD](await ask(req.upLoad(x.i))).rc) throw new Error("rc"); }
+          else await ask(req.preset(eng, x.i));
+          last1 = key;
+          say();
+        } catch (e) { if (e.message !== "closed") say(`Couldn't load ${x.name}. Try again.`); return; }
+        presetsShow();
+      };
+      return b;
+    })));
+  }
+  $("engine").onchange = () => { eng = $("engine").value === "user" ? "user" : +$("engine").value; if (fm && eng === "user") fm.bank = null; last1 = ""; presetsShow(); };
+
+  const LIB = new URL("../library/", location.href), PACKS = "https://raw.githubusercontent.com/Klokwurk/skipp-samples/main/packs/";   // (sent-in packs: as the editor's Samples tab)
+  const KIND = { keys: "Instrument", kit: "Drum kit", loop: "Loop" }, files = new Map();
+  let sets = null, playing = null;
+  async function index(base) {
+    const r = await fetch(new URL("index.json", base)), j = r.ok ? await r.json() : null;
+    if (!j || j.format !== "skipp-library" || j.version !== 1) throw new Error("no library");
+    return j.libraries.map((m) => ({ ...m, base: String(base) }));
+  }
+  const setFiles = (m) => {
+    const key = m.base + m.id;
+    if (!files.has(key)) {
+      const p = Promise.all(m.files.map(async (f) => {
+        const r = await fetch(new URL(`${m.id}/${f.file}`, m.base));
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return { ...await decodeFile(new File([await r.blob()], f.file)), ...f };
+      }));
+      p.catch(() => files.delete(key));
+      files.set(key, p);
+    }
+    return files.get(key);
+  };
+  function setStop() { if (playing) { clearTimeout(playing.tm); for (const x of playing.src) try { x.stop(); } catch (e) { /* ended */ } playing.b.classList.remove("on"); playing = null; } }
+  const BAR = [["KICK", 0], ["HATCL", 0], ["HATCL", 2], ["SNARE", 4], ["HATCL", 4], ["KICK", 6], ["HATOP", 6], ["KICK", 8], ["HATCL", 8], ["TOM", 11], ["SNARE", 12], ["CLAP", 12], ["HATCL", 12], ["BELL", 14]];
+  async function setHear(m, b) {
+    const was = playing && playing.b === b;
+    setStop();
+    if (was) return;
+    ctx = ctx || new AudioContext();
+    ctx.resume().catch(() => {});
+    const p = playing = { b, src: [], tm: 0 };
+    b.classList.add("on");
+    try {
+      const fs = await setFiles(m);
+      if (playing !== p) return;
+      const t0 = ctx.currentTime + 0.05;
+      let end = 0;
+      const at1 = (f, when) => {
+        const buf = ctx.createBuffer(1, f.raw.length, SMP.RATE), x = ctx.createBufferSource();
+        buf.getChannelData(0).set(f.raw);
+        x.buffer = buf; x.connect(ctx.destination); x.start(t0 + when);
+        p.src.push(x);
+        end = Math.max(end, when + buf.duration);
+      };
+      if (m.kind === "kit") for (const [lane, st] of BAR) { const f = fs.find((x) => x.lane === lane); if (f) at1(f, st * 0.125); }
+      else fs.forEach((f, i) => at1(f, i * 0.45));
+      p.tm = setTimeout(() => { if (playing === p) setStop(); }, end * 1000 + 100);
+    } catch (e) { if (playing === p) setStop(); say(`Couldn't open ${m.title}. Save the app for offline, or check the connection.`); }
+  }
+  async function setsShow() {
+    if (!sets) {
+      try { sets = await index(LIB); } catch (e) { $("setlist").replaceChildren(el("p", "sm", "The library isn't on this phone yet. Open it once with a connection, or tap Save for offline.")); return; }
+      index(PACKS).then((p) => { if (p.length) { sets.push(...p); if (!$("v-library").hidden && ltab === "sets") setsShow(); } }, () => { /* none, or no connection */ });
+    }
+    setStop();
+    $("setlist").replaceChildren(...["keys", "kit", "loop"].flatMap((k) => sets.filter((m) => m.kind === k)).map((m) => {
+      const box = el("div", "set"), p = el("button", "play"), text = el("div"), seg = el("div", "seg");
+      p.setAttribute("aria-label", `Listen to ${m.title}`);
+      p.onclick = () => setHear(m, p);
+      text.append(el("b", "", m.title), el("span", "sm", `${KIND[m.kind]}. ${m.about}`));
+      seg.append(...[0, 1, 2].map((s) => {
+        const b = el("button", "", `USR${s + 1}`), back = () => { b.classList.remove("ask"); b.textContent = `USR${s + 1}`; };
+        b.setAttribute("aria-label", `Load ${m.title} into USR${s + 1}`);
+        b.disabled = busy;
+        b.onclick = async () => {
+          if (!fm) { await join(); if (fm) say(`Connected. Tap USR${s + 1} again to load ${m.title}.`); return; }
+          if (!sure(s, m.base + m.id + s, (q) => { say(`${q} Tap USR${s + 1} again to do it.`); b.classList.add("ask"); }, back)) return;
+          setStop();
+          let built;
+          try {
+            const fs = await setFiles(m);
+            built = buildSlot(m.name, m.kind === "kit" ? kitZones(LANES.map((n) => { const f = fs.find((x) => x.lane === n); return f ? { ...f, lvl: 1 } : null; })) : fs.map((f) => ({ s: f.s, root: f.root })));
+          } catch (e) { say(`Couldn't open ${m.title}. Save the app for offline, or check the connection.`); return; }
+          await fill(s, built, PLAYS[m.kind](`USR${s + 1}`), $("lprog"));
+        };
+        return b;
+      }));
+      box.append(p, text, seg);
+      return box;
+    }));
+  }
+
+  /* ---- colours: the FM-1's themes ---- */
+  function wear(name) {
+    const th = PAL_BUILTIN.find((x) => x.name === name) || PAL_BUILTIN[0], c = th.c, root = document.documentElement.style, light = luma565(c[0]) > 128;
+    const own = { bg: c[0], tile: c[1], raise: mix565(c[1], c[2], 14), fg: c[2], label: mix565(c[0], c[2], 70), line: mix565(c[0], c[2], 22), value: c[3], acc: c[4] };
+    for (let k = 1; k <= 6; k++) own[`t${k}`] = c[4 + k];
+    for (const [k, v] of Object.entries(own)) { if (th === PAL_BUILTIN[0]) root.removeProperty(`--sk-${k}`); else root.setProperty(`--sk-${k}`, hex565(v)); }
+    root.colorScheme = light ? "light" : "dark";
+    $("theme").value = th.name;
+    document.querySelector("meta[name=theme-color]").content = css("--sk-bg");
+    document.querySelector("canvas.sea").hidden = th.name === "HI-CON" || th.name === "PAPER";   // (as on the FM-1: no sea in these two)
+    dispatchEvent(new CustomEvent("sea-colours", { detail: th === PAL_BUILTIN[0] ? { tracks: ["#ff7a59", "#2dd4bf", "#facc50", "#60b0ff", "#e88cdc", "#b2e86e"], sky: "#082431", sea: "#031a26", acc: "#ffba4a", foam: "#f6faf6" }
+      : { tracks: c.slice(5).map(hex565), sky: hex565(c[1]), sea: hex565(c[0]), acc: hex565(c[4]), foam: hex565(c[2]) } }));
+    try { localStorage.setItem("skipp-theme", th.name); } catch (e) { /* not remembered */ }
+    draw();
+    if (!$("v-sounds").hidden) list();
+  }
+  $("theme").append(...PAL_BUILTIN.map((x) => new Option(x.name, x.name)));
+  $("theme").onchange = () => wear($("theme").value);
+
   /* ---- without a connection: the site's own sw.js keeps every file of the site ---- */
   const keep = $("keep");
   const kept = async () => { for (const k of await caches.keys()) if (k.startsWith("skipp-") && await (await caches.open(k)).match(location.href.split(/[?#]/)[0])) return true; return false; };
@@ -352,8 +676,13 @@
   if (navigator.mediaDevices) { navigator.mediaDevices.addEventListener("devicechange", () => { if (!rec) mics(); }); mics(); }
   document.addEventListener("visibilitychange", () => { if (document.hidden && rec) stop("Recording stopped when you left the app. What it recorded is kept."); });
   addEventListener("resize", draw);
-  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (rec) return; say(); fresh = false; show(b.dataset.v); };
+  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (rec) return; setStop(); say(); fresh = false; show(b.dataset.v); };
   show("record");
-  store("readonly", (o) => o.getAll()).then((all) => { sounds = [...sounds, ...all].sort((x, y) => y.made - x.made); if (!$("v-sounds").hidden) list(); },
+  let theme = "";
+  try { theme = localStorage.getItem("skipp-theme"); } catch (e) { /* the first */ }
+  wear(theme);
+  chips();
+  if (navigator.permissions && navigator.requestMIDIAccess) navigator.permissions.query({ name: "midi", sysex: true }).then((p) => { if (p.state === "granted") join(true); }, () => {});   // (allowed before: no tap needed)
+  store("readonly", (o) => o.getAll()).then((all) => { sounds = [...sounds, ...all].sort((x, y) => y.made - x.made); if (!$("v-sounds").hidden) list(); redraw(); },
     () => say("This browser can't keep sounds here. A private window may be the reason."));
 }

@@ -7,8 +7,10 @@
 (() => {
   "use strict";
   const BPM = 92, NOTES = ["x.....x...x.....", "....x.......x...", "x..x..x.........", "........x..x....", "x...............", "........x......."];
-  const TRACKS = ["#ff7a59", "#2dd4bf", "#facc50", "#60b0ff", "#e88cdc", "#b2e86e"];       // 1 .. 6
-  const SKY = "#082431", SEA = "#031a26", ACC = "#ffba4a", FOAM = "#f6faf6";
+  let TRACKS = ["#ff7a59", "#2dd4bf", "#facc50", "#60b0ff", "#e88cdc", "#b2e86e"];       // 1 .. 6
+  let SKY = "#082431", SEA = "#031a26", ACC = "#ffba4a", FOAM = "#f6faf6";
+  // another theme's colours: dispatchEvent(new CustomEvent("sea-colours", { detail: { tracks, sky, sea, acc, foam } }))
+  addEventListener("sea-colours", ({ detail: c }) => { TRACKS = c.tracks; SKY = c.sky; SEA = c.sea; ACC = c.acc; FOAM = c.foam; });
   const LEVEL = [0.70, 0.48, 0.31, 0.18, 0.09, 0.02], BODY = [0.52, 0.47, 0.42, 0.36, 0.31, 0.26];
   const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const mix = (a, b, t) => { const p = rgb(a), q = rgb(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * t)).join(",")})`; };
@@ -80,6 +82,7 @@
     new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; }).observe(cv);
     for (const im of [head, body]) im.addEventListener("load", () => { if (still.matches) draw(4); });
     still.addEventListener("change", () => requestAnimationFrame(frame));
+    addEventListener("sea-colours", () => draw(still.matches ? 4 : performance.now() / 1000));
     draw(4);
     requestAnimationFrame(frame);
   }
