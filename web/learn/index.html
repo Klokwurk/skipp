@@ -1193,7 +1193,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
 
 <section class="chapter" id="sampling" data-n="22" data-group="SHAPE SOUND" data-video="">
   <div class="ch-head"><span class="num">22</span><div><p class="group">SHAPE SOUND</p><h2>Sample over USB</h2></div></div>
-  <p class="meta"><b>You'll need</b> an FM-1 on Skipp, and a phone or computer with a USB cable, or a thumb drive with a powered USB hub. <b>You'll learn</b> to record or load a sound, trim it, and play it. This isn't on Try Skipp: a browser page has no USB.</p>
+  <p class="meta"><b>You'll need</b> an FM-1 on Skipp, and a phone or computer with a USB cable, a USB microphone with its own power, or a thumb drive with a powered USB hub. <b>You'll learn</b> to record or load a sound, trim it, and play it. This isn't on Try Skipp: a browser page has no USB.</p>
   <ol class="steps">
     <li class="step" id="sampling/track">
       <h3>A SAMPLE track</h3>
@@ -1210,6 +1210,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="sampling/trim">
       <h3>Trim</h3>
       <p><kbd>KNOB 3</kbd> moves the start and <kbd>KNOB 4</kbd> the end. <kbd>PLAY</kbd> plays what's between them. <kbd>KNOB 2</kbd> cuts it into 16 pads instead, one on each white key. <kbd>REC</kbd> records again, over this take.</p>
+      <p><b>Press <kbd>SAVE</kbd> when you are done trimming, or the take isn't kept.</b></p>
     </li>
     <li class="step" id="sampling/save">
       <h3>Keep it</h3>
@@ -1220,9 +1221,14 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <h3>Start and end, live</h3>
       <p>Tap <kbd>EDIT</kbd> and turn <kbd>SELECT</kbd> to TONE. <kbd>KNOB 2</kbd>, START, and <kbd>KNOB 4</kbd>, END, choose which part of the recording this track plays, while the pattern runs. The recording itself isn't cut, so two tracks can play different parts of one bank. A step can have its own: hold it and turn the knob. The built-in sounds don't have these two.</p>
     </li>
+    <li class="step" id="sampling/mic">
+      <h3>A USB microphone</h3>
+      <p>Hold <kbd>HOME</kbd> for the MENU, turn <kbd>ALGORITHM</kbd> to AUDIO and <kbd>PRESETS</kbd> to SAMPLE IN, and tap <kbd>OCT+</kbd> until it says USB MIC. Plug the microphone or its receiver into the FM-1, open the recorder, and wait for USB MIC READY. The rest is the same: <kbd>REC</kbd>, trim, <kbd>SAVE</kbd>.</p>
+      <p>The FM-1 gives a USB device no power, so the microphone needs its own. One has worked so far: a Maybesta WM150 receiver, with a power cable in the receiver's own socket and no hub. Others may not.</p>
+    </li>
     <li class="step" id="sampling/drive">
       <h3>A thumb drive</h3>
-      <p>Hold <kbd>HOME</kbd> for the MENU, turn <kbd>ALGORITHM</kbd> to AUDIO and <kbd>PRESETS</kbd> to SAMPLE IN, and tap <kbd>OCT+</kbd> until it says USB DRIVE. The FM-1 gives a drive no power, so it needs a powered hub or cable. The drive has to be FAT32, not exFAT, and the files WAV. SAMPLE IN goes back to EXT USB at every power-on. (USB MIC, the third choice, is an experiment and may not work with your microphone.)</p>
+      <p>Hold <kbd>HOME</kbd> for the MENU, turn <kbd>ALGORITHM</kbd> to AUDIO and <kbd>PRESETS</kbd> to SAMPLE IN, and tap <kbd>OCT+</kbd> until it says USB DRIVE. The FM-1 gives a drive no power, so it needs a powered hub or cable. The drive has to be FAT32, not exFAT, and the files WAV. SAMPLE IN goes back to EXT USB at every power-on.</p>
     </li>
     <li class="step" id="sampling/files">
       <h3>Pick a file</h3>
