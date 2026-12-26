@@ -144,6 +144,15 @@ LAUNCH. None of them deletes a variation.
 
 Add a combo here before adding it to the code. Every SHIFT combo has to appear on the SHIFT map.
 
+**Trimming snaps** (Skipp 0.9.1, Jason's ask; `ui_sample_record.c` `sample_record_snap`): on SAMPLE TRIM a detent of K3 START or K4
+END lands on the zero crossing nearest to where it goes (at most half the detent back, so it always gets on; 10 ms on, half a
+wave of 50 Hz; none there: the quietest sample), so a cut does not click. All the way out is the first or last sample. The
+equal parts of 16 PADS are not moved until their own knobs are turned.
+**ENV over the sound** (0.9.1, Jason's ask; `ui_graph.c` `graph_sample_env`): on a SAMPLE track with a sound, ENV's graph is the
+sound in its own time (the last key's pitch, START to END), dim, and over it, bright, what the envelope lets through; the curve
+steps as `env_tick` does (ENV SYNC too), the key let go at 3/4. A track without a sound, and every other engine, keeps the plain
+curve.
+
 **UNDO in detail** (`ui.c` `undo_ring`, `undo_step`):
 - **What's kept:** the last 6 undoable acts, on any tracks. A copy is taken by a sound load, a take, a clear, a SEQ TOOLS action or an automation edit. Loads in a row while browsing count as one. Pattern loads, launches and the song take none: the pattern left is kept as it was.
 - **How:** SAVE held goes one back. Then, while the undo box shows (2.7 s, `UNDO_WIN`), OCT− goes further back and OCT+ forward again. A new edit after undoing drops the redo.

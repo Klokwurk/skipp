@@ -2380,6 +2380,25 @@ static int test_product_ux(void)
     }
     ok &= !memcmp(lo, sample_wave.lo, sizeof lo) && !memcmp(hi, sample_wave.hi, sizeof hi);
     bad += check("sample waveform is bounded, matches audio IMA decode and leaves voices intact", ok);
+    open_family(FAM_ENV);                                /* (Skipp) ENV: the envelope over it, whatever is set */
+    {
+        static const int16_t V[4] = {0, 1, 64, 127};
+        uint32_t sig;
+        ok = sample_env_page(TSEL) && cur_page()->id[0] == P_ATK;
+        for (i = 0; i < 1024u; i++) {
+            TSEL->p[P_ATK] = V[i & 3u]; TSEL->p[P_DEC] = V[i >> 2 & 3u]; TSEL->p[P_SUS] = V[i >> 4 & 3u];
+            TSEL->p[P_REL] = V[i >> 6 & 3u]; TSEL->p[P_ESYNC] = i >> 8 & 1u; last_note = i >> 9 & 1u ? 127 : 0;
+            ui.force = 1; draw_graph(); ui.force = 0;
+        }
+        ok &= !memcmp(voices, TSEL->v, sizeof voices);
+        TSEL->p[P_ESYNC] = 0; last_note = 60; draw_graph();
+        for (i = 0; i < 2000u && !sample_wave.ready; i++) draw_graph();
+        draw_graph(); sig = ui.graph_sig; draw_graph(); ok &= sample_wave.ready && ui.graph_sig == sig;
+        TSEL->p[P_E1] = 12; draw_graph(); ok &= ui.graph_sig != sig;     /* (PITCH: it is over sooner) */
+        TSEL->p[P_E1] = 0;
+        set_engine_of(TSEL, 0); ok &= !sample_env_page(TSEL);
+    }
+    bad += check("ENV on a SAMPLE track: the envelope over the sound, every setting, drawn again when it changes", ok);
     ui_power_on(); return bad;
 }
 

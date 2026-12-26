@@ -989,6 +989,82 @@ static void sample_wave_tick(const track_t *t)
     sample_wave.ready = sample_wave.pos == z->n;
 }
 
+/* (Skipp) ENV on a SAMPLE track that has a sound: Jason's ask, the envelope over the waveform. Left to right the sound as
+ * the last key plays it, in its own time, START to END; the dim wave is the sound, the bright one what the envelope lets
+ * through (env_tick's own steps, ENV SYNC too), the key let go at 3/4 of it */
+static int sample_env_page(const track_t *t)
+{
+    return !ui.home && cur_page()->graph == GR_ADSR && cur_page()->id[0] == P_ATK &&
+           ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE;
+}
+static void graph_sample_env(const track_t *t, uint16_t c)
+{
+    const smp_zone_t *z = sample_wave.zone;
+    smp_zone_t w;
+    uint32_t p0 = z->looped == SMP_TRIM_ZONE ? z->ls : 0u, p1 = z->n, k[3], r, q, ticks, at = 0, i;
+    int32_t top = 6 * graph_ht / 100, bot = 88 * graph_ht / 100, mid = (top + bot) / 2, half = (bot - top) / 2;
+    int32_t sus = (int32_t)t->p[P_SUS] << 17, env = 0, py = bot, hx[3] = {-1, -1, 12 + 160}, hy[3] = {top, 0, 0};
+    int32_t hc = ui.hot_t ? (int32_t)ui.hot_col : -1, stage = 1;
+    if (smp_part(t, sample_wave_zone(t), &w)) {
+        p0 = w.looped == SMP_TRIM_ZONE || t->p[P_E5] ? w.ls : 0u;
+        p1 = w.n;
+    }
+    r = pow2_q16(clamp(((int32_t)last_note + t->p[P_E1]) * 16 - z->root16, -1536, 576)) >> 8;
+    q = (r * (z->rate >> 4)) >> 12;                         /* samples a sample out, Q8 */
+    ticks = ((p1 - p0) << 8) / (q ? q : 1u) / CTL + 1u;
+    if (ticks > 200000u) {                                  /* (minutes long, octaves down: its beginning) */
+        p1 = p0 + (p1 - p0) / (ticks / 200000u + 1u);
+        ticks = ticks / (ticks / 200000u + 1u);
+    }
+    if (t->p[P_ESYNC]) {
+        uint32_t b = beat_samples();
+        k[0] = esync_one(b, t->p[P_ATK], 0); k[1] = esync_one(b, t->p[P_DEC], 1); k[2] = esync_one(b, t->p[P_REL], 2);
+    } else {
+        k[0] = ENV_LIN[t->p[P_ATK] & 127]; k[1] = ENV_EXP[t->p[P_DEC] & 127]; k[2] = ENV_EXP[t->p[P_REL] & 127];
+    }
+    cv_rect(PANEL_X0, top, PANEL_W, 1, T_LINE);
+    cv_rect(PANEL_X0, mid, PANEL_W, 1, T_LINE);
+    cv_rect(PANEL_X0, bot, PANEL_W, 1, T_LINE);
+    for (i = 0; i < 214u; i++) {
+        int32_t x = 12 + (int32_t)i, y, hi, lo, e;
+        uint32_t col = (p0 + (p1 - p0) * i / 214u) * SAMPLE_WAVE_COLS / z->n, to = (ticks * (i + 1u)) / 214u;
+        if (i == 160u) {                                    /* (the key let go) */
+            stage = 3;
+            hy[2] = env >> 9;
+        }
+        for (; at < to; at++) {
+            if (stage == 1) {
+                env += (int32_t)k[0];
+                if (env >= 1 << 24) {
+                    env = 1 << 24;
+                    stage = 2;
+                    hx[0] = x;
+                }
+            } else if (stage == 2) {
+                env += mulq16(sus - env, k[1]);
+                if (hx[1] < 0 && env - sus <= ((1 << 24) - sus) / 100 + 512) {   /* (99 %: DEC's time) */
+                    hx[1] = x;
+                    hy[1] = env >> 9;
+                }
+            } else
+                env -= mulq16(env, k[2]);
+        }
+        e = env >> 9;                                       /* Q15 */
+        hi = sample_wave.hi[col < SAMPLE_WAVE_COLS ? col : SAMPLE_WAVE_COLS - 1u] * half / sample_wave.peak;
+        lo = sample_wave.lo[col < SAMPLE_WAVE_COLS ? col : SAMPLE_WAVE_COLS - 1u] * half / sample_wave.peak;
+        cv_line(x, mid - hi, x, mid - lo, T_RAISE);
+        cv_line(x, mid - (hi * e >> 15), x, mid - (lo * e >> 15), ux_mix(T_SURF, c, 60));
+        y = bot - (e * (bot - top) >> 15);
+        cv_line_t(i ? x - 1 : x, py, x, y, T_TEXT, 2);
+        py = y;
+    }
+    for (i = 0; i < 3u; i++) {                              /* its points, as graph_adsr's */
+        int hot = hc == (int32_t)i || (i && hc == (int32_t)i + 1);
+        if (hx[i] >= 0)
+            cv_rect(hx[i] - 2, (i ? bot - (hy[i] * (bot - top) >> 15) : top) - 2, 5, 5, hot ? T_ACCENT : T_TEXT);
+    }
+}
+
 static void graph_sample(uint16_t c)
 {
     uint32_t i;
@@ -1477,6 +1553,10 @@ static uint32_t graph_signature(void)
     if (pg->graph == GR_ADSR)                        /* (Skiff) the point (curve) of the knob
                                                       * just turned */
         h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
+    if (sample_env_page(t))                          /* (Skipp) .. over the sound: which, what of it, how fast */
+        h = (h ^ (sample_wave.pos / 8192u + sample_wave.ready + sample_wave.key * 31u + sample_wave.gen * 977u +
+                  (uint32_t)(uint16_t)t->p[P_E5] * 7919u + (uint32_t)(uint16_t)t->p[P_E7] * 104729u +
+                  (uint32_t)(uint16_t)t->p[P_E1] * 2246822519u + (t->p[P_ESYNC] ? beat_samples() + 1u : 0u))) * 16777619u;
     if (pg->graph == GR_LFO)                         /* (Skiff) the LFO as it runs: a px of its 2 s (lfo_view_at) */
         h ^= (t->lfo_t / (LFO_WIN / 216u) + 1u) * 2654435761u;
     if (pg->scope == SC_GLOBAL || pg->graph == GR_FXDLY || pg->graph == GR_FXREV)   /* (Skiff U5) GLO's buses and GLOBAL
@@ -2278,6 +2358,9 @@ static void draw_graph(void)
     }
     if (!ui.home && (pg->scope == SC_ENGINE || pg->graph == GR_SMIX) && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE)
         sample_wave_tick(t);
+    if (sample_env_page(t))
+        for (int i = 0; i < 4; i++)                  /* (Skipp) ENV over it: a full slot in about 80 frames */
+            sample_wave_tick(t);
     sig = fr.on ? steps_hash(t) + (uint32_t)t->p[P_SLEN] * 7u + (song.playing ? t->seq_idx + 1u : 0u) * 977u + 0xF7EEu
                 : graph_signature() + (ui.take_t ? take_box.gen * 2654435761u + 0x7A6Bu : 0u);   /* (Skiff: the TAKE box) */
     if (!ui.force && sig == ui.graph_sig)
@@ -2295,6 +2378,7 @@ static void draw_graph(void)
         graph_ht = (int32_t)graph_h() - 6;
         if (k == SK_SCOPE && !ui.home_scope) graph_names();   /* ((2.5, #97, 8C) HOME: the six sounds) */
         else if (k == SK_SCOPE) graph_scope(c);
+        else if (k == SK_ADSR && sample_env_page(t) && sample_wave.zone && sample_wave.zone->n) graph_sample_env(t, c);
         else if (k == SK_ADSR) graph_adsr(t, c);
         else if (k == SK_LFO) graph_lfo(t, c);
         else if (k == SK_STEPS) graph_steps(t, c);
@@ -2311,7 +2395,10 @@ static void draw_graph(void)
         case GR_ADSR:
             cv_oy = GOY;
             graph_ht = 100 + 2 * pad;
-            graph_adsr(t, c);
+            if (sample_env_page(t) && sample_wave.zone && sample_wave.zone->n)
+                graph_sample_env(t, c);
+            else
+                graph_adsr(t, c);
             graph_ht = 100;
             break;
         case GR_LFO:
