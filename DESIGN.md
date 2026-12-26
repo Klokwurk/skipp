@@ -29,6 +29,7 @@ Each rule comes from what FM-1 owners said about the stock firmware, Felucca and
 6. **LEDs tell the truth:**
    - The lit button is the current page.
    - Idle buttons glow (MENU > LEDS), so the black unit's labels stay readable.
+   - A held button's menu, a dialog and the recorder light the buttons that act there; the others go dark (Skipp 0.9.1).
    - LEDs breathe, never blink (U6: NAME's cycling key too).
    - Nothing is shown only on an LED. (#35, #119; Sloop #10, #33, #62)
 7. **Destructive actions:** a dialog with CANCEL (OCT-) as the default, or a hold the screen names while it runs (the REC layer's CLEAR: HOLD: CLEAR, then held for the hold time). Undo where the firmware can (SAVE held), and say CAN'T BE UNDONE where it can't. Clearing still has to be quick. (D#91)
@@ -501,10 +502,13 @@ tails, on two 18; 2.5 on two cuts none. To pay for it:
 | LED | Meaning |
 |---|---|
 | Page button | Lit: the current page family. Breathing: its layer map is open. Glow: idle. |
+| Any button, a menu of its own up (Skipp 0.9.1) | OCT- held, a layer held, the menu, a dialog, NAME, the recorder and its trim screen: brighter than the glow: does something there. Dark: does nothing there. A locked layer: every button glows, as each closes it and acts. SAVE breathes while a take is not kept. |
 | PLAY (green) | Playing |
 | REC | Lit: a track is armed |
 | OCT± | The octave. In a dialog, OCT+ breathes when it would act. |
 | Keys | Notes sounding or held; the sequencer's and MIDI-in notes; the current scale (SCALE LEDS); a layer's choices; the step grid on drum pages |
+
+**Brightness of the buttons** (Skipp 0.9.1; Jason: the buttons' LEDs are the dimmest, OCT± and REC near the keys, PLAY the brightest). `ui_input.c` `LED_DIMMER` lists the dimmer ones; they get one level more than the rest: idle 1 frame in 12 over the glow (`fm1_led_low`, ~11 % of lit; DIM HI only), able to act 1 in 4 (`fm1_led_up`, ~27 %). REC, OCT± and PLAY: the glow (~3 %) and 1 in 8 (`fm1_led_mid`, ~15 %). The levels are guesses until seen on an FM-1: `FM1_LED_LOW_N`, `FM1_LED_UP_N`, `FM1_LED_MID_N` in `hal/fm1_input.h`. What acts: `ui_layer.c` `btn_can`, `ui_sample_record.c` `sample_record_can`; a button added to a layer or to the recorder goes in there too. The SMK-37's LEDs are on or off only, so it keeps the old picture.
 
 ## Visual tokens: BLOCKS (direction B, chosen 2026-10-07)
 

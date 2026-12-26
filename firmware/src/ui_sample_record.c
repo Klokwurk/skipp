@@ -633,6 +633,44 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
     return 1;
 }
 
+/* (Skipp) the LEDs in here (ui_input.c ui_leds): the buttons that do something now, bit B_*, by sample_record_input's
+ * own conditions; *pads: the keys that pick or play a pad, *full: those with a sound */
+static uint32_t sample_record_can(uint32_t *pads, uint32_t *full)
+{
+    uint32_t can = 1u << B_HOME, idle = srec.state == SR_IDLE || srec.state == SR_ERROR, take = srec.state == SR_TAKE, i;
+    int drive = 0;
+    *pads = *full = 0;
+    if (srec.releasing)
+        return 0;
+    if (sr_clear)
+        return can | 1u << B_SAVE | 1u << B_EDIT;
+    if (srec.state == SR_RECORD)
+        return can | 1u << B_REC | 1u << B_SAVE;
+    if (srec.pad_pending)
+        return can | 1u << B_SAVE;
+#if FELUCCA_USB_MIC
+    drive = sample_record_drive();
+    if (sample_record_files() && df.n)
+        can |= 1u << B_PLAY;
+#endif
+    if (drive ? take : sample_record_input_ready(sample_record_mic_status()) &&
+                       (!srec.pad_mode || sample_record_pad_space()))
+        can |= 1u << B_REC;                             /* (a drive: back to its files) */
+    if (idle && usr_nz[srec.slot])                      /* both: the bank's samples deleted; EDIT loads it */
+        can |= 1u << B_OCTDN | 1u << B_OCTUP | (srec.pad_mode ? 0u : 1u << B_EDIT);
+    if (take) {
+        can |= 1u << B_PLAY | 1u << B_FX | 1u << B_OCTUP;   /* (OCT+ held: START and END in big steps) */
+        if (srec.pad_mode ? sample_record_pad_can_save() : srec.n != 0u)
+            can |= 1u << B_SAVE;
+        can |= srec.pad_mode ? 1u << B_EDIT | 1u << B_SCL : srec.selected ? 1u << B_EDIT | 1u << B_OCTDN : 0u;
+    }
+    if (srec.pad_mode || (take && srec.slices))
+        for (i = 0; i < 16u; i++)
+            *pads |= 1u << SMP_PAD_KEYS[i];
+    *full = srec.pad_mode ? sample_record_pad_mask() & *pads : *pads;
+    return can;
+}
+
 /* Decode once per view. Each column keeps both peaks, including short transients. */
 static void sample_record_wave(const sr_range_t *cut, uint32_t n)
 {

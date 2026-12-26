@@ -980,6 +980,40 @@ int main(void)
             check(what, mean * N >= 1000u && mean * N <= 1000u + 1000u * N / 12u && mean * 256u < (lo ? FM1_LED_BREATH_PK_LO : FM1_LED_BREATH_PK) * 1000u);
             memset(fm1_led_mid, 0, sizeof fm1_led_mid);
         }
+        {   /* (Skipp) the buttons' levels (fm1_led_up, fm1_led_low): lit 1 frame in 4 and in 12, evenly, whatever DIM LO */
+            uint32_t f, c, up = 0, low = 0, stray = 0, uneven = 0, lu = 0, ll = 0;
+            reset();
+            memset(fm1_led, 0, sizeof fm1_led);
+            memset(fm1_led_dim, 0, sizeof fm1_led_dim);
+            memset(fm1_led_breath, 0, sizeof fm1_led_breath);
+            fm1_led_up[4] = 1u << 1;
+            fm1_led_low[9] = 1u << 2;
+            for (f = 0; f < 240u; f++) {
+                fm1_led_dim_level(f >= 120u);
+                for (c = 0; c < FM1_NCOL; c++) {
+                    uint32_t col, w;
+                    led_nw = 0;
+                    fm1_input_tick();
+                    col = fm1__tick_col;
+                    w = led_w[led_nw - 1u];
+                    stray += w & ~(uint32_t)(col == 4u ? 1u << 1 : col == 9u ? 1u << 2 : 0u) ? 1u : 0u;
+                    if (col == 4u && w) {
+                        uneven += up && f - lu != FM1_LED_UP_N;
+                        lu = f;
+                        up++;
+                    } else if (col == 9u && w) {
+                        uneven += low && f - ll != FM1_LED_LOW_N;
+                        ll = f;
+                        low++;
+                    }
+                }
+            }
+            check("the buttons' levels: lit 1 frame in 4 and 1 in 12, evenly, with DIM LO too",
+                  up == 240u / FM1_LED_UP_N && low == 240u / FM1_LED_LOW_N && !stray && !uneven);
+            memset(fm1_led_up, 0, sizeof fm1_led_up);
+            memset(fm1_led_low, 0, sizeof fm1_led_low);
+            fm1_led_dim_level(0);
+        }
         anim_test();
         memset(fm1_led_breath, 0, sizeof fm1_led_breath);
         host_bus = 0;

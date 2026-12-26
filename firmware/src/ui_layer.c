@@ -1073,6 +1073,44 @@ static uint32_t layer_leds(uint32_t *br)
     return m;
 }
 
+/* (Skipp) with a screen or a held button of its own (a layer held, OCT-'s map, the menu, a dialog, NAME, a FREE TAKE's
+ * picker): the buttons that do something there, bit B_*; 0: none is up, every button acts (a locked layer too: another
+ * button closes it and acts). OCT-, OCT+ where oct_leds has them are not in it. Each by its own test in ui_input */
+static uint32_t btn_can(void)
+{
+    uint32_t play = 1u << B_PLAY, m;
+    if (ui.menu)
+        return 1u << B_HOME | play;
+    if (ui.confirm)
+        return play;
+    if (name_on())
+        return 1u << B_OCTDN;
+    if (fr.on)
+        return 1u << B_OCTDN | 1u << B_OCTUP | play;
+    if (ui.layer) {
+        if (ui.lock)
+            return 0;
+        m = 1u << layer_btn() | play | 1u << B_REC;
+        if (ui.layer != LAYER_VAR)                      /* (HOME locks it) */
+            m |= 1u << B_HOME;
+        switch (ui.layer) {
+        case LAYER_FX: return m | 1u << B_OCTDN | 1u << B_OCTUP;   /* (HOLD: the octave) */
+        case LAYER_EDIT: return m | (drum_track(TSEL) ? 1u << B_OCTUP : 0u);   /* (every lane on) */
+        case LAYER_SEQ: return m | (eu.on ? 1u << B_OCTUP : 0u);   /* (EUCLID: APPLY) */
+        case LAYER_PERF: return m | 1u << B_SAVE;       /* (+ a white key: a scene stored) */
+        case LAYER_VAR: return m | 1u << B_EDIT;        /* (tapped: write; + a white key: delete) */
+        default: return m;
+        }
+    }
+    if (shift_on()) {                                   /* (shift_map's) */
+        uint32_t g = ui.home ? GR_NONE : cur_page()->graph;
+        m = 1u << B_OCTDN | 1u << B_OCTUP | play | 1u << B_SAVE | 1u << B_FX | 1u << B_GLO | 1u << B_SCL | 1u << B_EDIT |
+            1u << B_SEQ | 1u << B_REC | 1u << B_ARP;    /* (OCT+: the octave back to 0; the layers' buttons: LOCK) */
+        return step_page(g) || g == GR_FEEL ? m | 1u << B_ENV | 1u << B_LFO : m;
+    }
+    return 0;
+}
+
 /* ------------------------------------------------------ the overlay --- */
 /* One template: the header names the button and the kind ("[GLO] SET"); the cards are KNOB 1..4; the panel the
  * map of the keys as cells (the key's note name, a Fukiai icon, a name; FX's effects: the icon alone, 24 px, the
