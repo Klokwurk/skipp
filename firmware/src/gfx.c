@@ -191,18 +191,20 @@ static void palette_set(uint32_t i)
     ux.gen++;                                    /* the text ramps change with the coverage curve */
 }
 
-/* settings store a tagged id, THEME's (Skiff, R1: UI_THEME_TAG + index); earlier ids are migrated: the eleven palettes
+/* settings store a tagged id, THEME's (Skiff, R1: UI_THEME_TAG + a number it keeps, UI_PALETTE_ID; one
+ * taken out shows another, UI_PALETTE_AT); earlier ids are migrated: the eleven palettes
  * before THEME (UI_PAL_TAG + index) and Felucca's oldest twenty (below 20); a palette that is gone is SKIFF */
+static uint32_t palette_of_id(uint32_t n) { return n < UI_NIDS ? UI_PALETTE_AT[n] : UI_SKIPP_INDEX; }
 static uint32_t palette_from_stored(uint32_t v)
 {
-    if (v >= UI_THEME_TAG && v - UI_THEME_TAG < NPALETTES) return v - UI_THEME_TAG;
+    if (v >= UI_THEME_TAG) return palette_of_id(v - UI_THEME_TAG);
     if (v >= UI_PAL_TAG && v - UI_PAL_TAG < 11u) return UI_PALETTE_MIGRATE11[v - UI_PAL_TAG];
     return v < 20u ? UI_PALETTE_MIGRATE20[v] : UI_SKIPP_INDEX;
 }
-static uint32_t palette_to_stored(uint32_t i) { return UI_THEME_TAG + i % NPALETTES; }
+static uint32_t palette_to_stored(uint32_t i) { return UI_THEME_TAG + UI_PALETTE_ID[i % NPALETTES]; }
 static int palette_stored_ok(uint32_t v)
 {
-    return v < 20u || (v >= UI_PAL_TAG && v - UI_PAL_TAG < 11u) || (v >= UI_THEME_TAG && v - UI_THEME_TAG < NPALETTES);
+    return v < 20u || (v >= UI_PAL_TAG && v - UI_PAL_TAG < 11u) || (v >= UI_THEME_TAG && v - UI_THEME_TAG < UI_NIDS);
 }
 
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }

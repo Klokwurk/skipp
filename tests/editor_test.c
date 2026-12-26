@@ -187,7 +187,7 @@ static int wide_ids(void)
 static int preferences(void)
 {
     int bad = 0;
-    uint8_t a[4] = {0, 3, 0, 0};                          /* (THEME: 3, SAPPHIRE) */
+    uint8_t a[4] = {0, 3, 0, 0};                          /* (THEME: 3, REEF) */
     reset();
     uint32_t n = request(ED_INFO, a, 0);
     bad += check("INFO (2.0) the song's tag last: 58 01 01 (LIST2, NEW, COPY+, CHAIN, ONCE, EMPTY, CLEAR UNUSED)",
@@ -1569,7 +1569,7 @@ static int custom_colors(void)
     bad += check("(#27) COLORS op 3: the preview dropped, SKIFF again", ok);
 
     ok = colors_req(1, 4u, CC, 99) == 3 && host_wire[6] == 3 && host_wire[7] == 4u && colors_are(CC) &&
-         tokens_are(CC) && ux.skipp && settings.palette == 4u && CPAL_BYTE == (3u | 4u << 2) &&
+         tokens_are(CC) && ux.skipp && settings.palette == 4u && CPAL_BYTE == (3u | 6u << 2) &&
          favorites.factory[14][8] == (CC[0] & 255u) && favorites.factory[14][9] == CC[0] >> 8 &&
          favorites.factory[14][28] == (CC[10] & 255u) && favorites.factory[14][29] == CC[10] >> 8 &&
          !favorites.factory[14][30] && !favorites.factory[14][7];
@@ -1605,7 +1605,7 @@ static int custom_colors(void)
         big[2 + 24] = 0x7F;
         ok &= request(ED_COLORS, big, 2 + 26) && host_wire[5] == 1;
     }
-    ok &= colors_are(CC) && cpal_on() && tokens_are(CC) && CPAL_BYTE == (3u | 4u << 2);
+    ok &= colors_are(CC) && cpal_on() && tokens_are(CC) && CPAL_BYTE == (3u | 6u << 2);
     bad += check("(#27) COLORS: a wrong length, look, op or pack7 answers rc 1, nothing changed", ok);
 
     settings_export(&p);                                    /* the settings record a unit keeps */
@@ -1631,7 +1631,7 @@ static int custom_colors(void)
         static persist_t f;
         memset(&f, 0, sizeof f);
         f.magic = PERSIST_MAGIC; f.palette = palette_to_stored((NPALETTES - 1u)); f.panel = panel;
-        f.favorites.factory[15][14] = 3u | (NPALETTES - 1u) << 2;   /* (no Skiff mark at [15][24]) */
+        f.favorites.factory[15][14] = 3u | UI_PALETTE_ID[NPALETTES - 1u] << 2;   /* (no Skiff mark at [15][24]) */
         memset(&f.favorites.factory[14][8], 0x5A, 22);
         settings_import(&f, (int)sizeof f);
         theme_apply();

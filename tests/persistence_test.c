@@ -784,7 +784,7 @@ int main(void)
         song.playing = 0;
         settings_poll();
         ok &= !persist_pending && persist_saved.palette == palette_to_stored(4u) &&
-              persist_saved.s.cpal == (3u | 4u << 2) &&
+              persist_saved.s.cpal == (3u | 6u << 2) &&
               !memcmp(persist_saved.cpal_cols, raw, sizeof raw) && !memcmp(CPAL_COLS, raw, sizeof raw);
         memset(&favorites, 0, sizeof favorites); memset(&settings, 0, sizeof settings);   /* (a power cycle) */
         memset(&persist_saved, 0, sizeof persist_saved);

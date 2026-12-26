@@ -122,9 +122,16 @@ the selected track's sixteen, A to P. The first pressed is launched (LAUNCH: SEL
 the loop playing, EDIT held too deletes (SAVE held brings it back). ALGORITHM is the track. For 150 ms after OCT+ goes down
 the keys still play (`var_young`), so an octave tap over a run of notes copies nothing. It is held only, never locked.
 **PLAY ORDER** (`bank.c` `ord_*`, `song_poll`): keys pressed one after another in the same hold, up to eight, are played in
-that turn, one pass each, round and round; one pressed twice plays twice. KNOB 3 left takes the last off. A variation launched
-on its own ends it; a deleted one drops out. PLAY starts it from its first. A project keeps it (`project.c`
-`PROJ_ORD_MARK`, in the bytes of Skiff's DRUM-X kit: Skiff and earlier Skipps pass over it).
+that turn, one pass each, round and round; one pressed twice plays twice. A variation launched on its own ends it; a deleted
+one drops out. PLAY starts it from its first. A project keeps it (`project.c` `PROJ_ORD_MARK`, in the bytes of Skiff's DRUM-X
+kit: Skiff and earlier Skipps pass over it).
+**Its knobs** (0.9, Jason's ask: each a clear job; `ui_layer.c` `var_play` `var_set` `var_pick`): KNOB 1 PLAYING, the next or last
+variation there is, launched; in an order a place on or back, and the order stays (`ord_jump`). KNOB 2 NEXT, what comes after
+the one playing: -- (nothing: the place is out), each variation there is, RANDOM (`ORD_RND`: any but the one playing, drawn as
+it is staged). The first turn makes the order, the one playing before it; after keys pressed in turn it sets the last one's
+place. Its place is framed. KNOB 3 MOVE (Jason's pick): the variation KNOB 1 picked trades places with the one beside it, an
+empty one too (`ent_swap`: the PLAY ORDER, the scenes, what plays and is staged keep their loops; a chain's part stays). KNOB 4
+LAUNCH. None of them deletes a variation.
 **PERFORM** (ARP held) keeps mutes, throws and the scenes, on the white keys always (KEYS is gone).
 
 Add a combo here before adding it to the code. Every SHIFT combo has to appear on the SHIFT map.
@@ -561,7 +568,7 @@ The colours differ in lightness as well as hue, and always appear with the track
 - **Sentence case** for the lines that explain, as the mockup's dialog and TAKE box: recording starts after 1, list ALL to add sounds, teach each button and knob. Titles, labels, values and key hints stay in capitals.
 - **Track numbers** (`icons.c` `cv_trk`): no cushions. The number stands alone in its track's colour, as on the HOME lanes: V where Felucca's 16 px cushion went (footer, MIXER, the GLO layer's SOLO keys), M where its 12 px one went (the GLO cards, the layers' mute keys). It's INK on a light tile or a held key, and DIM for a silent track. The TAKE box's chip, the number on its colour, is the one square, as in the mockup.
 
-**Skipp's themes:** SKIPP (the default), HI-CON, PAPER, then nine after Lospec's palettes: SAPPHIRE, REEF, PIRATE, KELP, DUSK, HORIZON, ATARDECER, SUNSET, CALM (sixteen at most: CUSTOM's look is 4 bits; `tools/gen_ui_palettes.py`; credits in LICENSING.md). All but HI-CON and PAPER draw the captain and the sea (`ui_skipp.c`). Skiff's CRYPT, NEON and QUARK, their letters, motifs and MENU's PLAYHEAD are gone (`ui_crypt.c`, `ui_neon.c`, `ui_quark.c`); what follows on them describes Skiff.
+**Skipp's themes:** SKIPP (the default), HI-CON, PAPER, then five after Lospec's palettes: REEF, KELP, DUSK, SUNSET, CALM. Each is stored under a number it keeps (`UI_PALETTE_ID`, sixteen at most: CUSTOM's look is 4 bits); 0.8's SAPPHIRE and PIRATE show SKIPP, HORIZON and ATARDECER SUNSET ( `tools/gen_ui_palettes.py`; credits in LICENSING.md). All but HI-CON and PAPER draw the captain and the sea (`ui_skipp.c`). Skiff's CRYPT, NEON and QUARK, their letters, motifs and MENU's PLAYHEAD are gone (`ui_crypt.c`, `ui_neon.c`, `ui_quark.c`); what follows on them describes Skiff.
 
 **Defaults (Skiff):** a new unit gets SKIFF. **THEME** (the review's R1; MENU > THEME, was COLOR; `tools/gen_ui_palettes.py`): SKIFF, HI-CON, PAPER, CRYPT, NEON, QUARK. A unit on HI-CON or PAPER keeps it; on any other palette of before (GREY, GREEN, AMBER, ICE, VIOLET, ROSE, NIGHT, MONO, Felucca's twenty) it starts on SKIFF. CRYPT (`gfx.c` `ux.crypt`) brings its own font and widgets too (the theming phases C2-C4); NEON (`ux.neon`) CRYPT's
 font and its own widgets (N1-N8); QUARK (`ux.quark`) Skiff's Barlow faces and its own widgets (Q1-Q5).

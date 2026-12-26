@@ -121,7 +121,7 @@ static void sample_record_close(void)
 static void sample_record_pad_idle(void)
 {
     sr_preview.remaining = 0;
-    srec.n = srec.meter = srec.fault = srec.pad_dirty = srec.pad_pending = 0;
+    srec.n = srec.meter = srec.fault = srec.pad_dirty = srec.pad_pending = srec.fresh = srec.confirm = 0;
     srec.normalize = sample_norm_pref;
     srec.state = SR_IDLE;
     sr_wave.n = sr_wave.overview = 0;
@@ -146,7 +146,7 @@ static void sample_record_open(void)
     }
     srec.track = song.sel;
     srec.slot = set >= SMP_NSETS && set < SMP_NALL ? (uint8_t)(set - SMP_NSETS) : 0u;
-    srec.n = srec.meter = srec.confirm = srec.fault = 0;
+    srec.n = srec.meter = srec.confirm = srec.fault = srec.fresh = 0;
     srec.pad = srec.pad_dirty = srec.pad_pending = 0;
     srec.pad_mode = usr_pads[srec.slot];
     srec.limit = SR_MAX_SAMPLES;
@@ -251,6 +251,7 @@ static void sample_record_files_open(void)
     df.err = (uint8_t)df_load(df.cur, sample_record_files_tick);
     sr_wave.n = 0;
     sr_wave.overview = srec.pad_mode;
+    srec.fresh = 0;                                     /* (it is still on the drive) */
     if (!df.err)
         sample_preview_start(&sr_ranges[0]);
 }
@@ -357,8 +358,24 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
         return 0;
     }
     if (pressed & home) {
+        if (srec.state == SR_RECORD && srec.n) {         /* (Skipp) a recording isn't lost to one press: it stops, */
+            fm1_irq_off();
+            sample_record_stop();
+            fm1_irq_on();
+            ui.force = 1;
+            return 1;
+        }
+        if (srec.state == SR_TAKE && srec.fresh && srec.confirm != 2u) {   /* .. and HOME again leaves it */
+            srec.confirm = 2;
+            ui.force = 1;
+            return 1;
+        }
         sample_record_close();
         return 1;
+    }
+    if (pressed && srec.confirm == 2u) {
+        srec.confirm = 0;
+        ui.force = 1;
     }
     int32_t knob[4], walk = 0;
     for (uint32_t k = 0; k < NE; k++) {
@@ -439,8 +456,10 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
             sr_preview.remaining = 0;
         if (srec.state == SR_IDLE || srec.state == SR_ERROR) {
             sr_wave.n = sr_wave.overview = 0;
-            if (sample_record_load())
+            if (sample_record_load()) {
                 srec.state = SR_ERROR;
+                srec.fault = usr_nz[srec.slot] ? 3u : 2u;   /* (the line says which) */
+            }
         }
         srec.selected = 0;
         ui.force = 1;
@@ -525,7 +544,7 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
             uint32_t slot = clamp((int32_t)srec.slot + knob[0], 0, SMP_USER_SLOTS - 1);
             if (slot != srec.slot) {
                 srec.slot = slot;
-                srec.pad_mode |= usr_pads[slot];
+                srec.pad_mode = usr_pads[slot] || (srec.pad_mode && !usr_nz[slot]);   /* (Skipp: what is there) */
                 srec.pad = 0;
             }
             srec.quality = clamp((int32_t)srec.quality + knob[1], 0, 2);
@@ -688,15 +707,19 @@ static void sample_record_trim_labels(const sr_range_t *cut, uint32_t rate)
     cv_text_in(122, 18, 106, &AF_M, b, T_TEXT, T_BG);
     if (srec.pad_mode && !srec.pad_pending) {
         cv_text_in(0, 36, 240, &AF_S, sample_record_pad_fitted() ? "SEL: FULL WAVE" : "SEL: FIT TRIM", T_TEXT, T_BG);
-        cv_text_in(0, 50, 240, &AF_S, sample_record_pad_can_save() ? "SAVE: KEEP TRIM ONLY" :
-            sr_preview.remaining ? "PLAY: STOP PREVIEW" : sample_record_drive() ? "REC: FILES / EDIT: BACK" : "REC: REPLACE PAD / EDIT: BACK", T_MID, T_BG);
+        cv_text_in(0, 50, 240, &AF_S, srec.confirm == 2u ? "NOT SAVED! HOME AGAIN: LEAVE IT" :
+            sample_record_pad_can_save() ? "SAVE: KEEP START TO END" :
+            sr_preview.remaining ? "PLAY: STOP PREVIEW" : sample_record_drive() ? "REC: FILES / EDIT: BACK" : "REC: REPLACE PAD / EDIT: BACK", srec.confirm ? T_ACCENT : T_MID, T_BG);
     } else {
-        cv_text_in(0, 43, 240, &AF_S, srec.pad_pending ? "WRITE FAILED / SAVE: RETRY" :
+        if (!srec.pad_pending)
+            cv_text_in(0, 36, 240, &AF_S, sample_record_drive() ? "SAVE: KEEP   HOME: EXIT" :
+                       "SAVE: KEEP   REC: AGAIN   HOME: EXIT", T_TEXT, T_BG);
+        cv_text_in(0, 50, 240, &AF_S, srec.confirm == 2u ? "NOT SAVED! HOME AGAIN: LEAVE IT" : srec.pad_pending ? "WRITE FAILED / SAVE: RETRY" :
             srec.confirm ? "SAVE AGAIN: REPLACE BANK" :
             sr_preview.remaining ? "PLAY: STOP PREVIEW" :
             srec.clipped ? "FILE CUT TO FIT / REC: FILES" :
             srec.slices ? "WHITE KEY: PLAY PAD / EDIT: ALL" : sample_record_drive() ? "REC: FILES / K2: 16 PADS" :
-            "PLAY: PREVIEW / K2: 16 PADS", T_MID, T_BG);
+            "PLAY: PREVIEW / K2: 16 PADS", srec.confirm ? T_ACCENT : T_MID, T_BG);
     }
     cv_blit(0, 176);
 }
@@ -783,13 +806,14 @@ static void sample_record_draw(void)
     } else {
         if (full || shown.state != state || shown.usb != usb || shown.mic != mic ||
             shown.quality != srec.quality || shown.slices != srec.slices || shown.slot != srec.slot || shown.pad != srec.pad) {
-            const char *status = ready ? "READY TO SAMPLE" : "USB INPUT OFF";
+            const char *status = !ready ? "USB INPUT OFF" : usb ? "READY TO SAMPLE" : "NO SOUND ON USB YET";
             if (mic)
                 status = sample_record_status_name(mic);
             if (state == SR_RECORD)
                 status = usb ? "RECORDING" : "WAITING FOR USB";
             else if (state == SR_ERROR)
-                status = "RECORD / LOAD / SAVE ERROR";
+                status = srec.fault == 2u ? "THIS BANK IS EMPTY" : srec.fault == 3u ? "BANK CANNOT BE TRIMMED" :
+                         srec.fault ? "USB ERROR: TRY AGAIN" : "SAVE FAILED: TRY AGAIN";
             else if (srec.pad_mode && !sample_record_pad_space())
                 status = usr_nz[srec.slot] && !usr_pads[srec.slot] ? "CLEAR BANK FOR PAD TAKES" : "PAD BANK FULL";
             cv_begin(240, 59, T_BG);

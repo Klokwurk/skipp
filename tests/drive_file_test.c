@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Skipp: sounds from a USB drive, on the firmware's own sources (tests/smx_path_test.c's unit: its buttons, main loop and
  * flash). usb_drive_read() is an image file here; what carries it over USB is tests/usb_drive_test.c's. The images are
- * dosfstools' and mtools' (tests/drive_images.py).   tests/drive_file_test IMAGE good|exfat|blank|fuzz */
+ * dosfstools' and mtools' (tests/drive_images.py).   tests/drive_file_test IMAGE good|exfat|blank|fuzz|rec */
 #define FELUCCA_SAMPLER 1
 #define FELUCCA_USB_MIC 1
 #define SMX_PATH_LIB
@@ -9,7 +9,8 @@
 #include <stdlib.h>
 #include <strings.h>
 static void fm1_wdt_feed(void);
-static int usb_audio_can_receive(void) { return 0; }
+static int host_rx;                                     /* USB AUDIO takes sound from a computer or phone */
+static int usb_audio_can_receive(void) { return host_rx; }
 static void usb_audio_switch(unsigned mode, unsigned ms) { (void)mode; (void)ms; }
 static unsigned host_gen, host_input, host_reads, host_fail_at;
 static FILE *host_img;
@@ -213,6 +214,77 @@ static void good(void)
     host_fail_at = 0;
 }
 
+static void sound(uint32_t ms, double hz)                /* a computer plays a tone at the recorder: 1 ms packets */
+{
+    static uint32_t at;
+    for (uint32_t i = 0; i < ms; i++) {
+        int16_t pcm[88];
+        for (uint32_t k = 0; k < 44u; k++, at++)
+            pcm[2u * k] = pcm[2u * k + 1u] = (int16_t)(8000.0 * sin(2.0 * M_PI * hz * at / 44100.0));
+        sample_record_usb(1);
+        sample_record_pcm(pcm, 44u);
+    }
+    frame();
+}
+/* the recorder as someone new to it goes through it: computer sound in, a take, trimmed, kept; what can't be lost */
+static void rec(void)
+{
+    double amp;
+    sample_input_pref = SAMPLE_INPUT_EXT;
+    usb_settings_apply();
+    files_open();
+    check("USB AUDIO off: the recorder says so, REC does nothing", sample_modal && (press(B_REC), srec.state == SR_IDLE), 0);
+    shot("rec_off");
+    press(B_HOME); frame(); frame();
+    host_rx = 1;
+    files_open();
+    shot("rec_silent");
+    sound(50, 441.0);
+    check("sound comes in: the meter", srec.meter > 6000u && srec.state == SR_IDLE, "%u", srec.meter);
+    press(B_EDIT);
+    check("EDIT on an empty bank says it is empty", srec.state == SR_ERROR && srec.fault == 2u, 0);
+    shot("rec_empty");
+    press(B_REC);
+    sound(1000, 441.0);
+    shot("rec_on");
+    check("REC records", srec.state == SR_RECORD && srec.n == 22000u, "%u samples", srec.n);
+    press(B_HOME); frame();
+    check("HOME while recording stops it, the take kept", srec.state == SR_TAKE && sample_modal && take_tone(441.0, &amp) > 0.97, 0);
+    shot("rec_take");
+    press(B_HOME); frame();
+    check("HOME on a take not saved asks first", sample_modal && srec.confirm == 2u, 0);
+    shot("rec_leave");
+    press(B_PLAY);
+    check("  PLAY: stays, plays it", sample_modal && !srec.confirm && sr_preview.remaining, 0);
+    turn(EN_K3, 20); turn(EN_K4, -20);
+    check("K3 START, K4 END", sr_ranges[0].start == 880u && sr_ranges[0].end == 22000u - 880u, "%u %u", sr_ranges[0].start, sr_ranges[0].end);
+    press(B_SAVE); frame(); frame();
+    check("SAVE keeps it, the track plays it", !sample_modal && usr_nz[0] == 1u && TSEL->p[P_E0] == (int16_t)SMP_NSETS, 0);
+    frames(320); go_home(); frame();
+    chord(B_OCTDN, B_EDIT);
+    check("OCT- + EDIT opens it to trim, its cut as saved", srec.state == SR_TAKE && sr_ranges[0].start == 880u, 0);
+    press(B_HOME); frame(); frame();
+    check("  nothing unsaved: HOME leaves at once", !sample_modal, 0);
+    files_open();
+    press(B_REC); sound(300, 441.0); press(B_REC);
+    press(B_HOME); press(B_SAVE);
+    check("SAVE after HOME's question still asks before it replaces a bank", sample_modal && srec.confirm == 1u, 0);
+    press(B_HOME); frame(); press(B_HOME); frame(); frame();
+    check("HOME twice leaves it", !sample_modal && usr_nz[0] == 1u, 0);
+    files_open();
+    turn(EN_K1, 1); turn(EN_K3, 2);
+    check("bank 2, pads", srec.slot == 1u && srec.pad_mode, 0);
+    press(B_REC); sound(300, 441.0); press(B_REC);
+    shot("rec_pad");
+    press(B_SAVE);
+    check("a pad kept", usr_pads[1] && usr_nz[1] == 1u && srec.state == SR_IDLE, 0);
+    shot("rec_pads");
+    turn(EN_K1, -1);
+    check("back on a bank with a whole sample: WHOLE", srec.slot == 0u && !srec.pad_mode, 0);
+    turn(EN_K1, 1);
+    check("on the pads again: PADS", srec.slot == 1u && srec.pad_mode, 0);
+}
+
 int main(int argc, char **argv)
 {
     uint32_t i, k, seed = 1;
@@ -229,6 +301,8 @@ int main(int argc, char **argv)
     host_gen = 1;
     if (!strcmp(argv[2], "good"))
         good();
+    else if (!strcmp(argv[2], "rec"))
+        rec();
     else if (!strcmp(argv[2], "fuzz")) {                /* broken volumes and files: no crash (built with -fsanitize) */
         FILE *real = host_img;
         uint32_t size = host_sectors * 512u, loaded = 0;

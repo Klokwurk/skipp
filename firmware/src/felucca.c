@@ -52,7 +52,7 @@
 #endif
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v0.8"  /* Skipp (on Skiff 2.8, with skiff-hybrid's USB sampler); 1.0: its public release */
+#define FELUCCA_VERSION "v0.9"  /* Skipp (on Skiff 2.8, with skiff-hybrid's USB sampler); 1.0: its public release */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"

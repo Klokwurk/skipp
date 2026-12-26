@@ -894,7 +894,7 @@ weight and no longer sets it), bit 2 reserved for a MIDI monitor, bit 3 favorite
 
 UI_SET ids: 0 palette (0..count-1, the order of UI_PALETTES: GREY GREEN AMBER ICE VIOLET ROSE PAPER
 HI-CON NIGHT MONO; 1.0.2: GREY is the MONO of 1.0.1, MONO a new black and white palette; Skiff: SKIFF HI-CON PAPER
-CRYPT NEON QUARK; Skipp: SKIPP HI-CON PAPER SAPPHIRE REEF PIRATE KELP DUSK HORIZON ATARDECER SUNSET CALM, and (#27) CUSTOM last while a set is stored), 1 font (retired: rc 2), 2 reserved, 3 preset filter (0 all, 1 favorites). Unsupported state
+CRYPT NEON QUARK; Skipp: SKIPP HI-CON PAPER REEF KELP DUSK SUNSET CALM (0.8 had SAPPHIRE, PIRATE, HORIZON and ATARDECER too: go by the names of cmd 36), and (#27) CUSTOM last while a set is stored), 1 font (retired: rc 2), 2 reserved, 3 preset filter (0 all, 1 favorites). Unsupported state
 fields are 127.
 Both u28 signatures are four least-significant-first 7-bit bytes; compare them
 to refresh changed favorites and user slots. Factory references use stable
@@ -991,7 +991,7 @@ MENU › DISPLAY › THEME has the user's colours as its last value, CUSTOM, onc
 Felucca 1.6's CUSTOM palette and its PALETTE_GET / PALETTE_SET by Leo Kuroshita; Skiff's 80 is PERFORM, so here one
 command does both). A set is eleven colours: BG SURF TEXT THEME ACCENT, then the six tracks' (T1..T6), each RGB565,
 22 bytes low byte first as the device stores them and sent as pack7 (26 bytes; Felucca sends three 7-bit bytes a
-colour, which costs the FM-1 more code), and a look: the built-in THEME (0..11, the order of
+colour, which costs the FM-1 more code), and a look: the built-in THEME (0..7, the order of
 `UI_PALETTES`) whose faces and widgets it wears (CRYPT's pixel letters and skulls, NEON's chrome and sun, QUARK's
 brackets; SKIFF, HI-CON and PAPER: BLOCKS). The device derives the other tokens from the five as for its own palettes
 (`firmware/src/gfx.c` `palette_set`); a look's art keeps its own colours (CRYPT's flame, NEON's sun bands). `uiCaps`
@@ -1010,9 +1010,9 @@ TEXT on BG and on SURF below 4.5:1, THEME and ACCENT on BG below 3:1, a track's 
 THEME of the device's falls short). With colours nobody can read, the way back is op 2, or the device's MENU: hold HOME,
 THEME is the first row of the first tab (DISPLAY), a knob turn picks a built-in THEME.
 
-While a set is stored, CUSTOM is the last name of `UI_PALETTES` (cmd 36: count 13), `UI_SET` id 0 and `MENU_SET` id 0
-take 12, `UI_STATE`'s palette byte is 12 while it is in use, and MENU_DESC id 0 has thirteen values. With none stored:
-twelve, and `UI_SET` 0 with 12 answers rc 1.
+While a set is stored, CUSTOM is the last name of `UI_PALETTES` (cmd 36: count 9), `UI_SET` id 0 and `MENU_SET` id 0
+take 8, `UI_STATE`'s palette byte is 8 while it is in use, and MENU_DESC id 0 has nine values. With none stored:
+eight, and `UI_SET` 0 with 8 answers rc 1.
 
 Stored with the settings (object 1: a full backup carries it), in favourites bytes no engine uses: the eleven colours
 low byte first at `factory[14][8..29]` (DRUM-X's row past its presets; `eng_drumx.c` keeps them at 64 at most),
@@ -1067,7 +1067,7 @@ rc 1), and the indexes after them are lower than before:
 
 | index | id | name | kind | values (min 0) | default | tab |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | 0 | THEME (Felucca's COLOR) | 0 | 0..11: SKIPP HI-CON PAPER SAPPHIRE REEF PIRATE KELP DUSK HORIZON ATARDECER SUNSET CALM (the order of `UI_PALETTES`); (#27) 12 CUSTOM while a set is stored | SKIFF (a new unit) | 0 DISPLAY |
+| 0 | 0 | THEME (Felucca's COLOR) | 0 | 0..7: SKIPP HI-CON PAPER REEF KELP DUSK SUNSET CALM (the order of `UI_PALETTES`); (#27) 8 CUSTOM while a set is stored | SKIFF (a new unit) | 0 DISPLAY |
 | 1 | 2 | LARGE | 0 | 0 OFF, 1 ON | OFF | 0 DISPLAY |
 | 2 | 3 | ANIM | 0 | 0 ON, 1 OFF | ON | 0 DISPLAY |
 | 3 | 4 | LEDS | 0 | 0 OFF, 1 DIM LO, 2 DIM HI, 3 INV (darkest first, as the menu steps them) | DIM HI | 0 DISPLAY |

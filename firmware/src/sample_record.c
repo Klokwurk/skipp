@@ -23,6 +23,7 @@ static struct {
     int32_t predictor, sum;
     char name[8];                               /* the drive file it came from, no name: a recording */
     uint8_t clipped;                            /* the file was longer than the room for it */
+    uint8_t fresh;                              /* (Skipp) a recording not saved yet: HOME asks (confirm 2) */
 } srec;
 /* Entire take, then the 16 pads. The recorder has no audio-sized RAM allocation of its own. */
 static sr_range_t sr_ranges[17] __attribute__((section(".ramx")));
@@ -192,6 +193,7 @@ static void sample_record_stop(void)
         sr_ranges[0] = (sr_range_t){0, srec.n};
         if (srec.pad_mode && srec.n && !srec.fault)
             srec.pad_dirty = 1;
+        srec.fresh = srec.n && !srec.fault;
         RING_PUBLISH();
         srec.state = srec.fault ? SR_ERROR : srec.n ? SR_TAKE : SR_IDLE;
     }
@@ -223,7 +225,7 @@ static void sample_record_start(void)
     srec.seed[0] = srec.seed[1] = 0;
     srec.peak_known = 1;
     srec.name[0] = 0;
-    srec.clipped = 0;
+    srec.clipped = srec.fresh = 0;
     srec.normalize = sample_norm_pref;
     srec.predictor = srec.sum = 0;
     RING_PUBLISH();

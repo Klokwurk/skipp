@@ -43,7 +43,6 @@ static int bk_ver(uint32_t v) { return v == BK_VER || v == BK_VER2 || v == BK_VE
 #define BK_REC (BK_MOT + MOTION_MAX * 4u)
 #define BK_LEN (BK_PER * BK_REC)                   /* a chunk's payload */
 #define BK_NSECT 20u
-#define BK_NONE 0xFFu
 #define BK_MAGIC 0x31424B53u                       /* "SKB1" */
 _Static_assert(BK_REC == 888u && BK_LEN <= 4096u - 256u && BK_CHUNKS + 4u == BK_NSECT, "pattern bank layout");
 typedef struct { uint32_t magic, chunk, seq, len, sum, rsv[2], hsum; } bk_hdr_t;   /* at a sector's 0 */
@@ -1075,36 +1074,48 @@ static int q_empty(const launch_t *q)               /* the pattern in q: no step
  * on the entry it left, until stopped (a chunk written then to make room) */
 /* (Skipp) PLAY ORDER: OCT+ held, variation keys pressed one after another (ui_layer.c var_key): the track plays them in
  * that turn, one pass each, round and round, until a variation is launched on its own. lists.ord[k]: how many, then the
- * entries (the project's, as the list); ord_pos the place playing, ord_to the one staged, + 1 (0 none). An order is on
+ * entries (the project's, as the list); ord_pos the place playing, ord_to the one staged, + 1 (0 none), ORD_JUMP too: by
+ * ord_jump, not as its next. An order is on
  * from two places. SONG on: the song's list instead */
-static uint8_t ord_to[NTRK] __attribute__((section(".pool")));
 static uint32_t ord_len(uint32_t k) { uint32_t n = lists.ord[k % NTRK][0]; return n <= ORD_N ? n : 0u; }
 static int ord_on(uint32_t k) { return ord_len(k) > 1u && !lists.song; }
 static void ord_clear(uint32_t k)
 {
     memset(lists.ord[k % NTRK], 0, sizeof lists.ord[0]);
-    ord_pos[k % NTRK] = 0;
+    ord_pos[k % NTRK] = ord_to[k % NTRK] = 0;
 }
-static int ord_add(uint32_t k, uint32_t e)         /* 0: it is full */
+/* the variation place i plays (ORD_RND: any other than the one playing, drawn as it is staged); BK_NONE: no such place */
+static uint32_t ord_at(uint32_t k, uint32_t i) { return i < ord_len(k) ? lists.ord[k % NTRK][1u + i] : BK_NONE; }
+/* a place put in before place i (the end: i the length), playing e; 0: it is full */
+static int ord_put(uint32_t k, uint32_t i, uint32_t e)
 {
-    uint32_t n = ord_len(k);
-    if (n >= ORD_N)
+    uint32_t n = ord_len(k), j;
+    uint8_t *o = lists.ord[k % NTRK] + 1;
+    if (n >= ORD_N || i > n)
         return 0;
-    lists.ord[k % NTRK][1u + n] = (uint8_t)(e % NENT);
-    lists.ord[k % NTRK][0] = (uint8_t)(n + 1u);
+    for (j = n; j > i; j--)
+        o[j] = o[j - 1u];
+    o[i] = (uint8_t)e;
+    o[-1] = (uint8_t)(n + 1u);
+    if (n && i <= ord_pos[k % NTRK])
+        ord_pos[k % NTRK]++;
     bk.gen++;
     return 1;
 }
-static void ord_drop(uint32_t k)                   /* its last place off */
+static int ord_add(uint32_t k, uint32_t e) { return ord_put(k, ord_len(k), e); }
+/* place i out of it: the ones after it move up, the one playing goes on (it itself out: the one now there is next) */
+static void ord_cut(uint32_t k, uint32_t i)
 {
-    uint32_t n = ord_len(k);
-    k %= NTRK;
-    if (!n)
+    uint32_t n = ord_len(k), j;
+    uint8_t *o = lists.ord[k % NTRK] + 1, *at = &ord_pos[k % NTRK];
+    if (i >= n)
         return;
-    lists.ord[k][n] = 0;
-    lists.ord[k][0] = (uint8_t)(n - 1u);
-    if (ord_pos[k] >= n - 1u)
-        ord_pos[k] = 0;
+    for (j = i; j + 1u < n; j++)
+        o[j] = o[j + 1u];
+    o[n - 1u] = 0;
+    o[-1] = (uint8_t)(n - 1u);
+    if (i <= *at)
+        *at = (uint8_t)(*at ? *at - 1u : n > 1u ? n - 2u : 0u);
     bk.gen++;
 }
 static void ord_tidy(uint32_t k)                   /* the places of variations deleted since go out of it */
@@ -1112,7 +1123,7 @@ static void ord_tidy(uint32_t k)                   /* the places of variations d
     uint8_t *o = lists.ord[k];
     uint32_t i, m = 0, n = ord_len(k), at = ord_pos[k];
     for (i = 0; i < n; i++)
-        if (ent_on(k, o[1u + i] % NENT))
+        if (o[1u + i] == ORD_RND || ent_on(k, o[1u + i] % NENT))
             o[1u + m++] = o[1u + i];
         else if (i < ord_pos[k])
             at--;
@@ -1122,6 +1133,21 @@ static void ord_tidy(uint32_t k)                   /* the places of variations d
     o[0] = (uint8_t)m;
     ord_pos[k] = (uint8_t)(at < m ? at : 0u);
     bk.gen++;
+}
+/* one of track k's variations by chance, not the one it is on while there is another (a chain: by its first part) */
+static uint32_t ord_draw(uint32_t k)
+{
+    static uint32_t x;
+    uint32_t e, b0, b1, cur, n = 0, got;
+    ent_block(k, lists.cur[k] % NENT, &cur, &b1);
+    for (got = cur, e = 0; e < NENT; e++) {
+        if (!ent_on(k, e) || (ent_block(k, e, &b0, &b1) && b0 != e) || e == cur)
+            continue;
+        x = x * 1664525u + 1013904223u + fm1_ms;
+        if (!((x >> 16) % ++n))
+            got = e;
+    }
+    return got;
 }
 static void bank_poll_trk(uint32_t k)
 {
@@ -1137,6 +1163,9 @@ static void bank_poll_trk(uint32_t k)
         q->armed = 0;
         if (!q->adv)
             (void)ent_go(k, q->slot);
+        if (ord_to[k] & ORD_JUMP)
+            ord_pos[k] = (uint8_t)((ord_to[k] & 15u) - 1u);
+        ord_to[k] = 0;
         q->adv = 0;
         return;
     }
@@ -1183,8 +1212,8 @@ static void bank_poll_trk(uint32_t k)
             chain_p0[k] = (uint16_t)(take_p0[k] + 1u);
         }
     }
-    if (q->adv && ord_to[k])                       /* (Skipp) the PLAY ORDER's next came in */
-        ord_pos[k] = (uint8_t)(ord_to[k] - 1u);
+    if (ord_to[k] && (q->adv || (ord_to[k] & ORD_JUMP)))   /* (Skipp) the PLAY ORDER's next came in, or the one jumped to */
+        ord_pos[k] = (uint8_t)((ord_to[k] & 15u) - 1u);
     ord_to[k] = 0;
     q->adv = 0;
     trk_pid[k] = (uint8_t)(q->id == PAT_NONE ? 0u : q->id + 1u);   /* ((1.2.1, #12) a rest: on no pattern) */
@@ -1367,13 +1396,15 @@ static void song_poll(void)
                                                     * next part, its first after its last); (Skipp) the PLAY ORDER's */
             uint32_t to = !ord_on(k) || (blk && cur < b1) ? 0u : (ord_pos[k] + 1u) % ord_len(k) + 1u;
             e = to ? lists.ord[k][to] : blk ? (cur < b1 ? cur + 1u : b0) : NENT;
+            if (e == ORD_RND && to)                /* (drawn once, as it is staged) */
+                e = !song.playing ? NENT : q->armed && q->adv && ord_to[k] == to && ent_on(k, q->slot) ? q->slot : ord_draw(k);
             if (q->armed && q->adv && q->slot != e) {
                 q->armed = 0;
                 bk.gen++;
             }
             if (song.playing && e < NENT && !wait && !q->armed && !q->done)
                 (void)stage_entry(k, e, LAUNCH_LOOP, 1u, 1u);
-            if (q->armed && q->adv)
+            if (q->armed && q->adv && !(ord_to[k] & ORD_JUMP))
                 ord_to[k] = (uint8_t)to;
             continue;
         }
@@ -1444,7 +1475,7 @@ static void chain_top(void)
     for (k = 0; k < NTRK; k++) {
         if (ord_on(k)) {                           /* (Skipp) a PLAY ORDER from its first place */
             ord_pos[k] = 0;
-            if (trk_ent(k) != lists.ord[k][1])
+            if (lists.ord[k][1] != ORD_RND && trk_ent(k) != lists.ord[k][1])
                 (void)ent_go(k, lists.ord[k][1]);
         }
         if ((e = trk_ent(k)) >= NENT)
@@ -1488,6 +1519,8 @@ static int bank_cancel(uint32_t k)
     k %= NTRK;
     if (!launch_q[k].adv)
         launch_q[k].armed = 0;
+    if (ord_to[k] & ORD_JUMP)
+        ord_to[k] = 0;
     chain_go[k] = 0;
     bk.gen++;
     return was;
@@ -1586,6 +1619,46 @@ static uint32_t scene_slot(uint32_t s, uint32_t k)
     return c && c <= BK_SLOTS ? c - 1u : BK_NONE;
 }
 static uint32_t scene_now(void) { return scene_last; }
+/* (Skipp) track k's entries e and f change places (one of them may be empty): the list, their REPS and sounds, what plays
+ * and what is staged, the PLAY ORDER and the scenes go on naming the same loops. 0: one is a chain's part, left as it is */
+static int ent_swap(uint32_t k, uint32_t e, uint32_t f)
+{
+    uint32_t i, b0, b1, was = list_sig(k);
+    launch_t *q = &launch_q[k];
+#define SWAPPED(x) ((x) == e ? f : (x) == f ? e : (x))
+    if (ent_block(k, e, &b0, &b1) || ent_block(k, f, &b0, &b1))
+        return 0;
+    for (i = 0; i < 2u; i++) {
+        uint8_t t = lists.ent[k][e][i];
+        lists.ent[k][e][i] = lists.ent[k][f][i];
+        lists.ent[k][f][i] = t;
+        t = lists.snd[k][e][i];
+        lists.snd[k][e][i] = lists.snd[k][f][i];
+        lists.snd[k][f][i] = t;
+    }
+    lists.cur[k] = (uint8_t)SWAPPED(lists.cur[k]);
+    q->slot = (uint8_t)SWAPPED(q->slot);
+    if (chain_go[k])
+        chain_go[k] = (uint8_t)(SWAPPED(chain_go[k] - 1u) + 1u);
+    if (q_lsig[k] == was)                          /* (what is staged is the same: it stays) */
+        q_lsig[k] = list_sig(k);
+    for (i = 1; i <= ord_len(k); i++)
+        lists.ord[k][i] = (uint8_t)SWAPPED(lists.ord[k][i]);
+    for (i = 0; i < SCENES; i++) {
+        uint32_t c = scene_slot(i, k), x, at = k < 4u ? 3u * i + 5u * k / 8u : 50u + 2u * i + 5u * (k - 4u) / 8u;
+        if (c == BK_NONE || (x = ((c + 1u) ^ (SWAPPED(c) + 1u)) << (5u * (k < 4u ? k : k - 4u) % 8u)) == 0u)
+            continue;
+        SCENE_MEM(at) ^= (uint8_t)x;               /* (its five bits, maybe over two bytes) */
+        if (x >> 8)
+            SCENE_MEM(at + 1u) ^= (uint8_t)(x >> 8);
+    }
+#undef SWAPPED
+    if (k == song.sel % NTRK)
+        sg.entry = lists.cur[k];
+    bk.gen++;
+    ui.force = 1;
+    return 1;
+}
 /* the tracks as they are now into scene s: the entry each is on (bank_cur; none: on no entry's pattern), each MUTE */
 static void scene_store(uint32_t s)
 {
@@ -1702,6 +1775,23 @@ static int entry_go(uint32_t k, uint32_t e)
         ui_say(rc == 2 ? "AUTOMATION FULL " : "LOADED ", b);
     str_cpy(ui.msg2, staged && rc == 2 ? "AUTOMATION FULL" : "", sizeof ui.msg2);
     return rc;
+}
+/* (Skipp) VARIATIONS' KNOB 1: d places on (back) in track k's PLAY ORDER, launched as entry_go does; the order stays */
+static void ord_jump(uint32_t k, int32_t d)
+{
+    uint8_t o[1u + ORD_N], at = ord_pos[k];
+    uint32_t from = ord_to[k] & ORD_JUMP ? (ord_to[k] & 15u) - 1u : at, n = ord_len(k), p, e;
+    p = (uint32_t)((int32_t)(from + n) + (d > 0 ? 1 : -1)) % n;
+    e = lists.ord[k][1u + p];
+    memcpy(o, lists.ord[k], sizeof o);
+    if (entry_go(k, e == ORD_RND ? ord_draw(k) : e) & ~2) {
+        memcpy(lists.ord[k], o, sizeof o);              /* (it could not: as it was) */
+        ord_pos[k] = at;
+        return;
+    }
+    memcpy(lists.ord[k], o, sizeof o);
+    ord_pos[k] = (uint8_t)(song.playing ? at : p);
+    ord_to[k] = (uint8_t)(song.playing ? ORD_JUMP | (p + 1u) : 0u);
 }
 static void entry_ui(uint32_t e) { (void)entry_go(song.sel % NTRK, e); }
 /* (phase 5) SAVE > PATTERNS, the pool view: how many use pattern id: the entries naming it (the lists, the saved

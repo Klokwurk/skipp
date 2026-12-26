@@ -6,7 +6,7 @@ Firmware for the M-VAVE FM-1, a pocket groovebox with six tracks. Skipp is Klokw
 
 **Website: <https://klokwurk.github.io/skipp/>** (installer, editor, manual, and the firmware running in your browser)
 
-This is a pre-release: 0.8. Skipp 4 and 6 have run on one FM-1; 0.8 has not yet. Install it at your own risk; the installer saves a backup of your music first.
+This is a pre-release: 0.9. Skipp 0.8 has run on one FM-1; 0.9 has not yet. Install it at your own risk; the installer saves a backup of your music first.
 
 ## What it adds to Skiff 2.8
 
@@ -17,7 +17,7 @@ This is a pre-release: 0.8. Skipp 4 and 6 have run on one FM-1; 0.8 has not yet.
 - **START and END** for a sample, per track, while the pattern runs.
 - **What you play, at the top of the screen:** the selected track's note or chord by name, a drum's lane, a slice or a pad.
 - **Your own drum kit:** DRUM's KIT USR1 to USR3 plays a bank you recorded or loaded from a drive, pads 1 to 8 on its eight lanes, with a level, pan, tune and decay for each.
-- **Its own look:** the captain at the wheel, nodding on 2 and 4, and the sea, and nine themes after [Lospec](https://lospec.com/palette-list) palettes: SAPPHIRE (*Sand + Sapphire* by Ruminino), REEF (*Coral Reef* by Xandre), PIRATE (*Ye Olde Pirate Modde* by Levellass, submitted by P-Tux7), KELP (*seaflower15* by un_deady), DUSK (*Pirate's Adventure* by Siegraas), HORIZON (*Sunset horizon* by pp nn), ATARDECER (*Atardecer* by sebastian rodriguez), SUNSET (*Sunset 8* by SamRI) and CALM (*Calm Sunset* by Paulina Riva).
+- **Its own look:** the captain at the wheel, nodding on 2 and 4, and the sea, and five themes after [Lospec](https://lospec.com/palette-list) palettes: REEF (*Coral Reef* by Xandre), KELP (*seaflower15* by un_deady), DUSK (*Pirate's Adventure* by Siegraas), SUNSET (*Sunset 8* by SamRI) and CALM (*Calm Sunset* by Paulina Riva).
 - Left out to make room: Skiff's CRYPT, NEON and QUARK themes and its DRUM-X engine. A project that used DRUM-X plays DRUM in its place.
 - The BREAK and FUNK loops moved out of the firmware to `assets/breaks/`.
 - Fixes by rpekarsky and Skiff pull request 178.
