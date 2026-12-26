@@ -725,7 +725,8 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="steps/audition">
       <h3>Hear each step</h3>
       <p>Stopped, with STEP PREVIEW on, every move of the cursor by <kbd>PRESETS</kbd> plays the step it lands on, once, on NOTES and
-        the grid: here from step 31 on, round to step 8, the empty ones silent.</p>
+        the grid: here from step 31 on, round to step 8, the empty ones silent. In Skipp, changing the pitch with <kbd>KNOB 1</kbd> plays
+        the step too.</p>
     </li>
     <li class="step" id="steps/grid">
       <h3>Drum steps</h3>
@@ -742,7 +743,21 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <div><h3>New in Skipp: how far a click moves</h3>
     <p>Hold <kbd>OCT−</kbd> and turn <kbd>KNOB 2</kbd> to set how far START moves a note with each click, or
       <kbd>KNOB 3</kbd> for LENGTH: 1/64, 1/16, 1/8, 1/4 or 1/2 of a step, a STEP, a BEAT or a BAR. Let go of <kbd>OCT−</kbd> and turn
-      the knob as usual. The line under the notes shows both sizes, START BY and LEN BY. Both are a STEP at power-on. A chord moves as one, and drum tracks' grids work as in Skiff.</p></div>
+      the knob as usual. The line under the notes shows both sizes, START BY and LEN BY. Both are a STEP at power-on. A chord moves as one unless you pick a note of it, below, and drum tracks' grids work as in Skiff.</p></div>
+  </div>
+  <div class="note-moves" id="chord-notes">
+    <img src="img/steps/chord-key.png" alt="NOTES: G4 IN, a chord of four notes on step 1" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: build a chord note by note</h3>
+    <p>On NOTES, on a POLY track, hold <kbd>OCT−</kbd> and tap a key: its note joins the chord on the step you're on, and the header says G4 IN.
+      The same key again takes it out. A step holds up to four notes. For a wider chord, tap <kbd>OCT+</kbd> or <kbd>OCT−</kbd> first to
+      shift the keys, then hold <kbd>OCT−</kbd> and add.</p></div>
+  </div>
+  <div class="note-moves" id="one-note">
+    <img src="img/steps/chord-note.png" alt="NOTES: the E4 of a chord starts later and lasts longer than the others" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: move one note of a chord</h3>
+    <p>With REC off, tap a key of the chord to pick its note. <kbd>KNOB 2</kbd>, START, and <kbd>KNOB 3</kbd>, LENGTH, now change only that
+      note, as finely as START BY and LEN BY say, so you can strum a chord or let one note ring. Tap the key again to drop it.
+      A pattern keeps up to 32 such notes. It works on POLY tracks, on steps without RATCH or FLAM.</p></div>
   </div>
 </section>
 
@@ -951,6 +966,20 @@ footer p { max-width: 1240px; margin: 6px auto; }
         applies it (OCT− cancels). On a drum track it fills the selected lane.</p>
     </li>
   </ol>
+  <div class="note-moves" id="more-directions">
+    <img src="img/variation/skipp-direction.png" alt="PATTERN: the direction set to one of Skipp's own" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: four more directions</h3>
+    <p>On PATTERN, <kbd>PRESETS</kbd> goes on past RAND. With eight steps, PING2 plays up and down with each end twice
+      (… 7 8 8 7 …), CONV from the outside in (1 8 2 7 3 6 4 5) and SKIP every other step, then the ones between (1 3 5 7 2 4 6 8).
+      WALK goes a step on or back by chance, on a little more often.</p></div>
+  </div>
+  <div class="note-moves" id="direction-lfo">
+    <img src="img/variation/skipp-mod-dir.png" alt="MOD: the LFO sent to DIR, up to SKIP" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: an LFO on the direction</h3>
+    <p>On <a href="#modulation/mod">MOD</a>, set a slot's SOURCE to LFO and its DEST to DIR, and the direction changes while the pattern plays.
+      <kbd>KNOB 4</kbd> sets how far along the list it goes, about 12 % for each place, and the screen says UP TO and the name. Any other
+      source works too.</p></div>
+  </div>
 </section>
 
 <section class="chapter" id="chord-follow" data-n="21" data-group="MAKE MUSIC" data-video="E7aYH2h27BE">
