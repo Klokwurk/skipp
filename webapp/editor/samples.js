@@ -150,6 +150,12 @@ function cutFade(raw, a, b) {
   }
   return x;
 }
+/* the zero crossing of raw nearest to i, at most reach samples away; i itself when there is none */
+function nearZero(raw, i, reach = 220) {
+  for (let d = 0; d <= reach; d++) for (const j of d ? [i - d, i + d] : [i])
+    if (j > 0 && j < raw.length && (raw[j] === 0 || raw[j - 1] < 0 !== raw[j] < 0)) return j;
+  return i;
+}
 const takeSample = (raw, a, b) => normalize(cutFade(raw, a, b));
 
 /* (#35) a DRUM KIT for a user slot: rows by lane (LANES), each null or {raw, a, b, lvl 0..1} -> buildSlot's zones,
@@ -234,6 +240,22 @@ function buildSlot(name, zonesIn) {
     hdr[b + 24] = z.idx; hdr[b + 25] = z.lo; hdr[b + 26] = z.hi; hdr[b + 27] = 0;
   });
   return { hdr, data, zones };
+}
+
+/* writes a built slot to USR(k + 1): rq sends a request (protocol.js), tell(bytes done) after each piece. The device stops
+   its transport first; the slot is empty from the first piece until the last is in */
+const SMP_RC = { 1: "size", 2: "header", 3: "data CRC", 4: "flash", 5: "zones" };
+async function sendSlot(rq, k, { hdr, data }, tell = () => {}) {
+  let r = parse[CMD.SMP_BEGIN](await rq(req.smpBegin(k), { timeout: 1000, retries: 0 }));
+  if (r.rc) throw new Error("begin rc " + r.rc);
+  for (let off = 0; off < data.length; off += 256) {
+    const a = SMP.DATA_OFF + off;
+    const w = parse[CMD.SMP_WRITE](await rq(req.smpWrite(k, a, data.subarray(off, off + 256)), { timeout: 1000, retries: 1 }));
+    if (w.rc) throw new Error(`write at 0x${a.toString(16)} rc ${w.rc}`);
+    tell(Math.min(data.length, off + 256));
+  }
+  r = parse[CMD.SMP_END](await rq(req.smpEnd(k, hdr), { timeout: 2000, retries: 0 }));
+  if (r.rc) throw new Error(`end rc ${r.rc} (${SMP_RC[r.rc] || "?"})`);
 }
 
 /* ---- the sounds of a slot, files, packs, the recorder --- */

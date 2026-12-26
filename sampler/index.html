@@ -1,20 +1,21 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Skipp's phone sampler: record, trim and keep sounds on the phone (sampler.js; the sounds' own code: ../samples.js).
-     web/make_site.py puts it at sampler/ on the site, beside skipp.css, sea.js, samples.js and fonts/. -->
+<!-- Skipp's phone sampler: record, trim and keep sounds on the phone, send them to the FM-1's slots, swap its sounds
+     (sampler.js; shared with the editor: ../protocol.js, ../samples.js, ../themes.js).
+     web/make_site.py puts it at sampler/ on the site, beside skipp.css, sea.js, the shared scripts and fonts/. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Skipp Sampler</title>
-<meta name="description" content="Record, trim and keep sounds on the phone, for Skipp on the M-VAVE FM-1.">
+<meta name="description" content="Record, trim and keep sounds on the phone, and send them to Skipp on the M-VAVE FM-1.">
 <meta name="theme-color" content="#001018">
 <link rel="icon" href="../favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../skipp.css">
 <style>
   * { box-sizing: border-box; min-width: 0; }
-  html { color-scheme: dark; background: var(--sk-bg); }
+  html { background: var(--sk-bg); }
   body { margin: 0 auto; max-width: 520px; height: 100dvh; display: flex; flex-direction: column; background: var(--sk-bg); color: var(--sk-fg);
     font: 16px/1.45 var(--sk-sans); -webkit-tap-highlight-color: transparent; padding-top: env(safe-area-inset-top); }
   [hidden] { display: none !important; }
@@ -31,7 +32,7 @@
   button:disabled { opacity: .45; cursor: default; }
   :focus-visible { outline: 3px solid var(--sk-t2); outline-offset: 2px; }
   .btn { font: 700 22px/1 var(--sk-cond); background: var(--sk-raise); color: var(--sk-fg); min-height: 52px; padding: 14px 10px; flex: 1; }
-  .btn.go { background: var(--sk-acc); color: #001018; flex: none; }
+  .btn.go { background: var(--sk-acc); color: var(--sk-bg); flex: none; }
   .link { background: none; color: var(--sk-label); font-size: 14px; min-height: 44px; padding: 0 12px; }
   .link.ask { color: var(--sk-rec); font-weight: 600; }
   .row { display: flex; gap: 10px; align-items: center; }
@@ -57,7 +58,31 @@
   .open { background: none; text-align: left; padding: 9px 0; min-height: 62px; display: block; }
   .open b { font: 700 22px/1.1 var(--sk-cond); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li canvas { width: 84px; height: 36px; background: var(--sk-tile); }
-  nav { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--sk-line); padding: 0 10px env(safe-area-inset-bottom); flex: none; }
+  .chip { background: none; color: var(--sk-label); font-size: 14px; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 7px; }
+  .chip::before { content: ""; width: 9px; height: 9px; border-radius: 9px; background: currentColor; flex: none; }
+  .chip.on { color: var(--sk-t2); opacity: 1; }
+  #tracks { display: grid; grid-template-columns: repeat(3, 1fr); }
+  #theme { background: var(--sk-bg); color: var(--sk-label); border: 0; font-size: 14px; min-height: 44px; }
+  .seg { display: flex; gap: 8px; flex: none; }
+  .seg button { flex: 1; font: 700 20px/1.1 var(--sk-cond); min-height: 48px; background: var(--sk-tile); color: var(--sk-label); border: 2px solid transparent; padding: 6px 4px; }
+  .seg button[aria-pressed="true"] { background: var(--sk-raise); color: var(--sk-fg); border-color: var(--sk-acc); }
+  .seg small { display: block; font: 13px/1.3 var(--sk-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .pads label { background: var(--sk-tile); padding: 7px 11px 6px; border-bottom: 4px solid var(--sk-line); }
+  .pads label.on { border-color: var(--c); }
+  .pads b { font: 700 19px/1.1 var(--sk-cond); display: block; }
+  .pads select { width: 100%; background: var(--sk-tile); color: var(--sk-label); border: 0; padding: 0; min-height: 28px; font-size: 14px; }
+  progress { width: 100%; height: 8px; accent-color: var(--sk-acc); flex: none; }
+  .over { color: var(--sk-t1); }
+  .set { border-bottom: 1px solid var(--sk-line); padding: 12px 0; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+  .set b { font: 700 22px/1.1 var(--sk-cond); display: block; }
+  .set .seg { grid-column: 1 / -1; padding-top: 6px; }
+  .set .seg button { min-height: 44px; font-size: 18px; background: var(--sk-raise); color: var(--sk-fg); }
+  .set .seg button.ask { background: var(--sk-rec); color: #fff; }
+  .sounds { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .sounds button { font: 700 18px/1.1 var(--sk-cond); min-height: 48px; background: var(--sk-tile); padding: 6px 10px; text-align: left; border: 2px solid transparent; overflow-wrap: anywhere; }
+  .sounds button.on { border-color: var(--sk-acc); background: var(--sk-raise); }
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--sk-line); padding: 0 10px env(safe-area-inset-bottom); flex: none; }
   nav button { font: 700 19px/1 var(--sk-cond); color: var(--sk-label); background: none; min-height: 56px; border-top: 3px solid transparent; margin-top: -1px; }
   nav button[aria-current] { color: var(--sk-fg); border-color: var(--sk-acc); }
   #say { background: var(--sk-raise); margin: 0; padding: 12px 20px; flex: none; }
@@ -67,7 +92,7 @@
 </head>
 <body>
 <section class="view" id="v-record">
-  <header><h1>Record</h1><button class="link" id="keep">Save for offline</button></header>
+  <header><h1>Record</h1><span class="row" style="gap:0"><select id="theme" aria-label="Colors"></select><button class="link" id="keep">Save for offline</button></span></header>
   <canvas class="sea" data-px="3" data-base="../"></canvas>
   <div class="main">
     <label class="pick"><span>Microphone</span><select id="mic"><option value="">Phone's choice</option></select></label>
@@ -85,10 +110,10 @@
     <div class="row between"><span class="sm" id="t0"></span><span class="kept" id="kept"></span><span class="sm" id="t1"></span></div>
     <div class="row"><button class="btn" id="hear">Play</button><button class="btn" id="auto">Cut silence</button></div>
     <div class="row"><button class="btn" id="zin">Zoom in</button><button class="btn" id="zout">Zoom out</button></div>
+    <label class="row sm" style="min-height:44px"><input type="checkbox" id="snap" checked style="width:22px;height:22px;accent-color:var(--sk-acc)"> Snap to zero crossings, for cuts without a click</label>
     <p class="sm" id="fits"></p>
     <div class="fill"></div>
-    <div class="row"><button class="btn" id="share">Share as WAV</button></div>
-    <button class="btn go" id="done">Keep on phone</button>
+    <div class="row"><button class="btn" id="share">Share as WAV</button><button class="btn go" id="done" style="flex:1.3">Keep on phone</button></div>
   </div>
 </section>
 <section class="view" id="v-sounds" hidden>
@@ -99,9 +124,40 @@
     <ul id="list"></ul>
   </div>
 </section>
+<section class="view" id="v-send" hidden>
+  <header><h1>Send</h1><button class="chip"></button></header>
+  <div class="main">
+    <div class="seg" id="slots"></div>
+    <div class="seg" id="mode"><button data-m="kit">Drum kit</button><button data-m="one">One sound</button></div>
+    <div class="pads" id="pads"></div>
+    <div id="one"><label class="pick"><span>Sound</span><select id="which"></select></label>
+      <label class="pick" style="margin-top:8px"><span>Plays at its own pitch on</span><select id="root"></select></label></div>
+    <label class="pick"><span>Name on the FM-1</span><input id="sname" type="text" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="done"></label>
+    <p class="sm" id="used"></p>
+    <div class="fill"></div>
+    <progress id="prog" max="1" value="0" hidden></progress>
+    <button class="btn go" id="send"></button>
+    <p class="sm c">Sending stops the music and takes up to 10 seconds.</p>
+  </div>
+</section>
+<section class="view" id="v-library" hidden>
+  <header><h1>Library</h1><button class="chip"></button></header>
+  <div class="main">
+    <div class="seg" id="ltab"><button data-m="presets">Presets</button><button data-m="sets">Sample sets</button></div>
+    <div id="presets" class="main" style="padding:0">
+      <p class="sm">Presets change while the music plays.</p>
+      <div class="seg" id="tracks" role="group" aria-label="Track"></div>
+      <label class="pick"><span>Engine</span><select id="engine"></select></label>
+      <div class="sounds" id="names"></div>
+    </div>
+    <div id="sets"><p class="sm">A set fills one slot. Loading one stops the music for up to 10 seconds.</p><progress id="lprog" max="1" value="0" hidden style="margin-top:8px"></progress><div id="setlist"></div></div>
+  </div>
+</section>
 <p id="say" role="status"></p>
-<nav><button data-v="record">Record</button><button data-v="sounds">My sounds</button></nav>
+<nav><button data-v="record">Record</button><button data-v="sounds">My sounds</button><button data-v="send">Send</button><button data-v="library">Library</button></nav>
+<script src="../protocol.js"></script>
 <script src="../samples.js"></script>
+<script src="../themes.js"></script>
 <script src="../sea.js"></script>
 <script src="sampler.js"></script>
 </body>
