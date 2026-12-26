@@ -22,6 +22,7 @@ static int usb_drive_read(unsigned lba, unsigned char *b, unsigned n)
     return 0;
 }
 static int sample_record_input(uint32_t pressed, uint32_t notes);
+static uint32_t sample_record_can(uint32_t *pads, uint32_t *full);
 #include "../emu/felucca_web.c"
 #include "../../firmware/src/sample_record_store.c"
 #include "../../firmware/src/ui_sample_record.c"

@@ -605,6 +605,9 @@ EXPORT uint32_t web_dim_level(void) { return web_dim_lo; }
 EXPORT uint32_t web_breath_buttons(void) { return led_buttons(fm1_led_breath); }   /* #119: dark .. ~60 % of lit */
 EXPORT uint32_t web_breath_keys(void) { return led_keys(fm1_led_breath); }
 EXPORT uint32_t web_mid_keys(void) { return led_keys(fm1_led_mid); }   /* the DRUM grid's beats: a steady mid level */
+/* (Skipp) the buttons that act in what is up: fm1_led_mid on the brighter LEDs, fm1_led_up on the dimmer ones, meant to
+ * look alike on the unit, so one level here (fm1_led_low, the dimmer ones' glow, is web_dim_buttons') */
+EXPORT uint32_t web_can_buttons(void) { return led_buttons(fm1_led_mid) | led_buttons(fm1_led_up); }
 /* the power-on sweep running: each LED's level now (hal/fm1_led_anim.h: 0..64 /64 of lit, | 0x80 the glow under
  * it), 0..13 the buttons by label, 14..40 the keys F3..G5; 0 when it is not */
 EXPORT uint8_t *web_anim_levels(void)

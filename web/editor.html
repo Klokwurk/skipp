@@ -288,6 +288,8 @@
   #scr-dev .dim .slit { fill: #77777b; }
   #scr-dev .lit .slit { fill: #ececee; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .6)); }
   #scr-dev .mid .slit { fill: #9a9a9e; }
+  #scr-dev .can .face.btn { fill: #8f8978; }
+  #scr-dev .can text { fill: #1d1d1f; }
   #scr-dev .breath .face.btn { animation: scr-breath-btn 1.13s ease-in-out infinite; }
   #scr-dev .breath .slit { animation: scr-breath-slit 1.13s ease-in-out infinite; }
   @keyframes scr-breath-btn { 0%, 100% { fill: #3a3934; } 50% { fill: #d8cfb6; } }
@@ -6948,7 +6950,7 @@ function scrDraw() {
   }
   if (tab === "screen" && pnl.layout && c.web_lit_buttons) {   /* ((2.7) the panel's LEDs: the copy's, as its screen) */
     const v = [c.web_lit_buttons(), c.web_lit_keys(), c.web_dim_buttons(), c.web_dim_keys(), c.web_breath_buttons(),
-      c.web_breath_keys(), c.web_mid_keys()], sig = v.join();
+      c.web_breath_keys(), c.web_mid_keys(), c.web_can_buttons ? c.web_can_buttons() : 0], sig = v.join();
     if (sig !== pnl.leds) { pnl.leds = sig; pnlLights(v); }
   }
   requestAnimationFrame(scrDraw);
@@ -7029,7 +7031,7 @@ function pnlTurn(role, n) {
     pnl.tq = more ? setTimeout(flush, 30) : 0;
   }, 30);
 }
-function pnlLights([litB, litK, dimB, dimK, brB, brK, midK]) {
+function pnlLights([litB, litK, dimB, dimK, brB, brK, midK, canB]) {
   const { B, PLAY_GREEN } = window.PANEL;
   for (const x of pnl.buttons) {
     const bit = 1 << x.bit, green = x.bit === B.PLAY && litB >> PLAY_GREEN & 1;
@@ -7037,6 +7039,7 @@ function pnlLights([litB, litK, dimB, dimK, brB, brK, midK]) {
     x.g.classList.toggle("green", !!green);
     x.g.classList.toggle("dim", !!(dimB & bit));
     x.g.classList.toggle("breath", !!(brB & bit));
+    x.g.classList.toggle("can", !!(canB & bit));
   }
   pnl.keys.forEach((x, i) => {
     x.g.classList.toggle("lit", !!(litK >> i & 1));
