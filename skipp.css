@@ -33,3 +33,4 @@ body.sk { margin: 0; background: var(--sk-bg); color: var(--sk-fg); font: 17px/1
 .warnbox { background: var(--sk-tile); border-top: 4px solid var(--sk-t1); padding: 16px 18px; margin: 0 0 20px; }
 .warnbox p { margin: 0 0 10px; } .warnbox p:last-child { margin: 0; }
 .warnbox label { display: flex; gap: 10px; align-items: flex-start; } .warnbox input { width: 20px; height: 20px; flex: none; margin: 4px 0 0; accent-color: var(--sk-acc); }
+@media (max-width: 420px) { .sknav { font-size: 15px; letter-spacing: .03em; } .sknav, header .sknav { gap: 4px 13px; } .sknav.wrap .home { width: 100%; } }

@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Skipp's phone sampler: record, trim and keep sounds on the phone (sampler.js; the sounds' own code: ../samples.js).
+     web/make_site.py puts it at sampler/ on the site, beside skipp.css, sea.js, samples.js and fonts/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skipp Sampler</title>
+<meta name="description" content="Record, trim and keep sounds on the phone, for Skipp on the M-VAVE FM-1.">
+<meta name="theme-color" content="#001018">
+<link rel="icon" href="../favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../skipp.css">
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  html { color-scheme: dark; background: var(--sk-bg); }
+  body { margin: 0 auto; max-width: 520px; height: 100dvh; display: flex; flex-direction: column; background: var(--sk-bg); color: var(--sk-fg);
+    font: 16px/1.45 var(--sk-sans); -webkit-tap-highlight-color: transparent; padding-top: env(safe-area-inset-top); }
+  [hidden] { display: none !important; }
+  h1 { font: 700 29px/1 var(--sk-cond); margin: 0; }
+  .view { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 20px; min-height: 60px; }
+  .main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 16px; }
+  .fill { flex: 1; }
+  .sm { font-size: 14px; color: var(--sk-label); margin: 0; }
+  .sm:empty { display: none; }
+  .c { text-align: center; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid var(--sk-t2); outline-offset: 2px; }
+  .btn { font: 700 22px/1 var(--sk-cond); background: var(--sk-raise); color: var(--sk-fg); min-height: 52px; padding: 14px 10px; flex: 1; }
+  .btn.go { background: var(--sk-acc); color: #001018; flex: none; }
+  .link { background: none; color: var(--sk-label); font-size: 14px; min-height: 44px; padding: 0 12px; }
+  .link.ask { color: var(--sk-rec); font-weight: 600; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .between { justify-content: space-between; }
+  .pick { background: var(--sk-tile); padding: 10px 14px; display: block; }
+  .pick > span { display: block; font-size: 14px; color: var(--sk-label); }
+  .pick select, .pick input { width: 100%; min-height: 36px; background: var(--sk-tile); border: 0; padding: 0; font: 700 21px/1.3 var(--sk-cond); }
+  canvas.sea { height: clamp(189px, 24dvh, 210px); flex: none; }
+  .time { font: 700 78px/1 var(--sk-cond); text-align: center; font-variant-numeric: tabular-nums; }
+  .lvl { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 20px; flex: none; }
+  .lvl i { background: var(--sk-tile); }
+  .lvl i.on { background: var(--sk-t2); } .lvl i.on.hi { background: var(--sk-t3); } .lvl i.on.top { background: var(--sk-rec); }
+  .recb { width: 112px; height: 112px; flex: none; border-radius: 50%; border: 5px solid var(--sk-fg); margin: 2px auto 0; display: grid; place-items: center; background: none; }
+  .recb i { width: 82px; height: 82px; border-radius: 50%; background: var(--sk-rec); }
+  .recb.on i { width: 46px; height: 46px; border-radius: 7px; }
+  #wave { width: 100%; height: clamp(140px, 26dvh, 260px); flex: none; background: var(--sk-tile); touch-action: none; display: block; }
+  .kept { font: 700 24px/1 var(--sk-cond); color: var(--sk-value); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 48px minmax(0, 1fr) 84px; gap: 12px; align-items: center; border-bottom: 1px solid var(--sk-line); }
+  .play { width: 44px; height: 44px; background: var(--sk-raise); display: grid; place-items: center; padding: 0; }
+  .play::before { content: ""; border-left: 13px solid var(--sk-fg); border-block: 8px solid transparent; margin-left: 3px; }
+  .play.on::before { border: 0; width: 14px; height: 14px; margin: 0; background: var(--sk-fg); }
+  .open { background: none; text-align: left; padding: 9px 0; min-height: 62px; display: block; }
+  .open b { font: 700 22px/1.1 var(--sk-cond); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li canvas { width: 84px; height: 36px; background: var(--sk-tile); }
+  nav { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--sk-line); padding: 0 10px env(safe-area-inset-bottom); flex: none; }
+  nav button { font: 700 19px/1 var(--sk-cond); color: var(--sk-label); background: none; min-height: 56px; border-top: 3px solid transparent; margin-top: -1px; }
+  nav button[aria-current] { color: var(--sk-fg); border-color: var(--sk-acc); }
+  #say { background: var(--sk-raise); margin: 0; padding: 12px 20px; flex: none; }
+  #say:empty { display: none; }
+  @media (max-height: 640px) { canvas.sea { height: 126px; } .time { font-size: 56px; } .recb { width: 88px; height: 88px; } .recb i { width: 62px; height: 62px; } .main { gap: 8px; } }
+</style>
+</head>
+<body>
+<section class="view" id="v-record">
+  <header><h1>Record</h1><button class="link" id="keep">Save for offline</button></header>
+  <canvas class="sea" data-px="3" data-base="../"></canvas>
+  <div class="main">
+    <label class="pick"><span>Microphone</span><select id="mic"><option value="">Phone's choice</option></select></label>
+    <div class="time" id="time">0.0 s</div>
+    <div class="lvl" id="lvl" aria-hidden="true"></div>
+    <button class="recb" id="rec" aria-label="Record"><i></i></button>
+    <p class="sm c" id="hint"></p>
+  </div>
+</section>
+<section class="view" id="v-trim" hidden>
+  <header><h1>Trim</h1><button class="link" id="del"></button></header>
+  <div class="main">
+    <label class="pick"><span>Name</span><input id="name" type="text" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+    <canvas id="wave" tabindex="0" role="img" aria-label="Waveform. Drag the ends to trim."></canvas>
+    <div class="row between"><span class="sm" id="t0"></span><span class="kept" id="kept"></span><span class="sm" id="t1"></span></div>
+    <div class="row"><button class="btn" id="hear">Play</button><button class="btn" id="auto">Cut silence</button></div>
+    <div class="row"><button class="btn" id="zin">Zoom in</button><button class="btn" id="zout">Zoom out</button></div>
+    <p class="sm" id="fits"></p>
+    <div class="fill"></div>
+    <div class="row"><button class="btn" id="share">Share as WAV</button></div>
+    <button class="btn go" id="done">Keep on phone</button>
+  </div>
+</section>
+<section class="view" id="v-sounds" hidden>
+  <header><h1>My sounds</h1></header>
+  <div class="main">
+    <div class="row"><button class="btn" id="add">Add a file</button><input id="file" type="file" accept="audio/*,.wav" multiple hidden></div>
+    <p class="sm" id="none">Nothing here yet. Record a sound, or add an audio file.</p>
+    <ul id="list"></ul>
+  </div>
+</section>
+<p id="say" role="status"></p>
+<nav><button data-v="record">Record</button><button data-v="sounds">My sounds</button></nav>
+<script src="../samples.js"></script>
+<script src="../sea.js"></script>
+<script src="sampler.js"></script>
+</body>
+</html>
