@@ -136,7 +136,7 @@ bc9c0baac749a435 CALM_layer_lock_fx
 0e1d7eaae47ac1b0 CALM_layer_scl_peek
 04319fc9639aee7e CALM_layer_seq_tools
 9ceb54a1f7cbb7b1 CALM_layer_seq_tools_drum
-2f529ea64d09d81b CALM_layer_variations
+14bf5d38a33c30c9 CALM_layer_variations
 2a4db40644f3e559 CALM_learn
 ff0e9f8436157e70 CALM_learn_cc
 662a75a2c4b5dbb5 CALM_lfo
@@ -271,6 +271,8 @@ ff1040c006191b98 CALM_take_partial
 1c2e5beda03fb1b9 CALM_undo_box
 10eeae7c6b700b04 CALM_user
 fe194e8a26d474ad CALM_user_foot
+041abf7a0669b9b9 CALM_var_muted
+13ba36faa864f845 CALM_var_write
 0dca276acf555915 CALM_variation_on
 14b82dfa665b205f CALM_variations
 bcec3b02baec576e CALM_voice
@@ -411,7 +413,7 @@ e62105548c4fd401 CUSTOM_HI-CON_layer_rec_set
 3c5bb5e154452915 CUSTOM_HI-CON_layer_scl_peek
 20cab738f4d2e9db CUSTOM_HI-CON_layer_seq_tools
 8b4f0fd879d530b8 CUSTOM_HI-CON_layer_seq_tools_drum
-9c5b65799eb1cda0 CUSTOM_HI-CON_layer_variations
+101983c0f2ccfdbf CUSTOM_HI-CON_layer_variations
 6cb33690d13c55f6 CUSTOM_HI-CON_learn
 e91e2d2ee294d983 CUSTOM_HI-CON_learn_cc
 36a7c10bc0418445 CUSTOM_HI-CON_lfo
@@ -546,6 +548,8 @@ f1a41f9ba89f4447 CUSTOM_HI-CON_take_box
 1e59d087efc8d1eb CUSTOM_HI-CON_undo_box
 86eb8a426f76d1f6 CUSTOM_HI-CON_user
 6eebb6b1297962f3 CUSTOM_HI-CON_user_foot
+f0860c008c153e7f CUSTOM_HI-CON_var_muted
+7fd8aca6cd08fac3 CUSTOM_HI-CON_var_write
 52cced071709f3b3 CUSTOM_HI-CON_variation_on
 8358cf5fc9495c60 CUSTOM_HI-CON_variations
 384529aa1a2b957f CUSTOM_HI-CON_voice
@@ -686,7 +690,7 @@ ddc7579f9013857e CUSTOM_SKIPP_layer_hint
 9b647dc91926f831 CUSTOM_SKIPP_layer_scl_peek
 ddbae49a4604b737 CUSTOM_SKIPP_layer_seq_tools
 619289c954688d45 CUSTOM_SKIPP_layer_seq_tools_drum
-9c5b65799eb1cda0 CUSTOM_SKIPP_layer_variations
+101983c0f2ccfdbf CUSTOM_SKIPP_layer_variations
 0d0ebe73b3006468 CUSTOM_SKIPP_learn
 323d72813fd592c9 CUSTOM_SKIPP_learn_cc
 e8c83667f79301a4 CUSTOM_SKIPP_lfo
@@ -821,6 +825,8 @@ aeefa6bdaf630f5a CUSTOM_SKIPP_step_tiles_drum
 f67d675a6e3498e9 CUSTOM_SKIPP_undo_box
 d30637379447d699 CUSTOM_SKIPP_user
 866294d6a3f3a82c CUSTOM_SKIPP_user_foot
+f0860c008c153e7f CUSTOM_SKIPP_var_muted
+7fd8aca6cd08fac3 CUSTOM_SKIPP_var_write
 09576ddad179a565 CUSTOM_SKIPP_variation_on
 7f0bb377463128ce CUSTOM_SKIPP_variations
 86db62de8079cfe0 CUSTOM_SKIPP_voice
@@ -963,7 +969,7 @@ ee310229e6163106 DUSK_layer_scl_active
 e91f00defa98f2a1 DUSK_layer_scl_peek
 08df1e872ae5431e DUSK_layer_seq_tools
 7e8d51d47cdba333 DUSK_layer_seq_tools_drum
-c59bd39bc87e0b5f DUSK_layer_variations
+f3c86aca1641af6e DUSK_layer_variations
 c9f93fce93bab4b6 DUSK_learn
 a2c5a85437d168f0 DUSK_learn_cc
 08369b5a140cb635 DUSK_lfo
@@ -1098,6 +1104,8 @@ ecb8ebd00f1ed112 DUSK_take_box
 292b67229ddf40ad DUSK_undo_box
 2e24bf28df3cd964 DUSK_user
 b7ef3e638e45ed64 DUSK_user_foot
+8120e41114c146b5 DUSK_var_muted
+b586506f5b062ca2 DUSK_var_write
 c7978a0afd885795 DUSK_variation_on
 8b24c9b7c1faa87f DUSK_variations
 fe4bd8f365b5ba9f DUSK_voice
@@ -1238,7 +1246,7 @@ cace7c5ee5531052 HI-CON_layer_rec_set
 5fa4368a7d7ec22b HI-CON_layer_scl_peek
 565abb0180595fbe HI-CON_layer_seq_tools
 90c86bea0a61e157 HI-CON_layer_seq_tools_drum
-343de022ea4fd647 HI-CON_layer_variations
+3b62df563c33ab2b HI-CON_layer_variations
 68819367e5db0758 HI-CON_learn
 45039d367943ee10 HI-CON_learn_cc
 e13cd0851bd59d68 HI-CON_lfo
@@ -1373,6 +1381,8 @@ c5b589b7fed92d07 HI-CON_step_tiles_drum
 b9801e248545c02e HI-CON_undo_box
 6a017dec6419e705 HI-CON_user
 1f9f727756a7fac0 HI-CON_user_foot
+65eef4802fe34ee8 HI-CON_var_muted
+9548b768a93c947a HI-CON_var_write
 734f45e3c9875f20 HI-CON_variation_on
 35a6d29bf07c617b HI-CON_variations
 bc2e7261b5777a48 HI-CON_voice
@@ -1515,7 +1525,7 @@ a1c3479a8bcfad06 KELP_layer_perform_scenes
 ba14cc207984c465 KELP_layer_scl_peek
 9c9745e4cad702f4 KELP_layer_seq_tools
 66b5a8c02db3d5e3 KELP_layer_seq_tools_drum
-2662438ef241eb0e KELP_layer_variations
+5306d510192b18c6 KELP_layer_variations
 763410fb76732956 KELP_learn
 1ba43ccd86b1d362 KELP_learn_cc
 b60b1a209f186258 KELP_lfo
@@ -1650,6 +1660,8 @@ fd4260aae7e4d280 KELP_uboot
 6ebb26c676fa6721 KELP_undo_box
 25538ed73ebcf1c1 KELP_user
 f81e97a747232bca KELP_user_foot
+978b9449ac4132ee KELP_var_muted
+5badd100ec9db44b KELP_var_write
 77f3bd7c51672ddd KELP_variation_on
 f313272eedb901ab KELP_variations
 1fcabcc90e6edd33 KELP_voice
@@ -1790,7 +1802,7 @@ ed14679378d96f74 LARGE_CALM_layer_perform_scenes
 43b99a00a6b7b663 LARGE_CALM_layer_scl_peek
 5dce9802ac867765 LARGE_CALM_layer_seq_tools
 e1edf00e6da521fa LARGE_CALM_layer_seq_tools_drum
-a2718460b4f8042c LARGE_CALM_layer_variations
+5ab00ce9b5d71d4e LARGE_CALM_layer_variations
 678b04098b8ead14 LARGE_CALM_learn
 ed559357469aec39 LARGE_CALM_learn_cc
 20d901b338434ef3 LARGE_CALM_lfo
@@ -1925,6 +1937,8 @@ b48521022adf8c58 LARGE_CALM_take_partial
 b48521022adf8c58 LARGE_CALM_undo_box
 027ef1930afa05f1 LARGE_CALM_user
 0903426b5ae6340e LARGE_CALM_user_foot
+1c1a9b419a0d7252 LARGE_CALM_var_muted
+712337408f7a475a LARGE_CALM_var_write
 20ebabf2c5d1b101 LARGE_CALM_variation_on
 49056a6883cbe3cb LARGE_CALM_variations
 55254d499def70b2 LARGE_CALM_voice
@@ -2065,7 +2079,7 @@ d4a9359a42e4823d LARGE_DUSK_layer_hint
 da26356d3c7dfc81 LARGE_DUSK_layer_scl_peek
 2d0f3b18e21dd208 LARGE_DUSK_layer_seq_tools
 0db3f8c0976c2001 LARGE_DUSK_layer_seq_tools_drum
-ea5cb6560ab49d9f LARGE_DUSK_layer_variations
+53cd70e4558f94ae LARGE_DUSK_layer_variations
 41ce7ab92c03ab23 LARGE_DUSK_learn
 45ed7a7ce8a89135 LARGE_DUSK_learn_cc
 b86b6d5a5732f8e7 LARGE_DUSK_lfo
@@ -2200,6 +2214,8 @@ d3880596f1d6e36a LARGE_DUSK_take_partial
 d3880596f1d6e36a LARGE_DUSK_undo_box
 123a1d9bf929f5f7 LARGE_DUSK_user
 7cad9a32d4a0dab6 LARGE_DUSK_user_foot
+0c57e0a4abab5475 LARGE_DUSK_var_muted
+48d79e2975069965 LARGE_DUSK_var_write
 03b4404fcb0d690f LARGE_DUSK_variation_on
 9754a65b3983f8e9 LARGE_DUSK_variations
 3590253a03ba180a LARGE_DUSK_voice
@@ -2340,7 +2356,7 @@ d2d9747c9b75700b LARGE_KELP_layer_rec
 d6ee76df5a572e3e LARGE_KELP_layer_scl_peek
 8452df3df6906919 LARGE_KELP_layer_seq_tools
 c242da74eae75e9a LARGE_KELP_layer_seq_tools_drum
-3dcb31e52800f052 LARGE_KELP_layer_variations
+8b4902ff99c3dc2a LARGE_KELP_layer_variations
 452a87b9b606ba73 LARGE_KELP_learn
 87bb818c2572a8e3 LARGE_KELP_learn_cc
 108c02b46301614c LARGE_KELP_lfo
@@ -2475,6 +2491,8 @@ fd4260aae7e4d280 LARGE_KELP_uboot
 8f8f5c35b1a4ce3c LARGE_KELP_undo_box
 6ce980e8b1a225fe LARGE_KELP_user
 5d745c248f78c300 LARGE_KELP_user_foot
+d57c526843a9958a LARGE_KELP_var_muted
+9f4f0113786ee236 LARGE_KELP_var_write
 2293506e7b56db43 LARGE_KELP_variation_on
 cb049e2705eb6fa9 LARGE_KELP_variations
 f234cac7a962055c LARGE_KELP_voice
@@ -2615,7 +2633,7 @@ bd3dbe3f9821b08b LARGE_REEF_layer_scl_active
 03f13c324cbf9a2d LARGE_REEF_layer_scl_peek
 d0d4471bfe2f3e2e LARGE_REEF_layer_seq_tools
 f327c628043ea5fb LARGE_REEF_layer_seq_tools_drum
-88fb04796524db65 LARGE_REEF_layer_variations
+c773e1163c905fcf LARGE_REEF_layer_variations
 7b6fe4d23a545d60 LARGE_REEF_learn
 753b0a4077a24bec LARGE_REEF_learn_cc
 2ba2c22bebe8b2a9 LARGE_REEF_lfo
@@ -2750,6 +2768,8 @@ d41048712b07d290 LARGE_REEF_uboot
 5952496aa0379711 LARGE_REEF_undo_box
 42c590a96b265683 LARGE_REEF_user
 70dc9fae36c7517e LARGE_REEF_user_foot
+fbd1ed3bed23ef85 LARGE_REEF_var_muted
+309da3c4404a6861 LARGE_REEF_var_write
 fddd982842600877 LARGE_REEF_variation_on
 5c0f8e5596a21193 LARGE_REEF_variations
 cd0efa54f3b4aa3f LARGE_REEF_voice
@@ -2890,7 +2910,7 @@ b5af0d1df3377ea5 LARGE_SKIPP_layer_rec_set
 8c4895db7fee183c LARGE_SKIPP_layer_scl_peek
 285a6720384b05f9 LARGE_SKIPP_layer_seq_tools
 ca23d9610495119e LARGE_SKIPP_layer_seq_tools_drum
-28a5f728966125a7 LARGE_SKIPP_layer_variations
+93ed4fc076879367 LARGE_SKIPP_layer_variations
 8179c597f617804b LARGE_SKIPP_learn
 17911c6a525f8080 LARGE_SKIPP_learn_cc
 4121e01ff658d127 LARGE_SKIPP_lfo
@@ -3025,6 +3045,8 @@ dde8931291f134c0 LARGE_SKIPP_step_tiles_bar2
 96d441b3155a53de LARGE_SKIPP_undo_box
 56af302ebdb73561 LARGE_SKIPP_user
 d7f87f30ddf3cb7b LARGE_SKIPP_user_foot
+2b9b0d543e3221d4 LARGE_SKIPP_var_muted
+82451609040bfc5f LARGE_SKIPP_var_write
 beba1c9460abcf2b LARGE_SKIPP_variation_on
 12af6563610cea9a LARGE_SKIPP_variations
 9f1ec7e0a5759870 LARGE_SKIPP_voice
@@ -3165,7 +3187,7 @@ dde4bc14d66608ff LARGE_SUNSET_layer_rec
 3c5f0bb82ca133a5 LARGE_SUNSET_layer_scl_peek
 9815728c9f1b49fd LARGE_SUNSET_layer_seq_tools
 1f4922fe1987d7c5 LARGE_SUNSET_layer_seq_tools_drum
-f1cc121a976d89e9 LARGE_SUNSET_layer_variations
+4b5ec561ad0194ee LARGE_SUNSET_layer_variations
 fa018aa4ff968978 LARGE_SUNSET_learn
 184094f0fba27070 LARGE_SUNSET_learn_cc
 b789dd397614adf8 LARGE_SUNSET_lfo
@@ -3300,6 +3322,8 @@ c1002bbb0dfb7a64 LARGE_SUNSET_uboot
 40c98319ff8a067b LARGE_SUNSET_undo_box
 503603b51ce7c970 LARGE_SUNSET_user
 8e22a5242a55843b LARGE_SUNSET_user_foot
+c109d8da2efdaa1c LARGE_SUNSET_var_muted
+3ede7e3c9fdde3c2 LARGE_SUNSET_var_write
 be9af7a85f320e73 LARGE_SUNSET_variation_on
 c25556cd57486aa2 LARGE_SUNSET_variations
 ad3fe2bcb519a4e0 LARGE_SUNSET_voice
@@ -3440,7 +3464,7 @@ f033481decb43bda PAPER_layer_lock_fx
 785a841eebf9cb39 PAPER_layer_scl_peek
 d3ac67c91316d3a6 PAPER_layer_seq_tools
 ff4e69cf044b3a9b PAPER_layer_seq_tools_drum
-f7a90dfbfe5f37dd PAPER_layer_variations
+0559011f828645d8 PAPER_layer_variations
 441c3f22e4f50285 PAPER_learn
 a8cfa0b86be813de PAPER_learn_cc
 60ee3376f8d8cc53 PAPER_lfo
@@ -3575,6 +3599,8 @@ c1125f5b99f630a9 PAPER_uboot
 6acb245d97bbf053 PAPER_undo_box
 58405d009a2c7e31 PAPER_user
 dd6a1721a997c1c0 PAPER_user_foot
+09461e52123e4f95 PAPER_var_muted
+bcb05ce650a4de4a PAPER_var_write
 94be61a16acced1b PAPER_variation_on
 a9a929208690eb22 PAPER_variations
 7c0a5805e7afe101 PAPER_voice
@@ -3717,7 +3743,7 @@ aaaa35ef82a300f6 REEF_layer_rec
 d652319c63890bf3 REEF_layer_scl_peek
 f8d4ccab7c2189fc REEF_layer_seq_tools
 9a9668535113dcdd REEF_layer_seq_tools_drum
-f4431542ad1acfbf REEF_layer_variations
+a54837409fa12511 REEF_layer_variations
 caa9a07775e69c8f REEF_learn
 f99a412de4312113 REEF_learn_cc
 bbd8227d4a1ce4ea REEF_lfo
@@ -3852,6 +3878,8 @@ d41048712b07d290 REEF_uboot
 65d8b763e07fa7c2 REEF_undo_box
 005844f59c9b5ce2 REEF_user
 659fdb057b9c7b92 REEF_user_foot
+036cdbcb0e03f4eb REEF_var_muted
+a724a9244037aa09 REEF_var_write
 da8a7664024c6722 REEF_variation_on
 6d361024da2b9b6a REEF_variations
 af741a766ecd0b1a REEF_voice
@@ -3994,7 +4022,7 @@ a28ec34f62921aa6 SKIPP_layer_glo_active
 b01ba4233233b1bc SKIPP_layer_scl_peek
 d039b13afb48c26a SKIPP_layer_seq_tools
 26a91ff46a85f151 SKIPP_layer_seq_tools_drum
-f962fcffdece480f SKIPP_layer_variations
+f3dd40c8bdfddc9f SKIPP_layer_variations
 b8f7a2745027f2b0 SKIPP_learn
 4e486fffddcee70f SKIPP_learn_cc
 3eccef75b91db4cf SKIPP_lfo
@@ -4129,6 +4157,8 @@ fd2acc107dee5930 SKIPP_step_tiles_bar2
 4624cab8282dc9d4 SKIPP_undo_box
 067c8e1626dd40fb SKIPP_user
 88bfbee2baeb7809 SKIPP_user_foot
+5fd69576eea7497c SKIPP_var_muted
+1420af2ab2cc6659 SKIPP_var_write
 69c211ce4aa26472 SKIPP_variation_on
 4509538b73e6c40f SKIPP_variations
 ba9541dd75c495c6 SKIPP_voice
@@ -4271,7 +4301,7 @@ a0092dbbd5fc06f1 SUNSET_layer_lock_fx
 b90f8719f39ff3e5 SUNSET_layer_scl_peek
 cc0720e9c6471af2 SUNSET_layer_seq_tools
 db7bc1a001987692 SUNSET_layer_seq_tools_drum
-fa8d2cb39be46978 SUNSET_layer_variations
+844905bd6898dc13 SUNSET_layer_variations
 88087a5c8e5f749f SUNSET_learn
 945af471bac0bde3 SUNSET_learn_cc
 767d15b27634335d SUNSET_lfo
@@ -4406,6 +4436,8 @@ c1002bbb0dfb7a64 SUNSET_uboot
 70a5553947d409b7 SUNSET_undo_box
 b2abd1eb95082db7 SUNSET_user
 b218b034b6e10fae SUNSET_user_foot
+781904adbfc90d79 SUNSET_var_muted
+62604ccb2c328de9 SUNSET_var_write
 854b0a9507ab4c21 SUNSET_variation_on
 b33a003f22a35500 SUNSET_variations
 1862665fa26cfcc2 SUNSET_voice

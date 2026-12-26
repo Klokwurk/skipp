@@ -71,7 +71,11 @@ static void ord_clear(uint32_t k);
 static uint32_t ord_at(uint32_t k, uint32_t i);
 static int ord_put(uint32_t k, uint32_t i, uint32_t e);
 static void ord_cut(uint32_t k, uint32_t i);
-static void ord_jump(uint32_t k, int32_t d);
+static int ord_off(uint32_t k, uint32_t i);
+static void ord_set(uint32_t k, uint32_t i, uint32_t e);
+static void ord_mute(uint32_t k, uint32_t i);
+static int ord_here(uint32_t k);
+static void ord_jump(uint32_t k, int32_t d, uint32_t e);
 #define ORD_JUMP 0x40u                            /* ord_to: the place staged by ord_jump */
 static uint8_t ord_to[NTRK] __attribute__((section(".pool")));
 static int user_staged(uint32_t k);

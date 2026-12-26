@@ -1072,11 +1072,10 @@ static int q_empty(const launch_t *q)               /* the pattern in q: no step
  * project load drops them: launch.c launch_drop). (#29) What went out changed and no waiting slot free (playing: they
  * are written stopped): it waits in q (done 2: nothing staged for the track meanwhile, stage_entry), the track counted
  * on the entry it left, until stopped (a chunk written then to make room) */
-/* (Skipp) PLAY ORDER: OCT+ held, variation keys pressed one after another (ui_layer.c var_key): the track plays them in
- * that turn, one pass each, round and round, until a variation is launched on its own. lists.ord[k]: how many, then the
- * entries (the project's, as the list); ord_pos the place playing, ord_to the one staged, + 1 (0 none), ORD_JUMP too: by
- * ord_jump, not as its next. An order is on
- * from two places. SONG on: the song's list instead */
+/* (Skipp) PLAY ORDER: the variations written in OCT+'s write mode (ui_layer.c var_key), or set by its KNOB 2: the track
+ * plays them in that turn, one pass each, round and round, on from two places. lists.ord[k]: how many, then the entries
+ * (ORD_RND any, ORD_OFF the place muted); ord_pos the place playing, ord_to the one staged, + 1 (0 none), ORD_JUMP too: by
+ * ord_go, not as its next. SONG on: the song's list instead */
 static uint32_t ord_len(uint32_t k) { uint32_t n = lists.ord[k % NTRK][0]; return n <= ORD_N ? n : 0u; }
 static int ord_on(uint32_t k) { return ord_len(k) > 1u && !lists.song; }
 static void ord_clear(uint32_t k)
@@ -1085,7 +1084,38 @@ static void ord_clear(uint32_t k)
     ord_pos[k % NTRK] = ord_to[k % NTRK] = 0;
 }
 /* the variation place i plays (ORD_RND: any other than the one playing, drawn as it is staged); BK_NONE: no such place */
-static uint32_t ord_at(uint32_t k, uint32_t i) { return i < ord_len(k) ? lists.ord[k % NTRK][1u + i] : BK_NONE; }
+static uint32_t ord_at(uint32_t k, uint32_t i) { return i < ord_len(k) ? lists.ord[k % NTRK][1u + i] & 31u : BK_NONE; }
+static int ord_off(uint32_t k, uint32_t i) { return i < ord_len(k) && (lists.ord[k % NTRK][1u + i] & ORD_OFF); }
+/* place i plays e from now on (its MUTE stays); its MUTE turned */
+static void ord_set(uint32_t k, uint32_t i, uint32_t e)
+{
+    uint8_t *o = &lists.ord[k % NTRK][1u + i];
+    *o = (uint8_t)((*o & ORD_OFF) | e);
+    bk.gen++;
+}
+static void ord_mute(uint32_t k, uint32_t i)
+{
+    lists.ord[k % NTRK][1u + i] ^= ORD_OFF;
+    bk.gen++;
+}
+/* the place playing is on (not a variation picked in between, after which the order goes on) */
+static int ord_here(uint32_t k)
+{
+    uint32_t b0, b1, v = ord_at(k, ord_pos[k]);
+    if (!ord_on(k))
+        return 0;
+    ent_block(k, lists.cur[k] % NENT, &b0, &b1);
+    return v == ORD_RND || v == b0;
+}
+/* a place muted or not while it plays, the order over: heard at once (a swap just made has said so itself: launch.c) */
+static void ord_sil_poll(uint32_t k)
+{
+    uint32_t off = ord_here(k) && ord_off(k, ord_pos[k]);
+    fm1_irq_off();
+    if (!launch_q[k].done)
+        ord_sil = (uint8_t)((ord_sil & ~(1u << k)) | off << k);
+    fm1_irq_on();
+}
 /* a place put in before place i (the end: i the length), playing e; 0: it is full */
 static int ord_put(uint32_t k, uint32_t i, uint32_t e)
 {
@@ -1103,7 +1133,7 @@ static int ord_put(uint32_t k, uint32_t i, uint32_t e)
     return 1;
 }
 static int ord_add(uint32_t k, uint32_t e) { return ord_put(k, ord_len(k), e); }
-/* place i out of it: the ones after it move up, the one playing goes on (it itself out: the one now there is next) */
+/* place i out of it: the ones after it move up, the one playing goes on (it itself out: the one now there is next); one left: no order */
 static void ord_cut(uint32_t k, uint32_t i)
 {
     uint32_t n = ord_len(k), j;
@@ -1116,6 +1146,8 @@ static void ord_cut(uint32_t k, uint32_t i)
     o[-1] = (uint8_t)(n - 1u);
     if (i <= *at)
         *at = (uint8_t)(*at ? *at - 1u : n > 1u ? n - 2u : 0u);
+    if (n < 3u)
+        ord_clear(k);
     bk.gen++;
 }
 static void ord_tidy(uint32_t k)                   /* the places of variations deleted since go out of it */
@@ -1123,7 +1155,7 @@ static void ord_tidy(uint32_t k)                   /* the places of variations d
     uint8_t *o = lists.ord[k];
     uint32_t i, m = 0, n = ord_len(k), at = ord_pos[k];
     for (i = 0; i < n; i++)
-        if (o[1u + i] == ORD_RND || ent_on(k, o[1u + i] % NENT))
+        if (ord_at(k, i) == ORD_RND || ent_on(k, ord_at(k, i) % NENT))
             o[1u + m++] = o[1u + i];
         else if (i < ord_pos[k])
             at--;
@@ -1282,6 +1314,7 @@ static int stage_entry(uint32_t k, uint32_t e, uint32_t m, uint32_t adv, uint32_
     q->at = launch_at(m);
     q->adv = (uint8_t)adv;
     q->reps = (uint8_t)reps;
+    q->sil = 0;
     q->done = 0;
     q->snd = (uint8_t)(adv != 2u && esnd_make(k, lists.snd[k][e % NENT], &esnd[k]));   /* ((2.0, #30) its sound, made
                                                                                        * now: in at the swap) */
@@ -1392,10 +1425,11 @@ static void song_poll(void)
             wait = chain_go[k] && (!blk || cur == b1);
         }
         ord_tidy(k);
+        ord_sil_poll(k);
         if (!lists.song) {                         /* SONG off: a song's next dropped; ((2.0, #44) a chain loops: its
                                                     * next part, its first after its last); (Skipp) the PLAY ORDER's */
             uint32_t to = !ord_on(k) || (blk && cur < b1) ? 0u : (ord_pos[k] + 1u) % ord_len(k) + 1u;
-            e = to ? lists.ord[k][to] : blk ? (cur < b1 ? cur + 1u : b0) : NENT;
+            e = to ? ord_at(k, to - 1u) : blk ? (cur < b1 ? cur + 1u : b0) : NENT;
             if (e == ORD_RND && to)                /* (drawn once, as it is staged) */
                 e = !song.playing ? NENT : q->armed && q->adv && ord_to[k] == to && ent_on(k, q->slot) ? q->slot : ord_draw(k);
             if (q->armed && q->adv && q->slot != e) {
@@ -1406,6 +1440,8 @@ static void song_poll(void)
                 (void)stage_entry(k, e, LAUNCH_LOOP, 1u, 1u);
             if (q->armed && q->adv && !(ord_to[k] & ORD_JUMP))
                 ord_to[k] = (uint8_t)to;
+            if (q->armed && q->adv)                /* (its MUTE as it is now) */
+                q->sil = (uint8_t)(to && ord_off(k, to - 1u));
             continue;
         }
         for (first = 0; first < NENT && !ent_on(k, first); first++)
@@ -1475,8 +1511,9 @@ static void chain_top(void)
     for (k = 0; k < NTRK; k++) {
         if (ord_on(k)) {                           /* (Skipp) a PLAY ORDER from its first place */
             ord_pos[k] = 0;
-            if (lists.ord[k][1] != ORD_RND && trk_ent(k) != lists.ord[k][1])
-                (void)ent_go(k, lists.ord[k][1]);
+            if (ord_at(k, 0) != ORD_RND && trk_ent(k) != ord_at(k, 0))
+                (void)ent_go(k, ord_at(k, 0));
+            ord_sil_poll(k);
         }
         if ((e = trk_ent(k)) >= NENT)
             continue;
@@ -1643,7 +1680,7 @@ static int ent_swap(uint32_t k, uint32_t e, uint32_t f)
     if (q_lsig[k] == was)                          /* (what is staged is the same: it stays) */
         q_lsig[k] = list_sig(k);
     for (i = 1; i <= ord_len(k); i++)
-        lists.ord[k][i] = (uint8_t)SWAPPED(lists.ord[k][i]);
+        ord_set(k, i - 1u, SWAPPED(ord_at(k, i - 1u)));
     for (i = 0; i < SCENES; i++) {
         uint32_t c = scene_slot(i, k), x, at = k < 4u ? 3u * i + 5u * k / 8u : 50u + 2u * i + 5u * (k - 4u) / 8u;
         if (c == BK_NONE || (x = ((c + 1u) ^ (SWAPPED(c) + 1u)) << (5u * (k < 4u ? k : k - 4u) % 8u)) == 0u)
@@ -1776,22 +1813,35 @@ static int entry_go(uint32_t k, uint32_t e)
     str_cpy(ui.msg2, staged && rc == 2 ? "AUTOMATION FULL" : "", sizeof ui.msg2);
     return rc;
 }
-/* (Skipp) VARIATIONS' KNOB 1: d places on (back) in track k's PLAY ORDER, launched as entry_go does; the order stays */
-static void ord_jump(uint32_t k, int32_t d)
+/* (Skipp) entry e launched for track k, its PLAY ORDER kept: at place p when it is in, going on from there (p the one
+ * playing now: e in between) */
+static int ord_go(uint32_t k, uint32_t p, uint32_t e)
 {
     uint8_t o[1u + ORD_N], at = ord_pos[k];
-    uint32_t from = ord_to[k] & ORD_JUMP ? (ord_to[k] & 15u) - 1u : at, n = ord_len(k), p, e;
-    p = (uint32_t)((int32_t)(from + n) + (d > 0 ? 1 : -1)) % n;
-    e = lists.ord[k][1u + p];
+    int rc;
     memcpy(o, lists.ord[k], sizeof o);
-    if (entry_go(k, e == ORD_RND ? ord_draw(k) : e) & ~2) {
-        memcpy(lists.ord[k], o, sizeof o);              /* (it could not: as it was) */
-        ord_pos[k] = at;
-        return;
-    }
+    rc = entry_go(k, e);
     memcpy(lists.ord[k], o, sizeof o);
-    ord_pos[k] = (uint8_t)(song.playing ? at : p);
-    ord_to[k] = (uint8_t)(song.playing ? ORD_JUMP | (p + 1u) : 0u);
+    ord_pos[k] = (uint8_t)(song.playing || (rc & ~2) ? at : p);
+    ord_to[k] = (uint8_t)(song.playing && !(rc & ~2) ? ORD_JUMP | (p + 1u) : 0u);
+    return rc;
+}
+/* VARIATIONS' KNOB 1 (e BK_NONE): a place on (back) in it, muted ones passed over; a white key: e's next place, or in
+ * between where it has none */
+static void ord_jump(uint32_t k, int32_t d, uint32_t e)
+{
+    uint32_t from = ord_to[k] & ORD_JUMP ? (ord_to[k] & 15u) - 1u : ord_pos[k], n = ord_len(k), i, p = from, v;
+    for (i = 0; i < n; i++) {
+        p = (uint32_t)((int32_t)(p + n) + d) % n;
+        v = ord_at(k, p);
+        if (!ord_off(k, p) && (e == BK_NONE || v == e))
+            break;
+    }
+    if (i == n && e == BK_NONE)
+        return;                                         /* (every one muted) */
+    if (e == BK_NONE)
+        e = v == ORD_RND ? ord_draw(k) : v;
+    (void)ord_go(k, i < n ? p : ord_pos[k], e);
 }
 static void entry_ui(uint32_t e) { (void)entry_go(song.sel % NTRK, e); }
 /* (phase 5) SAVE > PATTERNS, the pool view: how many use pattern id: the entries naming it (the lists, the saved

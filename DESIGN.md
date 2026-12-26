@@ -118,18 +118,26 @@ while stopped, its tempo, length and first beat found by Skiff.
 them).
 
 **VARIATIONS** (Skipp 0.8, Jason's pick; `ui_layer.c` `LAYER_VAR`, `var_key`, `layer_var`): OCT+ held, the white keys are
-the selected track's sixteen, A to P. The first pressed is launched (LAUNCH: SELECT or KNOB 4), an empty one takes a copy of
-the loop playing, EDIT held too deletes (SAVE held brings it back). ALGORITHM is the track. For 150 ms after OCT+ goes down
-the keys still play (`var_young`), so an octave tap over a run of notes copies nothing. It is held only, never locked.
-**PLAY ORDER** (`bank.c` `ord_*`, `song_poll`): keys pressed one after another in the same hold, up to eight, are played in
-that turn, one pass each, round and round; one pressed twice plays twice. A variation launched on its own ends it; a deleted
-one drops out. PLAY starts it from its first. A project keeps it (`project.c` `PROJ_ORD_MARK`, in the bytes of Skiff's DRUM-X
-kit: Skiff and earlier Skipps pass over it).
-**Its knobs** (0.9, Jason's ask: each a clear job; `ui_layer.c` `var_play` `var_set` `var_pick`): KNOB 1 PLAYING, the next or last
-variation there is, launched; in an order a place on or back, and the order stays (`ord_jump`). KNOB 2 NEXT, what comes after
-the one playing: -- (nothing: the place is out), each variation there is, RANDOM (`ORD_RND`: any but the one playing, drawn as
-it is staged). The first turn makes the order, the one playing before it; after keys pressed in turn it sets the last one's
-place. Its place is framed. KNOB 3 MOVE (Jason's pick): the variation KNOB 1 picked trades places with the one beside it, an
+the selected track's sixteen, A to P: one pressed is launched (LAUNCH: SELECT or KNOB 4), an empty one takes a copy of the loop
+playing, EDIT held too deletes (SAVE held brings it back). ALGORITHM is the track. For 150 ms after OCT+ goes down the keys
+still play (`var_young`), so an octave tap over a run of notes copies nothing. It is held only, never locked.
+**PLAY ORDER** (`bank.c` `ord_*`, `song_poll`): up to eight places, a variation or RANDOM each, one pass each, round and round.
+(0.9) A white key keeps it: the order goes on from that variation's next place, or, where it has none (or only muted ones),
+after it (`ord_jump`, `ord_go`). A deleted variation drops out. A scene, SONG and the editor end it. PLAY starts it from its
+first. A project keeps it (`project.c` `PROJ_ORD_MARK`, in the bytes of Skiff's DRUM-X kit: Skiff and earlier Skipps pass over
+it; 0.8 passes over one with a RANDOM or a muted place).
+**Its black keys** (0.9, Jason's pick; `var_poll`): the first eight are the places. A tap mutes one (`ORD_OFF`): silence, its
+time kept. Its steps go by and start no note (`seq.c` `ord_sil`, set at the swap itself, `launch.c`), so the next place comes in
+on time; the keys still play. Held for HOLD: the place is out, the variation stays. Lit, a muted one breathes; struck out on the
+screen.
+**Write mode** (0.9, Jason's pick; `lys.wr`): EDIT tapped while OCT+ is held. The white keys are then the order's places in turn,
+the first over the order there was; that one alone just loops. An empty one is not copied. EDIT again, or OCT+ let go, ends it.
+Its row is framed in the record colour and says WRITING THE ORDER.
+**Its knobs** (0.9, Jason's ask: each a clear job; `ui_layer.c` `var_play` `var_set` `var_move`): KNOB 1 PLAYING, the next or last
+variation there is, launched; in an order a place on or back, and the order stays (muted places passed over). KNOB 2 NEXT, what
+comes after the one playing: -- (nothing: the place is out), each variation there is, RANDOM (`ORD_RND`: any but the one
+playing, drawn as it is staged). The first turn makes the order, the one playing before it; in write mode it sets the last place
+written. Its place is framed. KNOB 3 MOVE (Jason's pick): the variation KNOB 1 picked trades places with the one beside it, an
 empty one too (`ent_swap`: the PLAY ORDER, the scenes, what plays and is staged keep their loops; a chain's part stays). KNOB 4
 LAUNCH. None of them deletes a variation.
 **PERFORM** (ARP held) keeps mutes, throws and the scenes, on the white keys always (KEYS is gone).

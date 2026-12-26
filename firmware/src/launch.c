@@ -27,6 +27,7 @@ typedef struct {
     uint8_t adv;                                   /* a song's next one (bank.c song_poll): a stop drops it */
     uint8_t id, mlost;                             /* (phase 5) its pattern; 1: it comes without its automation */
     uint8_t reps;                                  /* .. the passes the one playing makes before it (a song's; 0 none) */
+    uint8_t sil;                                   /* (Skipp) a muted place of the PLAY ORDER (ord_sil from the swap on) */
     uint8_t snd;                                   /* ((2.0, #30) 1: the entry's sound comes in with it, esnd) */
     uint8_t same;                                  /* ((2.0.3, #71) 1: the pattern the track is on (bank.c stage_entry):
                                                     * the swap leaves the track its own steps, timing and automation,
@@ -160,6 +161,7 @@ static __attribute__((noinline)) void launch_swap(track_t *t)
     }
     if (q->snd)
         esnd_put(t, &esnd[k]);                     /* ((2.0, #30) the entry's sound) */
+    ord_sil = (uint8_t)((ord_sil & ~(1u << k)) | (uint32_t)(q->sil != 0u) << k);
     t->rat_left = 0;
     t->nud = 0;
     t->rskip_n = 0;
