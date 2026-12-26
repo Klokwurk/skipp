@@ -57,7 +57,7 @@ const html = readFileSync(join(HERE, "editor.html"), "utf8");
 const smpJs = ["protocol.js", "samples.js", "themes.js"].map((f) => readFileSync(join(HERE, f), "utf8")).join("\n");   // the page loads them before its own script
 const proto = smpJs + html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
 const E = vm.runInNewContext(proto + `
-;({ frame, unframe, parse, songReply, req, Link, parseWav, resample, normalize, takeSample, kitZones, LANES, portPairs, apcPorts, apcAction, apcLeds, apcNear, APC, autoTrim, zoomView, rootFromName, buildSlot, nearZero, makeMockDevice, CMD, SMP,
+;({ frame, unframe, parse, songReply, req, Link, parseWav, resample, normalize, takeSample, kitZones, LANES, portPairs, apcPorts, apcAction, apcLeds, apcNear, APC, autoTrim, zoomView, rootFromName, buildSlot, nearZero, shapeSound, findHits, makeMockDevice, CMD, SMP,
    UP, bank, bankPlan, capturePatch, auditionPatch, lightRefuses, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, TC_NAMES, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6, enumShown, F,
    FM4, fromDigital, fromPerc, DRUM_KIT_E,
@@ -2023,6 +2023,14 @@ function learnPage() {
   ok(/"sampler"/.test(site) &&
     E.nearZero([1, 2, 1, -1, -2, 3], 1) === 3 && E.nearZero([1, 1, 1], 1) === 1 && ["protocol.js", "samples.js", "themes.js"].every((f) => html.includes(`<script src="${f}">`) && page.includes(`<script src="../${f}">`) && site.includes(`"${f}"`)),
     "sampler: make_site.py ships it and what it shares with the editor");
+  const R = E.SMP.RATE, x = new Float64Array(R).fill(1), y = E.shapeSound(x, { a: 0.1, d: 0.2, s: 0.5, r: 0.25 }), at = (t) => y[Math.round(t * R)];
+  const near = (a, b) => Math.abs(a - b) < 0.01;
+  ok(near(at(0), 0) && near(at(0.05), 0.5) && near(at(0.1), 1) && near(at(0.2), 0.75) && near(at(0.5), 0.5) && near(at(0.875), 0.25) && y[R - 1] < 0.01 &&
+    E.shapeSound(x, null) === x && E.shapeSound(x, { a: 4, d: 0, s: 1, r: 4 }).every((v) => v >= 0 && v <= 1), "samples: an envelope over a sound, times too long shortened");
+  const raw = new Float64Array(2 * R), hits = [0.25, 0.75, 1.0, 1.5];
+  for (const t of hits) for (let i = 0; i < R * 0.2; i++) raw[Math.round(t * R) + i] += Math.sin(i * 0.3) * Math.exp(-i / 1200);
+  const got = E.findHits(raw, 0, raw.length);
+  ok(got.length === 5 && got[0] === 0 && hits.every((t, i) => got[i + 1] <= t * R && got[i + 1] > t * R - 400), `samples: findHits finds each hit, just before it (${got})`);
 }
 
 /* ------------------------------------------------- editor icons (Fukiai) --- */

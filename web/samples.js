@@ -158,6 +158,43 @@ function nearZero(raw, i, reach = 220) {
 }
 const takeSample = (raw, a, b) => normalize(cutFade(raw, a, b));
 
+/* an envelope over a cut sound (mono float) -> a new one: env {a, d, r in seconds, s 0..1}, up over a, down to s over d, held,
+ * out over r at the end; times that don't fit are shortened together */
+function shapeSound(x, env) {
+  if (!env) return x;
+  const n = x.length, k = Math.min(1, n / Math.max(1, (env.a + env.d + env.r) * SMP.RATE)) * SMP.RATE;
+  const a = env.a * k, d = env.d * k, r = env.r * k;
+  return Float64Array.from(x, (v, i) => v * (i < a ? i / a : i < a + d ? 1 - (1 - env.s) * (i - a) / d : env.s) * (i > n - r ? (n - i) / r : 1));
+}
+
+/* where sounds start in raw[a, b): a rise in loudness over the 60 ms before it, sens 0..1 (more finds more), 80 ms apart at
+ * least, max of them at most (the strongest), a itself always the first -> sample positions, in order */
+function findHits(raw, a, b, sens = 0.5, max = 16) {
+  const H = 128, n = Math.floor((b - a) / H), all = new Float64Array(n), bright = new Float64Array(n), hits = [];
+  for (let i = 0; i < n; i++) {
+    let s = 0, d = 0;
+    for (let j = a + i * H; j < a + (i + 1) * H; j++) { s += raw[j] ** 2; d += (raw[j] - (j > a ? raw[j - 1] : raw[j])) ** 2; }
+    all[i] = Math.sqrt(s / H); bright[i] = Math.sqrt(d / H);
+  }
+  const rise = 1.3 + 4 * (1 - sens) ** 2, far = Math.round(0.08 * SMP.RATE / H), back = Math.round(0.06 * SMP.RATE / H);
+  /* how far window i jumps above the 60 ms before it, as a part of the loudest window; 0: no hit */
+  const jump = (e) => {
+    const top = e.reduce((m, v) => Math.max(m, v), 0), floor = top * (0.02 + 0.2 * (1 - sens));
+    return (i) => {
+      let was = 0;
+      for (let j = Math.max(0, i - back); j < i; j++) was += e[j] / Math.min(i, back);
+      return e[i] < floor || e[i] < was * rise + top * 0.01 ? 0 : (e[i] - was) / top;
+    };
+  };
+  const loud = jump(all), clear = jump(bright);
+  for (let i = far; i < n; i++) {
+    const by = Math.max(loud(i), clear(i));
+    if (by && (!hits.length || i - hits[hits.length - 1].i >= far)) hits.push({ i, by });
+  }
+  const best = hits.sort((x, y) => y.by - x.by).slice(0, max - 1).map((h) => a + (h.i - 1) * H);
+  return [a, ...best.sort((x, y) => x - y)];
+}
+
 /* (#35) a DRUM KIT for a user slot: rows by lane (LANES), each null or {raw, a, b, lvl 0..1} -> buildSlot's zones,
  * each on its lane's key only (DRUM plays the zone holding its lane's note); one gain for the whole kit (its
  * loudest at 30000), so the files keep their levels to each other, times lvl */

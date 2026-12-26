@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Skipp's phone sampler: record from the phone's microphone or a plugged-in one, trim, and keep the sounds in the
 // browser's own storage (IndexedDB), with nothing plugged in and no connection. A sound is
-//   { id, name, made: ms, raw: Float32Array at SMP.RATE, a, b }     (raw stays whole: a trim can always be undone)
+//   { id, name, made: ms, raw: Float32Array at SMP.RATE, a, b, env }     (raw stays whole: a trim can always be undone;
+//   env: its envelope, samples.js shapeSound, put on only as the sound is played, shared or sent)
 // Every change is stored at once, a new recording as soon as it stops, so closing the page loses nothing.
 // With an FM-1 on the cable (Web MIDI) it fills the slots USR1..3 and swaps the tracks' presets. Shared with the editor:
 // ../protocol.js, ../samples.js, ../themes.js.
@@ -30,17 +31,22 @@
   /* ---- screens ---- */
   function show(v) {
     if (rec && v !== "record") return;
-    for (const x of ["record", "trim", "sounds", "send", "library"]) $("v-" + x).hidden = x !== v;
+    for (const x of ["record", "trim", "slice", "shape", "sounds", "send", "library"]) $("v-" + x).hidden = x !== v;
     for (const b of document.querySelectorAll("nav button")) {
-      if (b.dataset.v === (v === "trim" ? (fresh ? "record" : "sounds") : v)) b.setAttribute("aria-current", "page");
+      if (b.dataset.v === (["trim", "slice", "shape"].includes(v) ? (fresh ? "record" : "sounds") : v)) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     }
     hush();
     if (v === "sounds") list();
     if (v === "trim") trimShow();
+    if (v === "slice") sliceShow();
+    if (v === "shape") shapeShow();
     if (v === "send") sendShow();
     if (v === "library") libShow();
   }
+
+  /* a sound as it leaves the phone: cut, faded at the cuts, shaped */
+  const render = (s) => shapeSound(cutFade(s.raw, s.a, s.b), s.env);
 
   /* ---- listening ---- */
   let ctx = null, src = null, onEnd = null;
@@ -52,7 +58,7 @@
     hush();
     ctx = ctx || new AudioContext();
     ctx.resume().catch(() => {});
-    const x = takeSample(s.raw, s.a, s.b), buf = ctx.createBuffer(1, x.length, SMP.RATE), d = buf.getChannelData(0);
+    const x = normalize(render(s)), buf = ctx.createBuffer(1, x.length, SMP.RATE), d = buf.getChannelData(0);
     for (let i = 0; i < x.length; i++) d[i] = x[i] / 32768;
     src = ctx.createBufferSource();
     src.buffer = buf;
@@ -205,6 +211,7 @@
     $("t1").textContent = `End ${secs(cur.b)}`;
     const n = cur.b - cur.a;
     $("kept").textContent = `${secs(n)} kept`;
+    $("shape").textContent = cur.env ? "Shape on" : "Shape";
     $("fits").textContent = n / SMP.RATE > SLOT_S ? `Too long for one FM-1 slot, which holds about ${Math.floor(SLOT_S)} seconds. You can still keep it.` : "";
     $("zout").disabled = v1 - v0 >= cur.raw.length;
     $("zin").disabled = v1 - v0 <= 256;
@@ -275,7 +282,7 @@
     show(back);
   };
   $("share").onclick = async () => {
-    const f = new File([wavOf(takeSample(cur.raw, cur.a, cur.b))], `${cur.name.replace(/[^\w #+-]+/g, "_")}.wav`, { type: "audio/wav" });
+    const f = new File([wavOf(normalize(render(cur)))], `${cur.name.replace(/[^\w #+-]+/g, "_")}.wav`, { type: "audio/wav" });
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
       try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; }
     }
@@ -286,6 +293,165 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     say(`Saved ${f.name} to your downloads.`);
   };
+
+  /* ---- slicing: one recording into several sounds ---- */
+  let cuts = [], piece = 0, grab = -1;                                    // where each piece starts; the piece chosen; the cut held
+  const pieceEnd = (i) => (i + 1 < cuts.length ? cuts[i + 1] : cur.b), GAP = Math.round(0.02 * SMP.RATE);   // (a piece is 20 ms at least)
+  const zero = (i) => ($("snap").checked ? nearZero(cur.raw, Math.round(i)) : Math.round(i));
+  function sliceShow() { $("how").value = "hits"; $("sens").value = 50; cutAll(); }
+  function cutAll() {
+    const how = $("how").value, n = cur.b - cur.a;
+    cuts = how === "hits" ? findHits(cur.raw, cur.a, cur.b, $("sens").value / 100) : Array.from({ length: +how }, (_, i) => cur.a + i * n / how);
+    cuts = cuts.map((p, i) => (i ? zero(p) : cur.a)).filter((p, i, all) => !i || (p - all[i - 1] >= GAP && cur.b - p >= GAP));
+    $("sensrow").hidden = how !== "hits";
+    piece = 0;
+    cutsDraw();
+  }
+  function cutsDraw() {
+    if (!cur || $("v-slice").hidden) return;
+    const cv = $("cuts"), g = fit(cv), W = cv.width, H = cv.height, k = W / cv.clientWidth, n = cur.b - cur.a, X = (i) => (i - cur.a) / n * W;
+    g.fillStyle = css("--sk-raise");
+    g.fillRect(X(cuts[piece]), 0, X(pieceEnd(piece)) - X(cuts[piece]), H);
+    const cols = [1, 2, 3, 4, 5, 6].map((i) => css(`--sk-t${i}`));
+    let at = 0;
+    peaks(g, W, H, cur.raw, cur.a, cur.b, (i) => { while (at + 1 < cuts.length && i >= cuts[at + 1]) at++; return cols[at % 6]; });
+    g.fillStyle = css("--sk-acc");
+    cuts.forEach((p, i) => { if (i) { g.fillRect(X(p) - k, 0, 2 * k, H); g.fillRect(X(p) - 7 * k, H - 20 * k, 14 * k, 20 * k); } });
+    const c = cuts.length;
+    $("piece").textContent = c > 1 ? `Piece ${piece + 1} of ${c}, ${secs(pieceEnd(piece) - cuts[piece])}. Tap a piece to hear it, drag a cut to move it.` : "One piece so far. Find more hits, or split it.";
+    $("savecuts").textContent = `Save ${c} sounds`;
+    $("savecuts").disabled = $("tokit").disabled = c < 2;
+    $("join").disabled = piece + 1 >= c;
+    $("split").disabled = c >= 16 || pieceEnd(piece) - cuts[piece] < 2 * GAP;
+  }
+  const hearPiece = () => hear({ raw: cur.raw, a: cuts[piece], b: pieceEnd(piece) });
+  {
+    const cv = $("cuts"), pos = (e) => { const r = cv.getBoundingClientRect(); return cur.a + (e.clientX - r.left) / r.width * (cur.b - cur.a); };
+    cv.addEventListener("pointerdown", (e) => {
+      const i = pos(e), near = 16 / cv.clientWidth * (cur.b - cur.a);
+      grab = -1;
+      cuts.forEach((p, j) => { if (j && Math.abs(p - i) < near && (grab < 0 || Math.abs(p - i) < Math.abs(cuts[grab] - i))) grab = j; });
+      cv.setPointerCapture(e.pointerId);
+      hush();
+      if (grab > 0) return;
+      piece = Math.max(0, cuts.findLastIndex((p) => p <= i));
+      cutsDraw();
+      hearPiece();
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (grab < 1) return;
+      cuts[grab] = Math.max(cuts[grab - 1] + GAP, Math.min(pieceEnd(grab) - GAP, zero(pos(e))));
+      cutsDraw();
+    });
+    cv.addEventListener("pointerup", () => { if (grab > 0) { piece = grab; cutsDraw(); hearPiece(); } grab = -1; });
+    cv.addEventListener("pointercancel", () => { grab = -1; });
+  }
+  $("how").onchange = () => { hush(); cutAll(); };
+  $("sens").oninput = cutAll;
+  $("split").onclick = () => { cuts.splice(piece + 1, 0, zero((cuts[piece] + pieceEnd(piece)) / 2)); cutsDraw(); hearPiece(); };
+  $("join").onclick = () => { cuts.splice(piece + 1, 1); cutsDraw(); hearPiece(); };
+  /* every piece a sound of its own, 0.1 s of the recording left round it so its ends can still be moved -> them, or null */
+  async function savePieces() {
+    const now = Date.now(), room = Math.round(0.1 * SMP.RATE), made = cuts.map((p, i) => {
+      const e = pieceEnd(i), from = Math.max(0, p - room);
+      return { id: crypto.randomUUID(), name: `${cur.name.slice(0, 20).trim()} ${i + 1}`, made: now - i, raw: cur.raw.slice(from, Math.min(cur.raw.length, e + room)), a: p - from, b: e - from };
+    });
+    try { await store("readwrite", (o) => { let q; for (const s of made) q = o.put(s); return q; }); } catch (e) { keepFailed(e); return null; }
+    sounds = [...made, ...sounds].sort((x, y) => y.made - x.made);
+    fresh = false;
+    return made;
+  }
+  $("savecuts").onclick = async () => { const m = await savePieces(); if (m) { show("sounds"); say(`Saved ${m.length} sounds.`); } };
+  $("tokit").onclick = async () => {
+    const m = await savePieces();
+    if (!m) return;
+    out.mode = "kit";
+    out.kit = LANES.map((_, i) => (m[i] ? m[i].id : ""));
+    show("send");
+    say(m.length > 8 ? `Saved ${m.length} sounds. The first 8 are in the kit.` : `Saved ${m.length} sounds and put them in the kit.`);
+  };
+
+  /* ---- shaping: an envelope over the waveform ---- */
+  const long = () => (cur.b - cur.a) / SMP.RATE;
+  let env = null, holds = "";                                             // on this screen always one; stored only when it does something
+  function shapeShow() {
+    const L = long();
+    env = cur.env ? { ...cur.env } : { a: 0, d: L * 0.3, s: 1, r: 0 };   // (s 1: no change, yet every point can be grabbed)
+    const sum = env.a + env.d + env.r;
+    if (sum > L) for (const k of ["a", "d", "r"]) env[k] *= L / sum;     // (trimmed shorter since)
+    envDraw();
+  }
+  function envSet(key, v) {
+    const L = long(), rest = { a: env.d + env.r, d: env.a + env.r, r: env.a + env.d }[key];
+    env[key] = key === "s" ? Math.max(0, Math.min(1, v)) : Math.max(0, Math.min(L - rest, v));
+    if (env.a < 0.0005 && env.r < 0.0005 && env.s > 0.995) delete cur.env; else cur.env = { ...env };
+    clearTimeout(saving);
+    const s = cur;
+    saving = setTimeout(() => put(s).catch(keepFailed), 250);
+    envDraw();
+  }
+  function envDraw() {
+    if (!cur || !env || $("v-shape").hidden) return;
+    const cv = $("env"), g = fit(cv), W = cv.width, H = cv.height, k = W / cv.clientWidth, L = long(), x = cutFade(cur.raw, cur.a, cur.b), pad = 12 * k;
+    let top = 1e-3;
+    for (const v of x) top = Math.max(top, Math.abs(v));
+    const y = shapeSound(x, env), half = H / 2 - pad;
+    for (const [z, col] of [[x, css("--sk-line")], [y, css("--sk-t2")]]) {
+      g.fillStyle = col;
+      for (let px = 0; px < W; px++) {
+        const i0 = Math.floor(px / W * z.length), i1 = Math.max(i0 + 1, Math.floor((px + 1) / W * z.length));
+        let lo = 0, hi = 0;
+        for (let i = i0; i < i1 && i < z.length; i++) { lo = Math.min(lo, z[i]); hi = Math.max(hi, z[i]); }
+        g.fillRect(px, H / 2 - hi / top * half, 1, Math.max(1.5, (hi - lo) / top * half));
+      }
+    }
+    const P = points(W, H, pad, L);
+    g.strokeStyle = g.fillStyle = css("--sk-acc");
+    g.lineWidth = 3 * k;
+    g.beginPath();
+    g.moveTo(0, env.a > 0 ? H / 2 : pad);
+    for (const p of ["a", "d", "r"]) g.lineTo(...P[p]);
+    g.lineTo(W, env.r > 0 ? H / 2 : P.r[1]);
+    g.stroke();
+    for (const p of ["a", "d", "r"]) { g.beginPath(); g.arc(Math.max(9 * k, Math.min(W - 9 * k, P[p][0])), P[p][1], 9 * k, 0, 7); g.fill(); }
+    const ms = (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`), knob = (v) => Math.round(Math.sqrt(v / L) * 100);
+    $("ka").textContent = ms(env.a); $("kd").textContent = ms(env.d); $("kr").textContent = ms(env.r); $("ks").textContent = `${Math.round(env.s * 100)}%`;
+    if (document.activeElement !== $("ea")) $("ea").value = knob(env.a);
+    if (document.activeElement !== $("ed")) $("ed").value = knob(env.d);
+    if (document.activeElement !== $("er")) $("er").value = knob(env.r);
+    if (document.activeElement !== $("es")) $("es").value = Math.round(env.s * 100);
+  }
+  const points = (W, H, pad, L) => {                                      // full level at the top, silence on the centre line
+    const y = H / 2 - env.s * (H / 2 - pad);
+    return { a: [env.a / L * W, pad], d: [(env.a + env.d) / L * W, y], r: [(1 - env.r / L) * W, y] };
+  };
+  {
+    const cv = $("env"), spot = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, r.height]; };
+    const drag = (e) => {
+      const [x, y, W, H] = spot(e), t = x / W * long();
+      if (holds === "a") envSet("a", t);
+      else { envSet("s", (H / 2 - y) / (H / 2 - 12)); envSet(holds, holds === "d" ? t - env.a : long() - t); }
+    };
+    cv.addEventListener("pointerdown", (e) => {
+      const [x, y, W, H] = spot(e), P = points(W, H, 12, long());
+      holds = ["a", "d", "r"].sort((p, q) => Math.hypot(P[p][0] - x, P[p][1] - y) - Math.hypot(P[q][0] - x, P[q][1] - y))[0];
+      cv.setPointerCapture(e.pointerId);
+      hush();
+      document.activeElement.blur();
+      drag(e);
+    });
+    cv.addEventListener("pointermove", (e) => { if (holds) drag(e); });
+    cv.addEventListener("pointerup", () => { if (holds) hear(cur); holds = ""; });
+    cv.addEventListener("pointercancel", () => { holds = ""; });
+  }
+  for (const [id, key] of [["ea", "a"], ["ed", "d"], ["er", "r"]]) $(id).oninput = () => envSet(key, ($(id).value / 100) ** 2 * long());
+  $("es").oninput = () => envSet("s", $("es").value / 100);
+  for (const id of ["ea", "ed", "es", "er"]) $(id).onchange = () => hear(cur);
+  $("flat").onclick = () => { hush(); document.activeElement.blur(); delete cur.env; put(cur).catch(keepFailed); shapeShow(); };
+  $("hearshape").onclick = () => { if (src) { hush(); return; } hear(cur, () => { $("hearshape").textContent = "Play"; }); $("hearshape").textContent = "Stop"; };
+  for (const b of document.querySelectorAll(".back")) b.onclick = () => show("trim");
+  $("slice").onclick = () => show("slice");
+  $("shape").onclick = () => show("shape");
 
   /* ---- my sounds ---- */
   const day = (ms) => {
@@ -311,7 +477,7 @@
     const cols = [1, 2, 3, 4, 5, 6].map((i) => css(`--sk-t${i}`));
     [...$("list").querySelectorAll("canvas")].forEach((cv, i) => {
       const s = sounds[i], g = fit(cv);
-      peaks(g, cv.width, cv.height, s.raw.subarray(s.a, s.b), 0, s.b - s.a, () => cols[i % 6]);
+      peaks(g, cv.width, cv.height, render(s), 0, s.b - s.a, () => cols[i % 6]);
     });
   }
   $("add").onclick = () => $("file").click();
@@ -472,12 +638,13 @@
     if (!sure(k, "send", (q) => { b.textContent = `${q} Tap again`; }, () => sendShow())) return;
     let built;
     try {
-      if (out.mode === "one") { const s = byId(out.one); built = buildSlot(outName(), [{ s: takeSample(s.raw, s.a, s.b), root: out.root }]); }
+      if (out.mode === "one") { const s = byId(out.one); built = buildSlot(outName(), [{ s: normalize(render(s)), root: out.root }]); }
       else built = buildSlot(outName(), kitZones(out.kit.map(byId).map((s) => {   // every sound as loud as the loudest: recordings differ a lot
         if (!s) return null;
+        const x = render(s);
         let top = 1e-9;
-        for (let i = s.a; i < s.b; i++) top = Math.max(top, Math.abs(s.raw[i]));
-        return { raw: s.raw, a: s.a, b: s.b, lvl: 1 / top };
+        for (const v of x) top = Math.max(top, Math.abs(v));
+        return { raw: x, a: 0, b: x.length, lvl: 1 / top };
       })));
     } catch (e) { say(`Can't make the slot: ${e.message}`); return; }
     await fill(k, built, PLAYS[out.mode === "kit" ? "kit" : "keys"](`USR${k + 1}`), $("prog"));
@@ -675,7 +842,7 @@
   $("mic").onchange = () => { try { localStorage.setItem("skipp-mic", $("mic").value); } catch (e) { /* not remembered */ } };
   if (navigator.mediaDevices) { navigator.mediaDevices.addEventListener("devicechange", () => { if (!rec) mics(); }); mics(); }
   document.addEventListener("visibilitychange", () => { if (document.hidden && rec) stop("Recording stopped when you left the app. What it recorded is kept."); });
-  addEventListener("resize", draw);
+  addEventListener("resize", () => { draw(); cutsDraw(); envDraw(); });
   for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (rec) return; setStop(); say(); fresh = false; show(b.dataset.v); };
   show("record");
   let theme = "";
