@@ -176,7 +176,8 @@ static void graph_steps(const track_t *t, uint16_t c)
     if (!sm && !fr.on) {                             /* ((Skiff 2.0) the track's DIR, PRESETS': (2.5, 5B) its card, under
                                                       * the rows, right (a short pattern: where the rows' fourth is) */
         int32_t y = y0 + (int32_t)((len + 15u) / 16u) * pitch - (pitch - bh) + 5, bot = (int32_t)graph_h() - cv_oy - 2;
-        uint32_t d = (uint32_t)t->p[P_DIR] % NELEM(N_DIR);   /* (bot: the panel's foot, on this scale) */
+        uint32_t d = (song.playing ? dir_now(t) : (uint32_t)t->p[P_DIR]) % NELEM(N_DIR);   /* ((Skipp) as it goes now) */
+        /* (bot: the panel's foot, on this scale) */
         int lo = y + PR_CARD_H > bot;
         if (y < 66)
             y = 66;
@@ -1596,7 +1597,7 @@ static uint32_t graph_signature(void)
         if (pg->graph != GR_STEPS && ph / 16u != ui.bank)
             ph = 0xFFFFu;                            /* the roll shows the cursor's bank only */
         h ^= steps_hash(t) + ph * 31u + ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 613u +
-             drum_mute[trk_index(t)] * 2654435761u + (uint32_t)t->p[P_DIR] * 6007u;   /* ((1.3) the lanes' mutes: the
+             drum_mute[trk_index(t)] * 2654435761u + (song.playing ? dir_now(t) : (uint32_t)t->p[P_DIR]) * 6007u;   /* ((1.3) the lanes' mutes: the
                                                       * names dim; (2.0) PATTERN's DIR) */
         if (pg->graph != GR_STEPS) {                 /* the parameter locks' marks (the roll, the grid) */
             uint64_t lk = motion_lock_steps(trk_index(t));

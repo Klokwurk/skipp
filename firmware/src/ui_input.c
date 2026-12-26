@@ -269,8 +269,8 @@ static uint32_t step_leds(void)
     const track_t *t = TSEL;
     const step_t *st;
     uint32_t i, k, note, used = 0, m = 0;
-    if (ui.home || ui.menu || ui.confirm || !song.seq_mode || !step_page(cur_page()->graph) || song.playing ||
-        ui.cursor >= NSTEP)
+    if (ui.home || ui.menu || ui.confirm || !song.seq_mode || !step_page(cur_page()->graph) ||
+        (song.playing && !sh_t0) || ui.cursor >= NSTEP)
         return 0;
     st = &t->step[ui.cursor];
     if (!st->n || st->time == ST_REST)
@@ -653,7 +653,7 @@ static void song_edit(void)
 
 /* (Skiff 1.3, from Felucca 1.2, Discussion #169) MENU > CONTROL > STEP PREVIEW ON: on SEQ's NOTES (and the DRUM grid)
  * with the transport stopped, a move of the cursor by the PRESETS knob ((2.0) KNOB 1 too before) or the grid's page
- * keys sounds the step it lands on once, on the selected track (seq.c seq_audition). Not while playing, counting in or in a song; step
+ * keys, (Skipp) or KNOB 1's PITCH, sounds the step it lands on once, on the selected track (seq.c seq_audition). Not while playing, counting in or in a song; step
  * recording moving on after its keys does not; a grid key on a step neither (it edits the step, a lane key plays the
  * lane). OFF (the default): the cursor moves silently, as before */
 static void cursor_audition(void)
@@ -687,7 +687,7 @@ static void page_go(int32_t d)
  * turns of one knob is one undo, SAVE held puts it back (as STEP CLEARED's runs) */
 static void tl_undo_take(track_t *t, const char *name);
 static const char SN_PITCH[] = "PITCH", SN_MOVE[] = "MOVE", SN_LEN[] = "LENGTH", SN_VEL[] = "VELOCITY",
-                  SN_HIT[] = "HITS", SN_PASTE[] = "PASTE", SN_DEL[] = "DELETE";
+                  SN_HIT[] = "HITS", SN_PASTE[] = "PASTE", SN_DEL[] = "DELETE", SN_CHORD[] = "CHORD";
 static const char *const SN_FEEL[4] = {"CHANCE", "RATCHET", "NUDGE", "TYPE"};
 static void run_undo(track_t *t, const char *name)
 {
@@ -1593,9 +1593,10 @@ static void step_edit(uint32_t slot, int32_t steps)
         return;
     }
     follow_hold();                                        /* ((1.3) what is edited stays on the screen) */
-    if (slot == 0u)
+    if (slot == 0u) {
         sel_pitch(t, steps);
-    else if (slot == 1u)
+        cursor_audition();                              /* (Skipp) STEP PREVIEW: the new pitch */
+    } else if (slot == 1u)
         sel_start(t, steps > 0 ? move_64(t, 0) : -move_64(t, 0));
     else if (slot == 2u)
         sel_length(t, steps);
@@ -2087,6 +2088,81 @@ static void seq_entry(uint32_t pressed)
     }
     if (ui.entry_open && !(fm1_in.notes & ~kb_layer))
         cursor_set(ui.cursor + (int32_t)step_span(t, ui.cursor));   /* ((2.0, #31) past its ties) */
+}
+
+/* (Skipp, Jason's) SHIFT + a key on NOTES of a POLY track: its note into the chord at the cursor, or out of it when it is
+ * there. In: as long as the longest note that starts there (an empty step: a step), the chord's own values kept. Out: the
+ * whole of the note, also from a step it only goes on through. On a range every step where notes start takes it (any of
+ * them has it: out of all); none does: from its first step to its last. Four notes a step at most. The key sounds as it
+ * always does; stopped with STEP PREVIEW on, the chord too. One undo a press */
+static int chord_page(void)
+{
+    return !ui.home && song.seq_mode && cur_page()->graph == GR_ROLL && !grid_page(TSEL, GR_ROLL) &&
+           trk_vmode(TSEL) == V_POLY;
+}
+static void chord_note(uint32_t p)
+{
+    track_t *t = TSEL;
+    step_t w[NSTEP];
+    uint32_t len = (uint32_t)t->p[P_SLEN], lo = sel_lo(), hi = sel_hi(), i, j, k, n, bad = 0, out = 0, at = 0;
+    uint64_t gone = 0;
+    char b[20];
+    int32_t v;
+    if (lo >= len)
+        return;
+    hi = hi < len ? hi : len - 1u;
+    ed_open(w, t, len);
+    for (i = lo; i <= hi; i++) {
+        out |= note_at(&w[i], p) >= 0;
+        at |= step_starts(&w[i]);
+    }
+    for (i = lo; i <= hi && !bad; i++) {
+        if (out) {
+            if ((v = note_at(&w[i], p)) < 0)
+                continue;
+            for (j = i; j && v >= 0 && step_tied(&w[j], (uint32_t)v) && note_at(&w[j - 1u], p) >= 0; j--)
+                v = note_at(&w[j - 1u], p);               /* (back to its start) */
+            for (n = ed_lift(w, len, j, p); n--; j++)
+                gone |= (uint64_t)(!w[j].n && !w[j].hit) << j;
+        } else if (at ? step_starts(&w[i]) : i == lo) {
+            for (n = at ? 1u : hi - lo + 1u, k = 0; k < w[i].n; k++)
+                if (!step_tied(&w[i], k) && (j = ed_end(w, len, i, w[i].note[k]) - i + 1u) > n)
+                    n = j;
+            if (w[i].n >= 4u) {
+                ui_message("4 NOTES A STEP");
+                return;
+            }
+            bad = ed_place(w, len, i, p, n);
+        }
+    }
+    if (bad) {                                          /* (a step of it full, or in the way: nothing written) */
+        sel_taken(bad - 1u);
+        return;
+    }
+    tl_undo_take(t, SN_CHORD);
+    ed_close(t, w, len, 0);
+    for (j = 0; j < len; j++)
+        if ((gone >> j) & 1u)
+            (void)motion_clear_locks(t, j);
+    run_done(t);
+    nsel.picked = 0;                                    /* (its notes changed places) */
+    memset(nsel.vp, 0, sizeof nsel.vp);
+    ui.entry_open = 0;
+    follow_hold();
+    note_name(b, p);
+    str_cpy(b + str_len(b), out ? " OUT" : " IN", 5);
+    ui_message(b);
+    ui.force = 1;
+}
+static void shift_mark(void);
+static void chord_keys(uint32_t pressed)
+{
+    uint32_t k, note;
+    for (k = 0; k < 27u; k++)
+        if (((pressed >> k) & 1u) && (note = kb_map(TSEL, k)) != KB_SILENT && note < 128u)
+            chord_note(note);
+    shift_mark();                                       /* (OCT- let go: no octave) */
+    cursor_audition();
 }
 
 /* (Skiff 2.0) SHIFT + PRESETS on NOTES or FEEL: the selection stretched from where it was to where the cursor goes
@@ -2758,7 +2834,9 @@ static void ui_input(void)
     } else if (song.seq_mode && step_page(cur_page()->graph)) {   /* NOTES (not FEEL: its knobs only) */
         static uint32_t wr_hint_ms;                     /* (Skiff U1) "REC: WRITE STEPS" said last (0: never) */
         int armed = (song.rec >> song.sel) & 1u;
-        if (live_rec_sel() || !armed) {                 /* armed and playing: the keys record live, not
+        if (shift_held() && notes && chord_page() && !live_rec_sel()) {
+            chord_keys(notes);                          /* (Skipp) SHIFT + a key: in or out of the chord */
+        } else if (live_rec_sel() || !armed) {                 /* armed and playing: the keys record live, not
                                                          * into the cursor step too; not armed (1.2, #133): they
                                                          * play and write nothing, (2.0) a note of the selection's
                                                          * they pick (sel_keys) */

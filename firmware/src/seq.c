@@ -370,7 +370,18 @@ static int rec_on(const track_t *t) { return ((song.rec >> trk_index(t)) & 1u) &
 /* Skiff: the play direction (P_DIR). FWD 1..LEN; REV LEN..1; PING up and down, each end once (1 2 3 4 3 2 1 2 ..);
  * RAND any step. A pass is LEN steps played in any direction (seq_cnt: TAKES' and the trig conditions' passes, a
  * song's rows); FWD's passes start on step 1 as they always did */
-enum { DIR_FWD, DIR_REV, DIR_PING, DIR_RAND };
+/* (Skipp) four more: PING2 up and down, each end twice (1 2 3 4 4 3 2 1: a pass each way), CONV outside in (1 8 2 7 3 6
+ * 4 5), SKIP every other step, then those between (1 3 5 7 2 4 6 8), WALK a step on or back by chance (on 5 times in 8) */
+enum { DIR_FWD, DIR_REV, DIR_PING, DIR_RAND, DIR_PING2, DIR_CONV, DIR_SKIP, DIR_WALK, DIR_N };   /* (append only) */
+_Static_assert(NELEM(N_DIR) == DIR_N && DIR_N == 8u, "N_DIR == DIR_*, and mod.c mod_dir wraps at 8");
+static int dir_open(uint32_t d) { return d == DIR_RAND || d == DIR_WALK; }   /* no one can know its next step */
+/* (Skipp) the matrix's DIR (mod.c mod_dir): the direction track k goes in from its playing step, 1 + DIR_*, set as the
+ * step starts so that all of it agrees on what comes next; 0: no slot has DIR, P_DIR it is. seq_dph: the LFO's phase
+ * for it, its own: from PLAY, no note restarts it */
+static uint8_t seq_dm[NTRK] __attribute__((section(".pool")));
+static uint32_t seq_dph[NTRK] __attribute__((section(".pool")));
+static uint32_t dir_now(const track_t *t) { uint32_t m = seq_dm[trk_index(t)]; return m ? m - 1u : (uint32_t)t->p[P_DIR]; }
+static int dir_fwd(const track_t *t) { return t->p[P_DIR] == DIR_FWD && !seq_dm[trk_index(t)]; }   /* only ever forward */
 enum { NUD_LATE = 1, NUD_EARLY = 2, NUD_DONE = 4 };   /* (Skiff) a track's NUDGE pending (track_t nud: seq_enter) */
 /* the step after step i (< len) in direction d (PING: down, on its way down; RAND: no one can know, i) */
 static uint32_t seq_after(uint32_t d, uint32_t i, uint32_t down, uint32_t len)
@@ -385,7 +396,16 @@ static uint32_t seq_after(uint32_t d, uint32_t i, uint32_t down, uint32_t len)
             return i ? i - 1u : 1u;
         return i + 1u < len ? i + 1u : len - 2u;
     case DIR_RAND:
+    case DIR_WALK:
         return i;
+    case DIR_PING2:
+        return down ? (i ? i - 1u : 0u) : i + 1u < len ? i + 1u : i;
+    case DIR_CONV:
+        if (i < (len + 1u) / 2u)
+            return len - 1u - i != i ? len - 1u - i : 0u;
+        return len - i < i ? len - i : 0u;
+    case DIR_SKIP:
+        return i + 2u < len ? i + 2u : (i & 1u) || len < 2u ? 0u : 1u;
     default:
         return (i + 1u) % len;
     }
@@ -393,19 +413,19 @@ static uint32_t seq_after(uint32_t d, uint32_t i, uint32_t down, uint32_t len)
 /* the step after the playing one, nothing changed (REC and TAKES round a late note onto it; RAND: the playing one) */
 static uint32_t seq_peek(const track_t *t, uint32_t len)
 {
-    if (t->p[P_DIR] == DIR_FWD)
+    if (dir_fwd(t))
         return (t->seq_idx + 1u) % len;
-    return seq_after((uint32_t)t->p[P_DIR], t->seq_idx < len ? t->seq_idx : len - 1u, t->seq_down, len);
+    return seq_after(dir_now(t), t->seq_idx < len ? t->seq_idx : len - 1u, t->seq_down, len);
 }
 /* the playing step is the last of its pass (a song's row ends after it; a late note rounds into the next pass) */
 static int seq_pass_last(const track_t *t, uint32_t len)
 {
-    return t->p[P_DIR] == DIR_FWD ? t->seq_idx + 1u == len : t->seq_cnt >= len;
+    return dir_fwd(t) ? t->seq_idx + 1u == len : t->seq_cnt >= len;
 }
 /* where in its pass the playing step is in time, 0.. (the header's bar.beat): FWD the step itself */
 static uint32_t seq_at(const track_t *t)
 {
-    return t->p[P_DIR] == DIR_FWD || !t->seq_cnt ? t->seq_idx : t->seq_cnt - 1u;
+    return dir_fwd(t) || !t->seq_cnt ? t->seq_idx : t->seq_cnt - 1u;
 }
 /* (Skiff) FEEL (the REC layer's KNOB 4, ui.c REC_FEEL): REC and TAKES keep where a note was played, pos samples into
  * the playing step, as the NUDGE of the step it goes in (that one, or next: the next one, the note early for it) */
@@ -423,16 +443,18 @@ static int32_t feel_of(const track_t *t, uint32_t pos, uint32_t next)
 /* the next step: where a run starts (PLAY, a song's row: seq_cnt 0) by its direction, then seq_peek's, RAND's own */
 static __attribute__((noinline)) uint32_t seq_next(track_t *t, uint32_t len)
 {
-    uint32_t d = (uint32_t)t->p[P_DIR], n;
+    uint32_t d = dir_now(t), n, at = t->seq_idx < len ? t->seq_idx : len - 1u;
     if (d == DIR_RAND)
         return rng() % len;
     if (!t->seq_cnt && d != DIR_FWD) {
         t->seq_down = 0;
         return d == DIR_REV ? len - 1u : 0u;
     }
+    if (d == DIR_WALK)
+        return (at + ((rng() >> 16) % 8u < 5u ? 1u : len - 1u)) % len;
     n = seq_peek(t, len);
-    if (d == DIR_PING)
-        t->seq_down = (uint8_t)(n < (t->seq_idx < len ? t->seq_idx : len - 1u));
+    if (d == DIR_PING || d == DIR_PING2 || seq_dm[trk_index(t)])   /* (DIR moved by the matrix: which way it was going) */
+        t->seq_down = (uint8_t)(n == at ? !t->seq_down : n < at);
     return n;
 }
 
@@ -772,7 +794,7 @@ static uint32_t step_samples(const track_t *t, uint32_t period, uint32_t idx)
 static uint8_t rec_mix[NTRK] __attribute__((section(".pool")));
 static uint8_t rec_n[NTRK][4] __attribute__((section(".pool")));
 static uint8_t rec_tm[NTRK] __attribute__((section(".pool")));
-static int rec_poly(const track_t *t) { return trk_vmode(t) == V_POLY && t->p[P_DIR] == DIR_FWD && !drum_track(t); }
+static int rec_poly(const track_t *t) { return trk_vmode(t) == V_POLY && dir_fwd(t) && !drum_track(t); }
 /* TIE step s (step i) as the notes it holds, tied: the notes of the step before them that can tie */
 static __attribute__((noinline)) void rec_untie(const track_t *t, step_t *s, uint32_t i)
 {
@@ -850,7 +872,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
     uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, idx = t->seq_idx % len, k, ti = trk_index(t);
     uint32_t period = div_samples((uint32_t)t->p[P_SDIV]);
     /* past its middle: the next step, (Skiff) the next in its direction (RAND: unknown, so the playing one) */
-    uint32_t next = t->seq_pos > step_samples(t, period, t->seq_idx) / 2u && t->p[P_DIR] != DIR_RAND;
+    uint32_t next = t->seq_pos > step_samples(t, period, t->seq_idx) / 2u && !dir_open(dir_now(t));
     step_t *s;
     if (next)
         idx = seq_peek(t, len);
@@ -1349,6 +1371,8 @@ static void seq_start(void)
         t->seq_idx = (uint16_t)(t->p[P_SLEN] - 1);
         t->seq_pos = 0x7FFFFFFF;                   /* step 0 fires on the first block */
         t->seq_cnt = 0;                            /* (Skiff) a run starts: its direction's first step */
+        seq_dm[i] = 0;                             /* (Skipp) P_DIR's own, the matrix's DIR from the step after */
+        seq_dph[i] = (uint32_t)t->p[P_LPHASE] << 25;
         t->nud = 0;                                /* (Skiff) no NUDGE pending */
         t->rskip_n = 0;
         t->rh_n = 0;
@@ -1489,11 +1513,11 @@ static __attribute__((noinline)) void seq_locate_at(const uint32_t *at, uint32_t
         k = at[i] / u;
         rem = at[i] % u;
         adv = k + (rem != 0u);                      /* (the steps begun: the last one sounds from the next) */
-        per = t->p[P_DIR] == DIR_PING && len > 1u ? (2u * len - 2u) * len : len;   /* (the state's cycle, its passes) */
+        per = t->p[P_DIR] == DIR_PING && len > 1u ? (2u * len - 2u) * len : t->p[P_DIR] == DIR_PING2 ? 2u * len : len;   /* (the state's cycle, its passes) */
         take_pass[i] = (uint16_t)(adv / per * (per / len));
         for (adv %= per; adv; adv--) {              /* (seq_tick's bookkeeping, nothing played) */
             t->seq_idx = (uint16_t)seq_next(t, len);
-            if (t->p[P_DIR] == DIR_FWD ? !t->seq_idx : !t->seq_cnt || t->seq_cnt >= len) {
+            if (dir_fwd(t) ? !t->seq_idx : !t->seq_cnt || t->seq_cnt >= len) {
                 t->seq_cnt = 0;
                 take_pass[i]++;
             }
@@ -1563,7 +1587,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     uint32_t slide_in = t->seq_hold == 1u && t->seq_n && !(skip & SEQ_REP);   /* ((2.0) 2: held for ties, no slide) */
     uint32_t len = t->p[P_SLEN] ? (uint32_t)t->p[P_SLEN] : 1u, f = t->fire_idx, k = trk_index(t);
     /* (Skiff) the step after it in its direction (played early by its NUDGE, it is the one after the playing one) */
-    uint32_t nx = f == t->seq_idx ? seq_peek(t, len) : seq_after((uint32_t)t->p[P_DIR], f % len, f < t->seq_idx, len);
+    uint32_t nx = f == t->seq_idx ? seq_peek(t, len) : seq_after(dir_now(t), f % len, f < t->seq_idx, len);
     /* ((2.0, #44) a LOOP switch at its end, a chain's next part: that pattern's first, so a note goes on across it) */
     const step_t *ns = f == t->seq_idx ? launch_next(t, len, &t->step[nx]) : &t->step[nx];
     uint32_t next_tie = ns->time == ST_TIE;
@@ -1610,7 +1634,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             seq_tm[k] = 0;                          /* ((#25) its notes end with it, unless the next step ties them */
             seq_h2[k] = 0;                          /* (not in RAND: the next one isn't known)) */
             seq_full[k] = (uint8_t)full;
-            seq_k[k] = (uint8_t)(t->seq_hold || t->p[P_DIR] == DIR_RAND ? 0u : seq_ties_of(t, ns, qseq, qtrn));
+            seq_k[k] = (uint8_t)(t->seq_hold || dir_open(dir_now(t)) ? 0u : seq_ties_of(t, ns, qseq, qtrn));
         }
         return;
     }
@@ -1719,7 +1743,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         t->seq_hold = hits == 1u && !(s->flags & SF_FLAM) && ((s->flags & SF_SLIDE) != 0 || next_tie);
         if (t->seq_hold && (s->flags & SF_SLIDE) && next_tie)
             t->seq_hold = SEQ_HOLD_SLIDING;
-        keep = t->seq_hold || t->p[P_DIR] == DIR_RAND ? 0u : seq_ties_of(t, ns, qseq, qtrn);
+        keep = t->seq_hold || dir_open(dir_now(t)) ? 0u : seq_ties_of(t, ns, qseq, qtrn);
         if (hits != 1u || (s->flags & SF_FLAM))
             keep &= tm;
         if (t->rat_left)
@@ -1845,7 +1869,7 @@ static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t period, uin
         seq_fire(t, i, period, 0u);
     }
     t->nud &= (uint8_t)~(NUD_EARLY | NUD_DONE);
-    if (t->p[P_DIR] != DIR_RAND && !launch_ahead(t, len)) {
+    if (!dir_open(dir_now(t)) && !launch_ahead(t, len)) {
         uint32_t nx = seq_peek(t, len);
         d = step_nudge(&t->step[nx]);
         if (d < 0) {
@@ -1873,6 +1897,31 @@ static __attribute__((noinline)) void seq_nudge(track_t *t, uint32_t period, uin
 
 #include "launch.c"                                 /* Skiff: live pattern switching (the bank's, at launch points) */
 
+/* (Skipp) the matrix's DIR as a step starts: where the track goes after it. The LFO as it will be when that step is up
+ * (a quarter of one on, so a SYNC cycle's turn is on the beat whatever its phase has rounded off) */
+static __attribute__((noinline)) void seq_dir(track_t *t, uint32_t period)
+{
+    uint32_t k = trk_index(t), inc;
+    if (!mod_has(t, MD_DIR)) {
+        seq_dm[k] = 0;
+        return;
+    }
+    inc = lfo_inc(t);
+    inc = inc * (period / CTL) + inc / CTL * (period % CTL);   /* a step's (mod 2^32: whole cycles go) */
+    seq_dph[k] += inc;
+    seq_dm[k] = (uint8_t)(1u + mod_dir(t, seq_dph[k] + inc / 4u));
+}
+/* one step on (seq_tick; its own function: once a step, out of the block's loop) */
+static __attribute__((noinline)) void seq_on(track_t *t, uint32_t period, uint32_t ln)
+{
+    t->seq_idx = (uint16_t)seq_next(t, ln);    /* (Skiff) the next step in its direction (seq_next) */
+    if (dir_fwd(t) ? !t->seq_idx : !t->seq_cnt || t->seq_cnt >= ln) {
+        t->seq_cnt = 0;
+        take_pass[trk_index(t)]++;              /* a new pass of its loop: TAKES (take.c), the conditions */
+    }
+    t->seq_cnt++;
+    seq_dir(t, period);
+}
 static void seq_tick(track_t *t, uint32_t n)
 {
     uint32_t period, len;
@@ -1906,12 +1955,7 @@ static void seq_tick(track_t *t, uint32_t n)
             len = (uint32_t)t->p[P_SLEN];
             ln = len ? len : 1u;
         }
-        t->seq_idx = (uint16_t)seq_next(t, ln);    /* (Skiff) the next step in its direction (seq_next) */
-        if (t->p[P_DIR] == DIR_FWD ? !t->seq_idx : !t->seq_cnt || t->seq_cnt >= ln) {
-            t->seq_cnt = 0;
-            take_pass[trk_index(t)]++;              /* a new pass of its loop: TAKES (take.c), the conditions */
-        }
-        t->seq_cnt++;
+        seq_on(t, period, ln);
         rec_hold(t, t->seq_idx, ln);
         seq_enter(t, period, ln);                   /* (Skiff) it plays: now, later or already (NUDGE) */
     }

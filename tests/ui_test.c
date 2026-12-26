@@ -5100,6 +5100,124 @@ static int test_btn_can(void)
     return bad;
 }
 
+/* (Skipp) OCT- + a key on NOTES: the note into the chord at the cursor, or out of it (ui_input.c chord_note) */
+static void ck(uint32_t k)
+{
+    key_down(k); host_notes |= 1u << k; frame(); key_up(k); frame();
+}
+static void ce_key(uint32_t k)
+{
+    btn_down(B_OCTDN); frame(); ck(k); btn_up(B_OCTDN); frame();
+}
+static int ce_is(uint32_t i, uint32_t n, const uint8_t *want)   /* step i holds just these */
+{
+    uint32_t k;
+    for (k = 0; k < n; k++)
+        if (note_at(&TSEL->step[i], want[k]) < 0)
+            return 0;
+    return TSEL->step[i].n == n;
+}
+static void notes_page(void)
+{
+    uint32_t k;
+    open_family(FAM_SEQ); frame();
+    for (k = 0; k < NPAGES && cur_page()->graph != GR_ROLL; k++) {
+        open_family(FAM_SEQ); frame();
+    }
+    cursor_set(0); frame();
+}
+static int test_chord_keys(void)
+{
+    int bad = 0, ok;
+    track_t *t;
+    step_t was[NSTEP], one[NSTEP];
+    ui_power_on();
+    sel_set(0);
+    t = TSEL;
+    t->p[P_VOICE] = 0; t->p[P_SLEN] = 16; t->p[P_SCALE] = 0; t->p[P_ROOT] = 0; t->p[P_TRANS] = 0; t->p[P_CHRD] = 0;
+    track_defaults_steps(t);
+    t->step[0] = (step_t){.note = {60, 64}, .n = 2, .time = ST_NOTE, .vel = 77, .nudge = 3};
+    t->step[1] = (step_t){.time = ST_TIE};
+    t->step[4] = (step_t){.note = {62}, .n = 1, .time = ST_NOTE, .vel = 100};
+    memcpy(was, t->step, sizeof was);
+    notes_page();
+    ck(14);                                             /* a key alone: plays, writes nothing */
+    ok = !memcmp(was, t->step, sizeof was);
+    ce_key(14);                                         /* G4 (53 + 14) */
+    ok &= ce_is(0, 3, (const uint8_t[]){60, 64, 67}) && t->step[0].vel == 77 && t->step[0].nudge == 3 &&
+          t->step[1].time == ST_TIE && note_span(t, 0, 2) == 2u && !song.octave && str_eq(ui.msg, "G4 IN");
+    bad += check("OCT- + a key on NOTES: into the chord, as long as it is, its velocity and nudge kept, no octave", ok);
+    memcpy(one, t->step, sizeof one);
+    ce_key(11);
+    ok = ce_is(0, 2, (const uint8_t[]){60, 67}) && t->step[0].vel == 77 && t->step[1].time == ST_TIE && str_eq(ui.msg, "E4 OUT");
+    undo_step(0);
+    ok &= !memcmp(one, t->step, sizeof one);
+    bad += check("  again: out; an undo a press", ok);
+    frames(3500);                                       /* (the undo window over: OCT+- the octave again) */
+    press(B_OCTUP); press(B_OCTUP);
+    ce_key(19);                                         /* 53 + 24 + 19 = 96: three octaves up */
+    ok = song.octave == 2 && ce_is(0, 4, (const uint8_t[]){60, 64, 67, 96});
+    memcpy(one, t->step, sizeof one);
+    ce_key(20);
+    ok &= !memcmp(one, t->step, sizeof one) && str_eq(ui.msg, "4 NOTES A STEP") && song.octave == 2;
+    press(B_OCTDN); press(B_OCTDN);
+    ok &= song.octave == 0;
+    bad += check("  the octave first: wider than the keys; a fifth note refused", ok);
+    btn_down(B_OCTDN); frame(); ck(7); ck(11); ck(14); btn_up(B_OCTDN); frame();
+    ok = ce_is(0, 1, (const uint8_t[]){96}) && !song.octave;
+    bad += check("  held, one key after another", ok);
+    cursor_set(4); frame();
+    ce_key(9);
+    ok = step_empty(&t->step[4]);
+    cursor_set(6); frame();
+    ce_key(9); ce_key(12);
+    ok &= ce_is(6, 2, (const uint8_t[]){62, 65}) && note_span(t, 6, 0) == 1u;
+    bad += check("  the last note out: an empty step; into an empty step: a new chord", ok);
+    memcpy(t->step, was, sizeof was);
+    cursor_set(0); frame();
+    btn_down(B_OCTDN); frame(); turn(EN_PRESET, 4); btn_up(B_OCTDN); frame();
+    ce_key(14);
+    ok = ce_is(0, 3, (const uint8_t[]){60, 64, 67}) && ce_is(4, 2, (const uint8_t[]){62, 67}) && t->step[2].n == 0;
+    ce_key(14);
+    ok &= ce_is(0, 2, (const uint8_t[]){60, 64}) && ce_is(4, 1, (const uint8_t[]){62});
+    cursor_set(8); frame();
+    btn_down(B_OCTDN); frame(); turn(EN_PRESET, 3); btn_up(B_OCTDN); frame();
+    ce_key(7);
+    ok &= ce_is(8, 1, (const uint8_t[]){60}) && note_span(t, 8, 0) == 4u;
+    bad += check("  a range: every chord in it; an empty one: a note through all of it", ok);
+    memcpy(t->step, was, sizeof was);
+    ui.cursor = 1; frame();                             /* (the step the chord goes on through) */
+    ce_key(7);
+    ok = ce_is(0, 1, (const uint8_t[]){64}) && note_span(t, 0, 0) == 2u;
+    bad += check("  on a step it goes on through: out from its start", ok);
+    memcpy(t->step, was, sizeof was);
+    cursor_set(0); frame();
+    song.rec = 1; frame();
+    ce_key(14);
+    ok = ce_is(0, 3, (const uint8_t[]){60, 64, 67}) && ui.cursor == 0u;
+    song.rec = 0;
+    t->p[P_VOICE] = 1;
+    memcpy(one, t->step, sizeof one);
+    ce_key(16);
+    ok &= !memcmp(one, t->step, sizeof one);
+    t->p[P_VOICE] = 0;
+    press(B_SCL);
+    ok &= cur_page()->fam == FAM_SCL;
+    bad += check("  REC on and stopped: the same; a MONO track: no; SEL is SCALE as ever", ok);
+    song.octave = 0;                                    /* (MONO: OCT- was the octave) */
+    notes_page();
+    seq_start(); frame();
+    btn_down(B_OCTDN); frame();
+    ok = step_leds() == (1u << 7 | 1u << 11 | 1u << 14);
+    btn_up(B_OCTDN); frame();
+    ok &= !step_leds();
+    song.octave = 0;
+    seq_stop(); frame();
+    bad += check("  playing, OCT- held: the chord's keys lit", ok);
+    ui_power_on();
+    return bad;
+}
+
 /* "On the step sequencer all the LEDs go out": SEQ > STEP, the piano roll and the DRUM grid, stopped and playing,
  * in every LEDS mode, with the LEDs where the hardware has them (hal/fm1_input.h FM1_KEYMAP). The buttons keep
  * their glow and their active states; on the piano roll the keys glow under the held and playing ones; on the
@@ -10924,6 +11042,7 @@ int main(void)
     bad += test_idle_glow();
     bad += test_breath();
     bad += test_btn_can();
+    bad += test_chord_keys();
     bad += test_step_leds();
     bad += test_scale_leds();
     bad += test_screen_off();

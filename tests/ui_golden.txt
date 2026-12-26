@@ -1,9 +1,9 @@
 # Skiff UI golden (tests/ui_render.c): FNV-1a 64 of every picture ui_render writes, then its name.
 # Rewritten by UI_GOLDEN_UPDATE=1 tests/run_tests.sh -- only for an intended change of the look.
-aa812fb29352b1e9 CALM_about
+6c72a6d1ecd20e3a CALM_about
 f92385caa7d84134 CALM_about_credits
 b1f61222eb18b286 CALM_about_end
-4c2bcfd3f6e2aa3c CALM_about_rec
+ccb816b9d92c8f73 CALM_about_rec
 d675d873cee45142 CALM_arp
 b7b8a70a932cf5be CALM_arp_2
 71f2a27e7cb32bd2 CALM_arp_on
@@ -22,7 +22,9 @@ fcb6138fbc5c05b2 CALM_calibration
 bf784e5a80338b2e CALM_chance
 db2dd67b0b88bc2d CALM_chance_flam
 98c8bcc0326d433a CALM_chord
+edaa5903f3307c93 CALM_chord_key
 b54506904c50b9b0 CALM_chord_kit
+a7c738ab64d45501 CALM_chord_map
 280ab128f34c3fc6 CALM_chord_off
 5befa430a93f1562 CALM_chord_strum
 f0a85f87eec1024b CALM_chord_strum_alt
@@ -169,6 +171,7 @@ c4697715b8463793 CALM_mock_mixer
 8761a7ffe00730d9 CALM_mock_presets
 d4a54955bb35de63 CALM_mock_seq
 11d823d2fd2f3274 CALM_mod
+f0c67aa990c7ca43 CALM_mod_dir
 36aecf3e64594961 CALM_mod_env
 0897b56e4b94ccb6 CALM_mod_grid
 86826b82d5a39bed CALM_momentary
@@ -190,7 +193,8 @@ ab8738fa53b1ed04 CALM_notes_part
 59cb454ca3bb0d65 CALM_notes_pick
 bfd9e58bf81f2ae7 CALM_notes_range
 bf134d0374eeabed CALM_pattern
-2ee716746f2a85d4 CALM_pattern_64
+6caeac6863b922c9 CALM_pattern_64
+ca1a2e0c1e360747 CALM_pattern_ping2
 23f07e7ef447a926 CALM_perform_harm
 8a4fff889d3b2eeb CALM_perform_held
 0604ff7bba5951eb CALM_perform_peek
@@ -261,7 +265,7 @@ b90834bd445e7b28 CALM_song_playing
 4e20d8e13f616d20 CALM_song_sound
 2ea11cfbaa405b98 CALM_song_sounds
 6f7a4c9cfc7d59e8 CALM_song_strip
-a1159704c9c230fe CALM_splash
+fbb818e48146c9b3 CALM_splash
 3380a0f2b2bb06b5 CALM_step
 239c54f4d019f0b9 CALM_step_mark
 248d8597a6211575 CALM_step_tiles
@@ -281,10 +285,10 @@ bcec3b02baec576e CALM_voice
 22489f3865765087 CALM_voice_2
 bc5caeb016f5a92d CALM_voice_2_uni
 d99516d02de091bf CALM_voice_glide
-cd73f4da48696f8b CUSTOM_HI-CON_about
+9f3e0821ec9e3532 CUSTOM_HI-CON_about
 ec70c9250daa742e CUSTOM_HI-CON_about_credits
 fd1a9b1f5ef59345 CUSTOM_HI-CON_about_end
-c127ca2f5d529ae8 CUSTOM_HI-CON_about_rec
+f38368de8a395a81 CUSTOM_HI-CON_about_rec
 dcd45277c15630cb CUSTOM_HI-CON_arp
 c0ed127f6a749547 CUSTOM_HI-CON_arp_2
 dc67b31cacd0356d CUSTOM_HI-CON_arp_on
@@ -301,7 +305,9 @@ ff57be56ce1902f4 CUSTOM_HI-CON_calibration
 db1882fd5596019a CUSTOM_HI-CON_chance
 c4364db6d0e551fe CUSTOM_HI-CON_chance_flam
 906110b3eb0c98f8 CUSTOM_HI-CON_chord
+b813ebe85e3030b7 CUSTOM_HI-CON_chord_key
 6b4cfc5e0ece4383 CUSTOM_HI-CON_chord_kit
+cbe55dda53ff7c79 CUSTOM_HI-CON_chord_map
 066691fdf6425a8f CUSTOM_HI-CON_chord_off
 b1f409a9689f534c CUSTOM_HI-CON_chord_strum
 aa50284e2dc611d4 CUSTOM_HI-CON_chord_strum_alt
@@ -448,6 +454,7 @@ e85bac7d5ecbc46c CUSTOM_HI-CON_mock_menu
 cfbd23d2a0383235 CUSTOM_HI-CON_mock_presets
 170225d3eb61793d CUSTOM_HI-CON_mock_seq
 8ce10d153f805393 CUSTOM_HI-CON_mod
+1ddb0d38e70fcc47 CUSTOM_HI-CON_mod_dir
 1152cf7bb6c1da14 CUSTOM_HI-CON_mod_env
 c26476c5374a3c7c CUSTOM_HI-CON_mod_grid
 59e7862c75c5f5aa CUSTOM_HI-CON_momentary
@@ -469,7 +476,8 @@ f9dc73757eec36ce CUSTOM_HI-CON_notes_part
 df17ee24f9c8160b CUSTOM_HI-CON_notes_pick
 ac4703ea3968ab66 CUSTOM_HI-CON_notes_range
 f1d7512dc9084ce6 CUSTOM_HI-CON_pattern
-4bc9c09622513827 CUSTOM_HI-CON_pattern_64
+137f76f70da23549 CUSTOM_HI-CON_pattern_64
+4e5cd9411702b662 CUSTOM_HI-CON_pattern_ping2
 3edd47fa14e24f45 CUSTOM_HI-CON_perform_harm
 2a5370f5ba16d69d CUSTOM_HI-CON_perform_held
 efc69718425b1af0 CUSTOM_HI-CON_perform_peek
@@ -540,7 +548,7 @@ ea98f3a7d8801165 CUSTOM_HI-CON_song_rest_pick
 4b53f15183ab3ede CUSTOM_HI-CON_song_sound
 10392dce6d6fbaf0 CUSTOM_HI-CON_song_sounds
 bb0ebc1bb3be1cd0 CUSTOM_HI-CON_song_strip
-29ebfa4334529312 CUSTOM_HI-CON_splash
+539e1dbd7a3a337a CUSTOM_HI-CON_splash
 f3bcb2015c6f8b14 CUSTOM_HI-CON_step
 ccde20bed8acf315 CUSTOM_HI-CON_step_mark
 531aff2799de09c3 CUSTOM_HI-CON_step_tiles
@@ -560,10 +568,10 @@ f0860c008c153e7f CUSTOM_HI-CON_var_muted
 52464a1424280259 CUSTOM_HI-CON_voice_2
 b58462d0f4241bb9 CUSTOM_HI-CON_voice_2_uni
 800d38984ddbf29b CUSTOM_HI-CON_voice_glide
-cd73f4da48696f8b CUSTOM_SKIPP_about
+9f3e0821ec9e3532 CUSTOM_SKIPP_about
 ec70c9250daa742e CUSTOM_SKIPP_about_credits
 fd1a9b1f5ef59345 CUSTOM_SKIPP_about_end
-c127ca2f5d529ae8 CUSTOM_SKIPP_about_rec
+f38368de8a395a81 CUSTOM_SKIPP_about_rec
 1dff27ebd7909edf CUSTOM_SKIPP_arp
 7a45ee18b38b7f4b CUSTOM_SKIPP_arp_2
 964b897b06daec03 CUSTOM_SKIPP_arp_on
@@ -580,7 +588,9 @@ ff57be56ce1902f4 CUSTOM_SKIPP_calibration
 db1882fd5596019a CUSTOM_SKIPP_chance
 c4364db6d0e551fe CUSTOM_SKIPP_chance_flam
 c98b374ffcc92f4c CUSTOM_SKIPP_chord
+ff31c897b9e19c0f CUSTOM_SKIPP_chord_key
 33694a0e758274b9 CUSTOM_SKIPP_chord_kit
+40ba3edefeb509ed CUSTOM_SKIPP_chord_map
 9173bc5f49e23402 CUSTOM_SKIPP_chord_off
 0b755b8a61e09cae CUSTOM_SKIPP_chord_strum
 7803318412deef29 CUSTOM_SKIPP_chord_strum_alt
@@ -727,6 +737,7 @@ a0d1c327de541122 CUSTOM_SKIPP_mock_mixer
 cfbd23d2a0383235 CUSTOM_SKIPP_mock_presets
 72768a1d4a745c3e CUSTOM_SKIPP_mock_seq
 b79fda5a18e8c743 CUSTOM_SKIPP_mod
+40b9a29994ecdfa3 CUSTOM_SKIPP_mod_dir
 c398cf11c565703c CUSTOM_SKIPP_mod_env
 8318a545129ae887 CUSTOM_SKIPP_mod_grid
 27a2193f03a87d27 CUSTOM_SKIPP_momentary
@@ -748,7 +759,8 @@ eb3e1c314dee576d CUSTOM_SKIPP_notes_early
 820000bd768fa99d CUSTOM_SKIPP_notes_pick
 229232e0dd677cd4 CUSTOM_SKIPP_notes_range
 012951fc8bae0e87 CUSTOM_SKIPP_pattern
-cfb4f87ca02af4a8 CUSTOM_SKIPP_pattern_64
+b16975cd4012a656 CUSTOM_SKIPP_pattern_64
+bb4ad5023902bfd6 CUSTOM_SKIPP_pattern_ping2
 263ecedda266bc9d CUSTOM_SKIPP_perform_harm
 dd4f69ed986da5c7 CUSTOM_SKIPP_perform_held
 238db6bd3660ebe4 CUSTOM_SKIPP_perform_peek
@@ -819,7 +831,7 @@ eae3f345f6a66ce5 CUSTOM_SKIPP_song_playing
 650e0061809a427e CUSTOM_SKIPP_song_sound
 fb424aa66639fa36 CUSTOM_SKIPP_song_sounds
 0ab73665a8525a3c CUSTOM_SKIPP_song_strip
-6cf8475038b23afe CUSTOM_SKIPP_splash
+cefc4f1838f48e56 CUSTOM_SKIPP_splash
 f3bcb2015c6f8b14 CUSTOM_SKIPP_step
 ccde20bed8acf315 CUSTOM_SKIPP_step_mark
 531aff2799de09c3 CUSTOM_SKIPP_step_tiles
@@ -839,10 +851,10 @@ f0860c008c153e7f CUSTOM_SKIPP_var_muted
 6c3990fb41fc8888 CUSTOM_SKIPP_voice_2
 3f4feaa7637a68a0 CUSTOM_SKIPP_voice_2_uni
 fe5cce741d1350cf CUSTOM_SKIPP_voice_glide
-59138c93d52b5497 DUSK_about
+7022d569b1655ef7 DUSK_about
 ccca5bcc8381ab96 DUSK_about_credits
 74f4f142d056eef4 DUSK_about_end
-3ab99f1283d36946 DUSK_about_rec
+1def58d4f698bd82 DUSK_about_rec
 d6c23d83b69656e4 DUSK_arp
 a1cdd735ec25ca3b DUSK_arp_2
 c336bcdaaacfc829 DUSK_arp_on
@@ -861,7 +873,9 @@ eeeac3cf28272b18 DUSK_calibration
 260c2458b7a61bc6 DUSK_chance
 c49b777d94ff6ec6 DUSK_chance_flam
 2e4e22d062a78550 DUSK_chord
+8518463cb9041706 DUSK_chord_key
 f3e6bd81bcabfc89 DUSK_chord_kit
+2314eca7fbdc0ee3 DUSK_chord_map
 cb0494786ca51ae2 DUSK_chord_off
 0ce8dc62e2565361 DUSK_chord_strum
 8ce83529baf2e926 DUSK_chord_strum_alt
@@ -1008,6 +1022,7 @@ be2fa3d6a3940e40 DUSK_mock_dialog
 4a47dc9bdebe560c DUSK_mock_presets
 dfdd0496b640d2ee DUSK_mock_seq
 b8f8e95b47638e5b DUSK_mod
+49bdf4402f8e1fe9 DUSK_mod_dir
 489091d3a8d61c86 DUSK_mod_env
 c4a32eca177e21eb DUSK_mod_grid
 fb375f89a5712709 DUSK_momentary
@@ -1029,7 +1044,8 @@ a15cee01ab78edbc DUSK_notes_overlap
 a5d539c038554d50 DUSK_notes_pick
 9b15f2c220d6ebfb DUSK_notes_range
 9c87103300fb68be DUSK_pattern
-9621faebbba9aa0c DUSK_pattern_64
+96cb6813f9d4f6e2 DUSK_pattern_64
+7bee2de914037529 DUSK_pattern_ping2
 f8f7ede930b699e3 DUSK_perform_harm
 91cbf8e5433bcc9a DUSK_perform_held
 e2fe43b6e5d7a162 DUSK_perform_peek
@@ -1100,7 +1116,7 @@ c5c15ef7cb7af2e8 DUSK_song_rest_pick
 852f0269411b84e8 DUSK_song_sound
 8eb637fce70eae65 DUSK_song_sounds
 af0bdb8ccba08a7d DUSK_song_strip
-8d1cf23da099ad1c DUSK_splash
+b0a3c4d6e3d3c5a0 DUSK_splash
 03fa23e13279114e DUSK_step
 bebd8d2128634feb DUSK_step_mark
 235527848257418b DUSK_step_tiles
@@ -1120,10 +1136,10 @@ fe4bd8f365b5ba9f DUSK_voice
 6801cf8f90f87676 DUSK_voice_2
 7be225066ab87432 DUSK_voice_2_uni
 d88d2abd7de1bfee DUSK_voice_glide
-032db8426242d07f HI-CON_about
+002574ef207cd3bd HI-CON_about
 6a94b034b0ce9d49 HI-CON_about_credits
 b8fd67ad532998f4 HI-CON_about_end
-c72697c6a268fde9 HI-CON_about_rec
+f653bd9c28f4a597 HI-CON_about_rec
 203ab4886e85143a HI-CON_arp
 27e02597c98cdc98 HI-CON_arp_2
 6fb0450b7452a4f4 HI-CON_arp_on
@@ -1140,7 +1156,9 @@ b9c9beda0dbbc525 HI-CON_auto_list_delete
 617a386ba9996ab4 HI-CON_chance
 aca847f476387d6b HI-CON_chance_flam
 24ac55a987851a52 HI-CON_chord
+99959072934bc3cd HI-CON_chord_key
 b4d74cc1aee60b9c HI-CON_chord_kit
+953de6606e311dc5 HI-CON_chord_map
 1841b6b752882406 HI-CON_chord_off
 37af4ace81143cab HI-CON_chord_strum
 5bbd5f5793e572db HI-CON_chord_strum_alt
@@ -1287,6 +1305,7 @@ d5c239b0a3507026 HI-CON_mock_drum
 0503bdc085322902 HI-CON_mock_presets
 299f23cab1392115 HI-CON_mock_seq
 e1a64c7680aee9ab HI-CON_mod
+8f285ce069c884cd HI-CON_mod_dir
 bc008cf3a9d360c9 HI-CON_mod_env
 17961495e7ed3376 HI-CON_mod_grid
 5dde0e45738c43ab HI-CON_momentary
@@ -1308,7 +1327,8 @@ ca33746b8711a9aa HI-CON_name_123
 cc0c85f714571d08 HI-CON_notes_pick
 61d23185da2dab48 HI-CON_notes_range
 c72a8f3560a4d138 HI-CON_pattern
-e1fc8a1431efdf23 HI-CON_pattern_64
+0f59ea8054ea17c5 HI-CON_pattern_64
+95ddc76e39cbb590 HI-CON_pattern_ping2
 b47ac97e1f743d5b HI-CON_perform_harm
 c7ac7f75eb23d770 HI-CON_perform_held
 d65ee93a5fcf4afd HI-CON_perform_peek
@@ -1379,7 +1399,7 @@ f756fdc4e28f9e06 HI-CON_song_playing
 f2f0e8b12bfd2c9e HI-CON_song_sound
 588b6b3281558527 HI-CON_song_sounds
 ab2b91b1e291182d HI-CON_song_strip
-12c04b967c6d1fc5 HI-CON_splash
+880b67712ee5d11a HI-CON_splash
 a83e72cabe3d982c HI-CON_step
 74d686d6a8443af6 HI-CON_step_mark
 c10a511522eda44a HI-CON_step_tiles
@@ -1399,10 +1419,10 @@ bc2e7261b5777a48 HI-CON_voice
 3e0aa9a8597a47fe HI-CON_voice_2
 ee972cec5a663aec HI-CON_voice_2_uni
 54da1a184cfdc290 HI-CON_voice_glide
-b2be066dd14289f3 KELP_about
+e583530b089b66b9 KELP_about
 b2a3a42652ee944c KELP_about_credits
 ffeb8fd677ac6151 KELP_about_end
-72df4a6652b4efa7 KELP_about_rec
+b3e9910db970a00d KELP_about_rec
 6d6fc1f346e681d1 KELP_arp
 ecfd2bd8b8c6adb6 KELP_arp_2
 cf6431ee977b5231 KELP_arp_on
@@ -1421,7 +1441,9 @@ e7d9602ab3963b5e KELP_calibration
 59b4a95791ee1685 KELP_chance
 e1890fd1af71a80c KELP_chance_flam
 959d5164cc0919c5 KELP_chord
+9f423b8d22d22834 KELP_chord_key
 1759eb2e90bad2ea KELP_chord_kit
+8b70486515c57964 KELP_chord_map
 297d6a8d574c73ea KELP_chord_off
 862534965ad55824 KELP_chord_strum
 98a9d2d4a5f7556a KELP_chord_strum_alt
@@ -1568,6 +1590,7 @@ b7c2a1e343cac362 KELP_mock_dialog
 114d6b165f289817 KELP_mock_presets
 ae5b25e0be2d3659 KELP_mock_seq
 b91938748546804f KELP_mod
+55bdb57be00d2a21 KELP_mod_dir
 08b684e5914d7cc2 KELP_mod_env
 a91e80079218acb8 KELP_mod_grid
 7fa3bca42b8b7794 KELP_momentary
@@ -1589,7 +1612,8 @@ b8e265a16b21947e KELP_notes_part
 b29d86578347847e KELP_notes_pick
 733c4c45b0596d8d KELP_notes_range
 a7a30b71a796d27c KELP_pattern
-2dffe93f8141b4f9 KELP_pattern_64
+12e04c30aa7a25f0 KELP_pattern_64
+b7483ada1ca79caf KELP_pattern_ping2
 2430a71ea201c898 KELP_perform_harm
 13828f258b197be0 KELP_perform_held
 bbda3864c4556c15 KELP_perform_peek
@@ -1660,7 +1684,7 @@ fc67828a5169de73 KELP_song_rest_pick
 d9b6f85f57f8dbb5 KELP_song_sound
 12fb9b93836fd5e4 KELP_song_sounds
 2bcf1f19c29c0a70 KELP_song_strip
-8af944877a66ea41 KELP_splash
+dbe8e4110c9a1997 KELP_splash
 9e99ec5af8c3c693 KELP_step
 7589d32d740c5eed KELP_step_mark
 c0e273831f30ab90 KELP_step_tiles
@@ -1680,10 +1704,10 @@ f313272eedb901ab KELP_variations
 2223081f0fbd4e07 KELP_voice_2
 335857dd459a1a32 KELP_voice_2_uni
 aaf7f487499275f8 KELP_voice_glide
-aa812fb29352b1e9 LARGE_CALM_about
+6c72a6d1ecd20e3a LARGE_CALM_about
 f92385caa7d84134 LARGE_CALM_about_credits
 b1f61222eb18b286 LARGE_CALM_about_end
-4c2bcfd3f6e2aa3c LARGE_CALM_about_rec
+ccb816b9d92c8f73 LARGE_CALM_about_rec
 46a25cb0428d154f LARGE_CALM_arp
 61b31e8c747ed014 LARGE_CALM_arp_2
 5c090a66dc1fbd95 LARGE_CALM_arp_on
@@ -1700,7 +1724,9 @@ fcb6138fbc5c05b2 LARGE_CALM_calibration
 a828f81df32ac402 LARGE_CALM_chance
 f0a4d14a5f48a2ed LARGE_CALM_chance_flam
 9ac9efc7be19d745 LARGE_CALM_chord
+df432467f3afac55 LARGE_CALM_chord_key
 930302724e1b4935 LARGE_CALM_chord_kit
+a2509c2a6e8739a1 LARGE_CALM_chord_map
 72bf9959248bf339 LARGE_CALM_chord_off
 02be3008f01c6ec6 LARGE_CALM_chord_strum
 222be764d6bc7d69 LARGE_CALM_chord_strum_alt
@@ -1847,6 +1873,7 @@ dc0f39d7d2572f08 LARGE_CALM_mock_mixer
 bfa3832c8ebbd598 LARGE_CALM_mock_presets
 7c17aca692f0049f LARGE_CALM_mock_seq
 95d9bc4cb088492a LARGE_CALM_mod
+0c87bf288f931963 LARGE_CALM_mod_dir
 ec537549a7bfd64e LARGE_CALM_mod_env
 434b5daaa11595fe LARGE_CALM_mod_grid
 540100d19f1279a8 LARGE_CALM_momentary
@@ -1869,6 +1896,7 @@ e774913f2272dbee LARGE_CALM_notes_part
 e75595df0e466093 LARGE_CALM_notes_range
 e6321f21c36052bf LARGE_CALM_pattern
 d812f6636e3ac298 LARGE_CALM_pattern_64
+e3453587ee6c017d LARGE_CALM_pattern_ping2
 4f49a3101d9bf0ce LARGE_CALM_perform_harm
 887f9f5c3ca92f2b LARGE_CALM_perform_held
 ae35495a85449f3e LARGE_CALM_perform_peek
@@ -1939,7 +1967,7 @@ ac92d1404333fab3 LARGE_CALM_song_copyplus
 ca7bd0cfccd21ae4 LARGE_CALM_song_sound
 c5b23b03d6e8cf5e LARGE_CALM_song_sounds
 3f08cbf0fede1bc7 LARGE_CALM_song_strip
-a1159704c9c230fe LARGE_CALM_splash
+fbb818e48146c9b3 LARGE_CALM_splash
 e3dbd48ad12174fb LARGE_CALM_step
 04cd5f603eadbe80 LARGE_CALM_step_mark
 bbf73cc971dbb55c LARGE_CALM_step_tiles
@@ -1959,10 +1987,10 @@ b48521022adf8c58 LARGE_CALM_undo_box
 f631fde8fa7e6039 LARGE_CALM_voice_2
 f631fde8fa7e6039 LARGE_CALM_voice_2_uni
 13d71d93bf91e95b LARGE_CALM_voice_glide
-59138c93d52b5497 LARGE_DUSK_about
+7022d569b1655ef7 LARGE_DUSK_about
 ccca5bcc8381ab96 LARGE_DUSK_about_credits
 74f4f142d056eef4 LARGE_DUSK_about_end
-3ab99f1283d36946 LARGE_DUSK_about_rec
+1def58d4f698bd82 LARGE_DUSK_about_rec
 5cd4a2e3303c58f2 LARGE_DUSK_arp
 8ee3ebfcd04dc439 LARGE_DUSK_arp_2
 866df6f05dcc908c LARGE_DUSK_arp_on
@@ -1979,7 +2007,9 @@ eeeac3cf28272b18 LARGE_DUSK_calibration
 e19f2a78e27d5728 LARGE_DUSK_chance
 5a411b91b5bc6e28 LARGE_DUSK_chance_flam
 585b0b43a3f936ec LARGE_DUSK_chord
+3bbdb834c461968f LARGE_DUSK_chord_key
 75b5903fac4f2c7c LARGE_DUSK_chord_kit
+d44ded77e61f05f9 LARGE_DUSK_chord_map
 2223d12d36a393dd LARGE_DUSK_chord_off
 949c103724a014f4 LARGE_DUSK_chord_strum
 a8712c8090ff684f LARGE_DUSK_chord_strum_alt
@@ -2126,6 +2156,7 @@ c9006f15069e0892 LARGE_DUSK_mock_menu
 4822a05ced04c3cf LARGE_DUSK_mock_presets
 20554c506a0ced15 LARGE_DUSK_mock_seq
 86a4d149141e044f LARGE_DUSK_mod
+baab5e09ee578bdd LARGE_DUSK_mod_dir
 bb76d37255c8afa3 LARGE_DUSK_mod_env
 73761e53eef55708 LARGE_DUSK_mod_grid
 b380bf57328b1a4a LARGE_DUSK_momentary
@@ -2148,6 +2179,7 @@ fe2d4efd5dd04699 LARGE_DUSK_name_user
 5983aeca072e3144 LARGE_DUSK_notes_range
 b6dee1b69d7a3163 LARGE_DUSK_pattern
 2138235f2e507b6a LARGE_DUSK_pattern_64
+67503184a81d7023 LARGE_DUSK_pattern_ping2
 95c086a939d535de LARGE_DUSK_perform_harm
 0f9c4b5ac93c3590 LARGE_DUSK_perform_held
 6b08f75273814a2e LARGE_DUSK_perform_peek
@@ -2218,7 +2250,7 @@ e0ca0ce014e841e4 LARGE_DUSK_song_chain_copy
 b79a0ec2ded9031a LARGE_DUSK_song_sound
 66b7dafb7635e999 LARGE_DUSK_song_sounds
 7f86b1d6a496c92b LARGE_DUSK_song_strip
-8d1cf23da099ad1c LARGE_DUSK_splash
+b0a3c4d6e3d3c5a0 LARGE_DUSK_splash
 b3750c0daa8b82a7 LARGE_DUSK_step
 1de480f186fa8069 LARGE_DUSK_step_mark
 f7d74b89a7295721 LARGE_DUSK_step_tiles
@@ -2238,10 +2270,10 @@ d3880596f1d6e36a LARGE_DUSK_undo_box
 fabc4a723e121208 LARGE_DUSK_voice_2
 fabc4a723e121208 LARGE_DUSK_voice_2_uni
 cc69966574a42768 LARGE_DUSK_voice_glide
-b2be066dd14289f3 LARGE_KELP_about
+e583530b089b66b9 LARGE_KELP_about
 b2a3a42652ee944c LARGE_KELP_about_credits
 ffeb8fd677ac6151 LARGE_KELP_about_end
-72df4a6652b4efa7 LARGE_KELP_about_rec
+b3e9910db970a00d LARGE_KELP_about_rec
 55f0b4aae628efe2 LARGE_KELP_arp
 9826e0774eb50667 LARGE_KELP_arp_2
 909de339c9f66ff4 LARGE_KELP_arp_on
@@ -2258,7 +2290,9 @@ e7d9602ab3963b5e LARGE_KELP_calibration
 caa1a2617f4f3b15 LARGE_KELP_chance
 a927495b8291ac38 LARGE_KELP_chance_flam
 270335a58616d934 LARGE_KELP_chord
+466f46f55ce4f9e0 LARGE_KELP_chord_key
 c6726f47a832bc4e LARGE_KELP_chord_kit
+35912fa9f80a3104 LARGE_KELP_chord_map
 a01b3202f900cee7 LARGE_KELP_chord_off
 a38f658d6ac5407a LARGE_KELP_chord_strum
 9f2d70ff7dab4500 LARGE_KELP_chord_strum_alt
@@ -2405,6 +2439,7 @@ e500841320b0ffbb LARGE_KELP_mock_home
 1ebffcf8934d4c2d LARGE_KELP_mock_presets
 d216565b5d1758da LARGE_KELP_mock_seq
 ec541cd14b72e7db LARGE_KELP_mod
+feb3d7fb88525c1c LARGE_KELP_mod_dir
 d6e0182e69afa603 LARGE_KELP_mod_env
 dd6a886a73f86b27 LARGE_KELP_mod_grid
 41b35cbc2ef90a05 LARGE_KELP_momentary
@@ -2427,6 +2462,7 @@ d673f40a75bf6a1f LARGE_KELP_notes_part
 87f8671f4f271cd6 LARGE_KELP_notes_range
 de9ca970546a8df5 LARGE_KELP_pattern
 064b8bcf5ea412bf LARGE_KELP_pattern_64
+83d2c7ef8ea7d97e LARGE_KELP_pattern_ping2
 1cc4f7bb197961c1 LARGE_KELP_perform_harm
 9f0e5f9dba81f570 LARGE_KELP_perform_held
 b5e664d32f2ccc1c LARGE_KELP_perform_peek
@@ -2497,7 +2533,7 @@ f15467f35beb2ce9 LARGE_KELP_song_playing
 20351e71bc1c8750 LARGE_KELP_song_sound
 32015b241e2cefc9 LARGE_KELP_song_sounds
 30c95718bebf46bd LARGE_KELP_song_strip
-8af944877a66ea41 LARGE_KELP_splash
+dbe8e4110c9a1997 LARGE_KELP_splash
 d17de1e7470f5f5b LARGE_KELP_step
 0e9d9968d3bc2883 LARGE_KELP_step_mark
 d8f4c5acf1925976 LARGE_KELP_step_tiles
@@ -2517,10 +2553,10 @@ f234cac7a962055c LARGE_KELP_voice
 411fd8020ba25528 LARGE_KELP_voice_2
 411fd8020ba25528 LARGE_KELP_voice_2_uni
 3b8098215ad75653 LARGE_KELP_voice_glide
-2dbf97df88297386 LARGE_REEF_about
+6e0e893be9cd9c46 LARGE_REEF_about
 893b46ddff684dbc LARGE_REEF_about_credits
 15d74b0c44493801 LARGE_REEF_about_end
-56a298cff123cffa LARGE_REEF_about_rec
+c5be30d75911ac6a LARGE_REEF_about_rec
 77a713a0db5149ee LARGE_REEF_arp
 c4203fa71f4aa2c0 LARGE_REEF_arp_2
 ece2175c506ec367 LARGE_REEF_arp_on
@@ -2537,7 +2573,9 @@ f473e16387b29f67 LARGE_REEF_calibration
 55a1d20f391eee45 LARGE_REEF_chance
 d5f77ccd93f5e8df LARGE_REEF_chance_flam
 2f13e754478d731c LARGE_REEF_chord
+3f0a19d33f964906 LARGE_REEF_chord_key
 8483ca41f8d68f0f LARGE_REEF_chord_kit
+5ba7e293c751c5aa LARGE_REEF_chord_map
 ee7455bb821372ac LARGE_REEF_chord_off
 32d413e0f7589457 LARGE_REEF_chord_strum
 141e57517899b022 LARGE_REEF_chord_strum_alt
@@ -2684,6 +2722,7 @@ f50120815f7bfc05 LARGE_REEF_mock_home
 eac5459df1362482 LARGE_REEF_mock_presets
 9457fc9c4a825ada LARGE_REEF_mock_seq
 af8c236908d57270 LARGE_REEF_mod
+231fd91559b42f1e LARGE_REEF_mod_dir
 b174408c26d8eb8a LARGE_REEF_mod_env
 63c60ea7b955cc1d LARGE_REEF_mod_grid
 237d1dbaa02e524f LARGE_REEF_momentary
@@ -2706,6 +2745,7 @@ cfa67072f251e580 LARGE_REEF_notes_early
 78b751385145433b LARGE_REEF_notes_range
 a3da56688881d561 LARGE_REEF_pattern
 1919601dfd72f124 LARGE_REEF_pattern_64
+4bda68c231613b25 LARGE_REEF_pattern_ping2
 e0b7b40a9103b62d LARGE_REEF_perform_harm
 b40d8aa948015f9c LARGE_REEF_perform_held
 ca4d2d7ebf7d10bc LARGE_REEF_perform_peek
@@ -2776,7 +2816,7 @@ d019ea641cfa4ea3 LARGE_REEF_song_rest
 4d927fd602f104cd LARGE_REEF_song_sound
 3e5de49b76f3fcd8 LARGE_REEF_song_sounds
 1fe33bb2dfa8c129 LARGE_REEF_song_strip
-4cd3cf0bc1cd245f LARGE_REEF_splash
+daf0b819c6c6d018 LARGE_REEF_splash
 357d6d87d212382f LARGE_REEF_step
 2c662e225cc5bce1 LARGE_REEF_step_mark
 cae51d9a5a3e7336 LARGE_REEF_step_tiles
@@ -2796,10 +2836,10 @@ cd0efa54f3b4aa3f LARGE_REEF_voice
 d91e13139f368952 LARGE_REEF_voice_2
 d91e13139f368952 LARGE_REEF_voice_2_uni
 e13b1c25f2a30ed6 LARGE_REEF_voice_glide
-bfc33f9bb8a07ca7 LARGE_SKIPP_about
+a38daed131aa70ee LARGE_SKIPP_about
 dd08ba18460b2348 LARGE_SKIPP_about_credits
 7046bf26a62cd4d2 LARGE_SKIPP_about_end
-742333524cc39d63 LARGE_SKIPP_about_rec
+b3f2a547866b53aa LARGE_SKIPP_about_rec
 5c90181e473efd12 LARGE_SKIPP_arp
 b080282b6781e191 LARGE_SKIPP_arp_2
 a88cadaa8b1a4627 LARGE_SKIPP_arp_on
@@ -2816,7 +2856,9 @@ ae825caeccd956c8 LARGE_SKIPP_calibration
 aece20ab697d0739 LARGE_SKIPP_chance
 e844059514362aa6 LARGE_SKIPP_chance_flam
 275fd60cdc1421f2 LARGE_SKIPP_chord
+736521f5bf37fa24 LARGE_SKIPP_chord_key
 54ad74c97cd8515e LARGE_SKIPP_chord_kit
+18230fe93664df53 LARGE_SKIPP_chord_map
 78dd5d8de7b63c69 LARGE_SKIPP_chord_off
 4efb41b3dd10cba4 LARGE_SKIPP_chord_strum
 f8e809d115199214 LARGE_SKIPP_chord_strum_alt
@@ -2963,6 +3005,7 @@ b2a3bf7e26a3c55f LARGE_SKIPP_mock_mixer
 949373dd31ad5268 LARGE_SKIPP_mock_presets
 54926b3b11d339c9 LARGE_SKIPP_mock_seq
 bf152410c9693bf3 LARGE_SKIPP_mod
+56a695dcce4199ef LARGE_SKIPP_mod_dir
 f2d96ed2e388429e LARGE_SKIPP_mod_env
 67b83aeade6d3565 LARGE_SKIPP_mod_grid
 c7e12e0962b8e12a LARGE_SKIPP_momentary
@@ -2985,6 +3028,7 @@ b1109918d48a3882 LARGE_SKIPP_notes_early
 fca691f48f23f585 LARGE_SKIPP_notes_range
 f093f8ba1b293f82 LARGE_SKIPP_pattern
 6a0588d341e666f0 LARGE_SKIPP_pattern_64
+18a222ae9ee2ef33 LARGE_SKIPP_pattern_ping2
 8b8068b7455013e8 LARGE_SKIPP_perform_harm
 93fe1f4794ac51be LARGE_SKIPP_perform_held
 8c9c4349634d3b59 LARGE_SKIPP_perform_peek
@@ -3055,7 +3099,7 @@ dc331587c25812ab LARGE_SKIPP_song_rest
 0c6d8b372fe941fb LARGE_SKIPP_song_sound
 9689089ba3b55cc4 LARGE_SKIPP_song_sounds
 e4d617c1913f4a07 LARGE_SKIPP_song_strip
-f042dc24357b2c40 LARGE_SKIPP_splash
+02ba5502d959d2f5 LARGE_SKIPP_splash
 ad65faa5a68bd7b9 LARGE_SKIPP_step
 2337893ebb8febe9 LARGE_SKIPP_step_mark
 ba556e01af4371a6 LARGE_SKIPP_step_tiles
@@ -3075,10 +3119,10 @@ beba1c9460abcf2b LARGE_SKIPP_variation_on
 4e4a8a084bf31880 LARGE_SKIPP_voice_2
 4e4a8a084bf31880 LARGE_SKIPP_voice_2_uni
 6fabd9d57c205817 LARGE_SKIPP_voice_glide
-6dd8f46d5e1ae151 LARGE_SUNSET_about
+044dd2fe7cffc1e0 LARGE_SUNSET_about
 3af3d194271dc959 LARGE_SUNSET_about_credits
 34dfbad3fb962e86 LARGE_SUNSET_about_end
-1828011e4d76d672 LARGE_SUNSET_about_rec
+a035a4e24a1b12a7 LARGE_SUNSET_about_rec
 b88063d044597c05 LARGE_SUNSET_arp
 b801ddcccbbb0df7 LARGE_SUNSET_arp_2
 407a87fed896ec20 LARGE_SUNSET_arp_on
@@ -3095,7 +3139,9 @@ aeb5c887b275a5eb LARGE_SUNSET_batt_3
 06241909b89c8515 LARGE_SUNSET_chance
 b2227ced986e1122 LARGE_SUNSET_chance_flam
 96d763fe9c3b0dfd LARGE_SUNSET_chord
+61f916897de0b542 LARGE_SUNSET_chord_key
 7b797415b7386e43 LARGE_SUNSET_chord_kit
+564348300c896e92 LARGE_SUNSET_chord_map
 1c37904525158aee LARGE_SUNSET_chord_off
 005a1afff9d9bab0 LARGE_SUNSET_chord_strum
 cd20437fddc70f1c LARGE_SUNSET_chord_strum_alt
@@ -3242,6 +3288,7 @@ e9197ab07f26017c LARGE_SUNSET_mock_mixer
 2ba26ff0c2c599a8 LARGE_SUNSET_mock_presets
 6fb44f2211dbe597 LARGE_SUNSET_mock_seq
 5322f3ef9754cf76 LARGE_SUNSET_mod
+705fc0513b1c6680 LARGE_SUNSET_mod_dir
 59a9a995097a5ed5 LARGE_SUNSET_mod_env
 2fae505403cb789c LARGE_SUNSET_mod_grid
 64e39c018875406e LARGE_SUNSET_momentary
@@ -3264,6 +3311,7 @@ b2eb6220b6139792 LARGE_SUNSET_notes_overlap
 f41fb29ed52363bc LARGE_SUNSET_notes_range
 ddb135ba46d59d96 LARGE_SUNSET_pattern
 b8cc0c25869a0331 LARGE_SUNSET_pattern_64
+7fae4c3e7c952995 LARGE_SUNSET_pattern_ping2
 66d4087fd52c44f5 LARGE_SUNSET_perform_harm
 c221f58deee77831 LARGE_SUNSET_perform_held
 8874351d6501ef2d LARGE_SUNSET_perform_peek
@@ -3334,7 +3382,7 @@ aff96545294364bd LARGE_SUNSET_song_playing
 e656ad90de42997c LARGE_SUNSET_song_sound
 39a3faea4fa08153 LARGE_SUNSET_song_sounds
 03770765b2a3aea3 LARGE_SUNSET_song_strip
-6695939c97548107 LARGE_SUNSET_splash
+d093e7cdf0a4b8a2 LARGE_SUNSET_splash
 e1156534abbdddec LARGE_SUNSET_step
 a7909d489c0de4ee LARGE_SUNSET_step_mark
 53b2f8f1ad1032b2 LARGE_SUNSET_step_tiles
@@ -3354,10 +3402,10 @@ ad3fe2bcb519a4e0 LARGE_SUNSET_voice
 16d47738ceee9b08 LARGE_SUNSET_voice_2
 16d47738ceee9b08 LARGE_SUNSET_voice_2_uni
 64b831d9a9ad42aa LARGE_SUNSET_voice_glide
-ef04c76350b79025 PAPER_about
+cd295ea5c8eb59d3 PAPER_about
 40635335cb3d85d8 PAPER_about_credits
 09e1fb13e59821b8 PAPER_about_end
-e22abd9258357102 PAPER_about_rec
+14cc0409588558bc PAPER_about_rec
 ce8d3d20f8571dc7 PAPER_arp
 e3c990b8a98bc689 PAPER_arp_2
 927d7a0bc22ffe3d PAPER_arp_on
@@ -3374,7 +3422,9 @@ b55f464bc804e249 PAPER_batt_0
 fccee4c7a3372111 PAPER_chance
 f4d6901120b6551b PAPER_chance_flam
 237903fafae2eb2d PAPER_chord
+92fd3978d51cc11f PAPER_chord_key
 8d033b8105df5812 PAPER_chord_kit
+73a67880f7110163 PAPER_chord_map
 fab0f4fb94ce6793 PAPER_chord_off
 b36c4c26a3c21164 PAPER_chord_strum
 2791a53b094b52a3 PAPER_chord_strum_alt
@@ -3521,6 +3571,7 @@ fcd6e860de08016e PAPER_mock_drum
 bfc9fc9a311957d5 PAPER_mock_presets
 0e7d9d855d83e42a PAPER_mock_seq
 5cb0fb73c4fdd3b2 PAPER_mod
+bccea047ad4af189 PAPER_mod_dir
 f8ea043b3af1cb64 PAPER_mod_env
 8fb652b51cfa43a5 PAPER_mod_grid
 7c66d928325b6d06 PAPER_momentary
@@ -3542,7 +3593,8 @@ efcf6c3ed86fb76d PAPER_name_full
 89fe7ebc1c317053 PAPER_notes_pick
 8d81ff8422eaf372 PAPER_notes_range
 0f242befd6efba99 PAPER_pattern
-a342ca6977bd5acf PAPER_pattern_64
+c25a465a70304d2d PAPER_pattern_64
+e8e083370da2ae87 PAPER_pattern_ping2
 37cc7bdb1264ff9f PAPER_perform_harm
 3906fee9715948f8 PAPER_perform_held
 695624d31c48734d PAPER_perform_peek
@@ -3613,7 +3665,7 @@ a00dfb848c75f3d9 PAPER_song_copy
 5bb31f32b0a2087a PAPER_song_sound
 2a04c3d2b8d1c3cd PAPER_song_sounds
 a5eb6118fe5a7f00 PAPER_song_strip
-4ff48ee5e3ca1a5f PAPER_splash
+c7b810938e39e27f PAPER_splash
 5426a065ac82b0aa PAPER_step
 93f7b6183abf2270 PAPER_step_mark
 df2a768ad8152660 PAPER_step_tiles
@@ -3633,10 +3685,10 @@ a9a929208690eb22 PAPER_variations
 54b5be188fd781eb PAPER_voice_2
 709fa7e1e9a5fb8c PAPER_voice_2_uni
 dd2c60d0a0f712a6 PAPER_voice_glide
-2dbf97df88297386 REEF_about
+6e0e893be9cd9c46 REEF_about
 893b46ddff684dbc REEF_about_credits
 15d74b0c44493801 REEF_about_end
-56a298cff123cffa REEF_about_rec
+c5be30d75911ac6a REEF_about_rec
 165437db559ced6c REEF_arp
 aef9bdf85ea4167e REEF_arp_2
 b1d9c7998a249ed9 REEF_arp_on
@@ -3655,7 +3707,9 @@ f473e16387b29f67 REEF_calibration
 a670b2e4dbe75789 REEF_chance
 c4e0d5cbb139427b REEF_chance_flam
 e27fed61f4e71091 REEF_chord
+bfe5dd776668fcbe REEF_chord_key
 d9770a0eae574f55 REEF_chord_kit
+33371a988237f62c REEF_chord_map
 64802df10358ea89 REEF_chord_off
 71cb1c3ddd500179 REEF_chord_strum
 0a6a24d06315f888 REEF_chord_strum_alt
@@ -3802,6 +3856,7 @@ ab32a2b3e87ff5d9 REEF_mixer_pan
 50331b7743d4abc4 REEF_mock_presets
 1da020138a936d84 REEF_mock_seq
 3a9f251f5b22e68f REEF_mod
+b8a8fc42e9bacb58 REEF_mod_dir
 c66516087df3db32 REEF_mod_env
 440c0dc1b1b81f2c REEF_mod_grid
 a4e6b5013be6c3f5 REEF_momentary
@@ -3823,7 +3878,8 @@ ad9c62f2569f7962 REEF_notes_early
 a77ebb845889dc12 REEF_notes_pick
 464175bd148a098d REEF_notes_range
 5b7dec53a791deb0 REEF_pattern
-47d27b4d726d94fa REEF_pattern_64
+a8169604bd4daf9c REEF_pattern_64
+9f91ce09e2a1d7d6 REEF_pattern_ping2
 a6014b7d099b81a7 REEF_perform_harm
 74b0d2c7a718f9bc REEF_perform_held
 b65506bc8ee36cfb REEF_perform_peek
@@ -3894,7 +3950,7 @@ bf3ba4c2c4440395 REEF_song_rest_pick
 d9d3a1886767ec56 REEF_song_sound
 9230e345981ce1d7 REEF_song_sounds
 8afa9c5c222b50dd REEF_song_strip
-4cd3cf0bc1cd245f REEF_splash
+daf0b819c6c6d018 REEF_splash
 83457e2d0edb72df REEF_step
 af99317c9531fb9f REEF_step_mark
 b0b0996e64e8442c REEF_step_tiles
@@ -3914,10 +3970,10 @@ af741a766ecd0b1a REEF_voice
 445422df749818b0 REEF_voice_2
 9d8054f8e41a056c REEF_voice_2_uni
 087b4c5bf209449e REEF_voice_glide
-bfc33f9bb8a07ca7 SKIPP_about
+a38daed131aa70ee SKIPP_about
 dd08ba18460b2348 SKIPP_about_credits
 7046bf26a62cd4d2 SKIPP_about_end
-742333524cc39d63 SKIPP_about_rec
+b3f2a547866b53aa SKIPP_about_rec
 b77fc4719f9f47d7 SKIPP_arp
 a3840866e3969c30 SKIPP_arp_2
 f52ed2239cd265cd SKIPP_arp_on
@@ -3936,7 +3992,9 @@ ae825caeccd956c8 SKIPP_calibration
 022592abb7cfa702 SKIPP_chance
 2cff3e84413a7fbd SKIPP_chance_flam
 f6dff0dc08664bfe SKIPP_chord
+07f09b2f5bcf75db SKIPP_chord_key
 8f4c4672a547c48d SKIPP_chord_kit
+3dbf5d0d57c13695 SKIPP_chord_map
 8c2ee372f1eb61ab SKIPP_chord_off
 26f200be83734d0e SKIPP_chord_strum
 cfbf1275f431bbe9 SKIPP_chord_strum_alt
@@ -4083,6 +4141,7 @@ b4a87c6991497b91 SKIPP_mock_mixer
 c42c726bf0c52594 SKIPP_mock_presets
 4b9946328d9eceb2 SKIPP_mock_seq
 203ad1ffc66b0c53 SKIPP_mod
+72dd87633a49511f SKIPP_mod_dir
 e3c5a7434269fbe3 SKIPP_mod_env
 e13fd003d58dd48d SKIPP_mod_grid
 be8772c14a94842f SKIPP_momentary
@@ -4104,7 +4163,8 @@ b37a9c6ea51367c3 SKIPP_notes_overlap
 5c8d81bc117ec1f6 SKIPP_notes_pick
 8795ed125e943dd6 SKIPP_notes_range
 6960c29e33290f0d SKIPP_pattern
-f4d969b6bdb54925 SKIPP_pattern_64
+b38fc4ddf805af49 SKIPP_pattern_64
+2fc4a410662f2c91 SKIPP_pattern_ping2
 5752cbefe320fc97 SKIPP_perform_harm
 1db8cbcb00006982 SKIPP_perform_held
 5fbc43ef39c4ab84 SKIPP_perform_peek
@@ -4175,7 +4235,7 @@ b4e3687098293aa8 SKIPP_song_rest_pick
 ac76cabea4da1667 SKIPP_song_sound
 a562b89c49e8ed07 SKIPP_song_sounds
 a54ecde093961aaf SKIPP_song_strip
-f042dc24357b2c40 SKIPP_splash
+02ba5502d959d2f5 SKIPP_splash
 e12fdb25bbfff366 SKIPP_step
 6d153ebb8126c749 SKIPP_step_mark
 39944ead017bc9d6 SKIPP_step_tiles
@@ -4195,10 +4255,10 @@ ba9541dd75c495c6 SKIPP_voice
 3c0213472bd79b9b SKIPP_voice_2
 8dbe422c3687adde SKIPP_voice_2_uni
 aff75696c0c1d141 SKIPP_voice_glide
-6dd8f46d5e1ae151 SUNSET_about
+044dd2fe7cffc1e0 SUNSET_about
 3af3d194271dc959 SUNSET_about_credits
 34dfbad3fb962e86 SUNSET_about_end
-1828011e4d76d672 SUNSET_about_rec
+a035a4e24a1b12a7 SUNSET_about_rec
 7e8616e43cf3b4c7 SUNSET_arp
 fb25f18ab1d44279 SUNSET_arp_2
 43d1a43981c97223 SUNSET_arp_on
@@ -4217,7 +4277,9 @@ fd087e358e9bd3f3 SUNSET_bpm_roll
 2f7ccc376f5475bd SUNSET_chance
 713947618588c2c2 SUNSET_chance_flam
 ae1b69d65659af52 SUNSET_chord
+26813ba8109a572a SUNSET_chord_key
 36ae1834eb018495 SUNSET_chord_kit
+59a06b3df38fefe5 SUNSET_chord_map
 168f469e51954e67 SUNSET_chord_off
 00db0b3fc3f466a4 SUNSET_chord_strum
 67a358fcf33b73ed SUNSET_chord_strum_alt
@@ -4364,6 +4426,7 @@ c92cb9cf1fe42b5b SUNSET_mock_home
 c6c8902f4b82dfe5 SUNSET_mock_presets
 8138563b0c12aa00 SUNSET_mock_seq
 39864831db8fa50d SUNSET_mod
+c7af6ac938c88de9 SUNSET_mod_dir
 9913cca567cdab4b SUNSET_mod_env
 77e468f1b482282c SUNSET_mod_grid
 4b032b918c7ceb09 SUNSET_momentary
@@ -4385,7 +4448,8 @@ f40094d650620523 SUNSET_notes_early
 fd8da49007ec274b SUNSET_notes_pick
 affad8e62601a947 SUNSET_notes_range
 266c42d66dfbba6a SUNSET_pattern
-92626db023a19431 SUNSET_pattern_64
+f05579da01684e76 SUNSET_pattern_64
+35dfd50768e88668 SUNSET_pattern_ping2
 fce8a0914c6a0982 SUNSET_perform_harm
 859832cf49d6f963 SUNSET_perform_held
 1fb04c1c824e0cf8 SUNSET_perform_peek
@@ -4456,7 +4520,7 @@ a79aabb5f3c0cf72 SUNSET_song_rest
 f66d1b22af3fe18b SUNSET_song_sound
 ef5a1e849a9d9cf1 SUNSET_song_sounds
 ba46824fc7a467b3 SUNSET_song_strip
-6695939c97548107 SUNSET_splash
+d093e7cdf0a4b8a2 SUNSET_splash
 121dfb818f52709c SUNSET_step
 8b37af04b6e7cce3 SUNSET_step_mark
 9747b5537cc63a83 SUNSET_step_tiles

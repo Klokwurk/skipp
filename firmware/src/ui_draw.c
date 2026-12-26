@@ -1056,6 +1056,13 @@ static void draw_columns(void)
         draw_column(2, "DEST", mod_dst_name(t, d), "", d && !fx ? VR_LIVE : VR_DIM, -1, mod_dst_icon(t, d));
         param_format(&TP[id], a, val, &unit);
         card_span_of(&TP[id]);
+        if (d == MD_DIR && !fx) {                       /* (Skipp) DIR: how far it reaches from the pattern's own */
+            char am[12];
+            str_cpy(am, val, sizeof am);
+            draw_column(3, "UP TO", N_DIR[(uint32_t)(t->p[P_DIR] + clamp((a * 8 + 32) >> 6, -7, 7)) & 7u], am,
+                        a && s ? VR_LIVE : VR_DIM, RATIO(&TP[id], a), mod_src_icon(MS_OFF));
+            return;
+        }
         draw_column(3, "AMOUNT", val, unit, a && !(fx && mod_dead(t, r)) ? VR_LIVE : VR_DIM, RATIO(&TP[id], a),
                     mod_src_icon(MS_OFF));
         return;

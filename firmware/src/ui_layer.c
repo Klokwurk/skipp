@@ -1693,6 +1693,8 @@ static void shift_map(smap_t *m)
         if (g == GR_ROLL && !grid_page(TSEL, g)) {   /* (how far START and LENGTH go a detent: move_turn) */
             m[n++] = (smap_t){"KNOB 2", "START BY", 2};
             m[n++] = (smap_t){"KNOB 3", "LEN BY", 2};
+            if (trk_vmode(TSEL) == V_POLY)               /* (chord_keys; in LOCK's place) */
+                m[n++] = (smap_t){"KEYS", "CHORD", 2};
         }
         m[n++] = (smap_t){"PRESETS", "RANGE", 2};
         m[n++] = (smap_t){"ENV", "COPY", 2};
@@ -1708,7 +1710,8 @@ static void shift_map(smap_t *m)
     } else
 #endif
         m[n++] = (smap_t){"REC", "REC SET", 2};
-    m[n++] = (smap_t){"BUTTON", "LOCK", 2};
+    if (n < 9u)
+        m[n++] = (smap_t){"BUTTON", "LOCK", 2};
     if (n < 7u) {                                    /* (room: what is held on its own) */
         m[n++] = (smap_t){"HOLD OCT+", "VARIATION", 0};
         m[n++] = (smap_t){"HOLD HOME", "SETTINGS", 0};

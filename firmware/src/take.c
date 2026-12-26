@@ -73,7 +73,7 @@ static uint32_t take_stamp(const track_t *t, uint32_t *pass, int32_t *feel)
         return t->p[P_DIR] == DIR_REV ? len - 1u : 0u;
     }
     if (pos > step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) / 2u &&
-        t->p[P_DIR] != DIR_RAND) {                    /* (RAND: no next) */
+        !dir_open(dir_now(t))) {                    /* (RAND: no next) */
         if (seq_pass_last(t, len))
             ++*pass;                                  /* past the middle of the pass's last step: the next pass */
         idx = seq_peek(t, len);                       /* the next step in its direction (seq.c) */

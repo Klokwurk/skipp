@@ -618,7 +618,7 @@ static uint32_t chain_next(uint32_t k, uint32_t *e2, step_t *u, uint32_t *un)
 {
     uint32_t e = trk_ent(k), b0, b1, id, i;
     k %= NTRK;
-    if (e >= NENT || !ent_block(k, e, &b0, &b1) || trk[k].p[P_DIR] != DIR_FWD || launch_q[k].done)
+    if (e >= NENT || !ent_block(k, e, &b0, &b1) || !dir_fwd(&trk[k]) || launch_q[k].done)
         return PAT_NONE;
     *e2 = e < b1 ? e + 1u : b0;
     id = ent_pat(k, *e2);

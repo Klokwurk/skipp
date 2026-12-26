@@ -1220,6 +1220,108 @@ static int direction(void)
     return bad;
 }
 
+/* (Skipp) the four new directions, and the matrix's DIR (mod.c mod_dir, seq.c seq_dir) */
+static void dir_run(track_t *t, uint32_t n, char *got)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        if (i) dir_next(t);
+        got[i] = (char)('1' + t->seq_idx);
+    }
+    got[n] = 0;
+}
+static track_t *dir_len(uint32_t dir, uint32_t len)
+{
+    track_t *t = dir_track(dir);
+    seq_stop();
+    t->p[P_SLEN] = (int16_t)len;
+    seq_start();
+    seq_tick(t, CTL);
+    return t;
+}
+static void dir_slot(track_t *t, int32_t src, int32_t amt)
+{
+    t->p[P_M1SRC] = (int16_t)src; t->p[P_M1DST] = MD_DIR; t->p[P_M1AMT] = (int16_t)amt;
+}
+static int direction_more(void)
+{
+    static const struct { uint8_t d, len; const char *want; } W[] = {
+        {DIR_PING2, 4, "1234432112344321"}, {DIR_PING2, 1, "1111"}, {DIR_CONV, 8, "1827364518273645"}, {DIR_CONV, 5, "1524315243"},
+        {DIR_CONV, 2, "121212"}, {DIR_CONV, 1, "111"}, {DIR_SKIP, 8, "1357246813572468"}, {DIR_SKIP, 5, "1352413524"},
+        {DIR_SKIP, 2, "121212"}, {DIR_SKIP, 1, "111"}, {DIR_REV, 1, "111"}, {DIR_PING, 1, "111"}};
+    int bad = 0, ok = 1;
+    uint32_t i, k, seen = 0, on = 0, was;
+    char got[70];
+    track_t *t;
+    for (i = 0; i < sizeof W / sizeof W[0]; i++) {
+        t = dir_len(W[i].d, W[i].len);
+        dir_run(t, (uint32_t)strlen(W[i].want), got);
+        if (strcmp(got, W[i].want) || (W[i].len > 1u && take_pass[0] != (strlen(W[i].want) + W[i].len - 1u) / W[i].len)) {
+            printf("dir:   %s LEN %u played %s, %u passes\n", N_DIR[W[i].d], W[i].len, got, take_pass[0]);
+            ok = 0;
+        }
+        seq_stop();
+    }
+    bad += check("direction: PING2 12344321, CONV 18273645, SKIP 13572468, other lengths; a pass every LEN steps", ok);
+    t = dir_len(DIR_WALK, 8);
+    for (i = 0, ok = 1; i < 400u; i++) {
+        was = t->seq_idx;
+        dir_next(t);
+        k = (t->seq_idx + 8u - was) % 8u;
+        ok &= k == 1u || k == 7u;
+        on += k == 1u;
+        seen |= 1u << t->seq_idx;
+    }
+    seq_stop();
+    bad += check("direction: WALK a step on or back, on more often, everywhere in time", ok && seen == 0xFFu && on > 210u && on < 290u);
+
+    t = dir_len(DIR_FWD, 8);                          /* DIR from the matrix: the mod wheel, AMT 8: one on */
+    dir_slot(t, MS_MODW, 8);
+    dir_run(t, 4, got);
+    t->mw = 127;
+    dir_next(t); k = t->seq_idx;                      /* (step 5: known since step 4 began; back after it) */
+    dir_run(t, 5, got);
+    ok = k == 4u && !strcmp(got, "54321") && dir_now(t) == DIR_REV && t->p[P_DIR] == DIR_FWD;
+    t->mw = 0;
+    dir_next(t); k = t->seq_idx;
+    dir_next(t);
+    ok &= k == 7u && t->seq_idx == 0u;
+    t->mw = 127;
+    for (i = 0; i < 64u; i++) {                       /* every AMT: along the list; < 0 from its end */
+        t->p[P_M1AMT] = (int16_t)i;
+        k = mod_dir(t, 0);
+        ok &= k == (i < 60u ? (i * 8u + 31u) / 64u : 7u);
+        t->p[P_M1AMT] = (int16_t)-(int32_t)i;
+        ok &= mod_dir(t, 0) == ((8u - (i < 60u ? (i * 8u + 31u) / 64u : 7u)) & 7u);
+    }
+    t->p[P_M1AMT] = 0;
+    dir_next(t);
+    ok &= !seq_dm[0] && dir_fwd(t);
+    seq_stop();
+    bad += check("DIR in the matrix: MODW up turns it round where it is, down on again; AMT along the list; off: P_DIR", ok);
+
+    t = dir_len(DIR_FWD, 8);                          /* the LFO, a square of one bar: 8 steps on, 8 back, TRIG NOTE */
+    seq_stop();
+    dir_slot(t, MS_LFO, 8);
+    t->p[P_LWAVE] = 3; t->p[P_LSYNC] = 3; t->p[P_LTRIG] = 0; t->p[P_LPHASE] = 0;
+    for (i = 0; i < 8u; i++) t->step[i] = (step_t){{60}, 1, ST_NOTE, 0, 100};
+    for (k = 0, ok = 1; k < 2u; k++) {                /* (each PLAY the same) */
+        seq_start(); seq_tick(t, CTL);
+        dir_run(t, 64, got);
+        printf("dir:   the LFO's square: %.48s\n", got);
+        ok &= take_pass[0] == 8u;
+        for (i = 1; i < 64u; i++) {
+            uint32_t d = ((uint32_t)(got[i] - got[i - 1u]) + 8u) % 8u;
+            ok &= d == ((i % 16u) < 8u ? 1u : 7u);    /* the pattern's own direction first */
+        }
+        seq_stop();
+    }
+    bad += check("  the LFO, SYNC 1/1 SQR: turns every 8 steps, on the step, from PLAY, a note doesn't restart it", ok);
+    dir_slot(t, 0, 0);
+    t->p[P_LSYNC] = 0; t->p[P_LWAVE] = 0;
+    return bad;
+}
+
 /* Skiff FEEL (the REC layer's KNOB 4, seq.c feel_of): REC and TAKES keep where a note was played as the NUDGE of the
  * empty step it goes in (64ths of the step; a note past the middle early for the next one); a step with notes keeps
  * its own; OFF: on the grid */
@@ -1281,6 +1383,7 @@ int main(void)
     bad += takes();                                   /* Skiff: TAKES (take.c, ui_take.c) */
     bad += conditions();                              /* Skiff: trig conditions (seq.c step_cond_ok) */
     bad += direction();                               /* Skiff: play direction (seq.c seq_next) */
+    bad += direction_more();                          /* (Skipp) */
     bad += feel();                                    /* Skiff: FEEL (seq.c feel_of) */
     bad += step_gates();                              /* Skiff: a step's own GATE (a lock) */
     printf("%s\n", bad ? "MOTION TEST FAILED" : "motion/chance/compact storage tests passed"); return bad != 0;

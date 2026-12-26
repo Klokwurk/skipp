@@ -36,7 +36,12 @@
  *   TIME  a sequencer step plays late: 0 .. 30 ms at AMT 64 of a full source (never past 7/16 of the step), added to
  *         its NUDGE (seq.c seq_enter). Bipolar sources as 0..1, AMT < 0 the other way round (as AMP); the step's VEL
  *         and its first note are VEL and KEY, RAND a new value per step. Late only; a ratcheted step plays on time
- *   Both cost nothing while no slot has them (mod_begin skips them)
+ *   at a step ((Skipp) read as each one starts, for where the track goes after it: seq.c seq_dir):
+ *   DIR   the play direction, moved along N_DIR's list (FWD RVRS PING RAND PING2 CONV SKIP WALK) from the pattern's own:
+ *         AMT 8 at a full source the next one, 16 the one after, 63 all of them; AMT < 0 from the list's end back (-8:
+ *         FWD to WALK). Bipolar sources as 0..1. LFO is its WAVE at RATE or SYNC counted from PLAY, whatever TRIG says
+ *         (no note restarts it), without FADE and DEPTH; RAND a new value a step
+ *   All cost nothing while no slot has them (mod_begin skips them)
  * A per-voice source on a per-block destination takes the latest note-on's value (VEL, KEY, RAND), ENV the
  * envelope of the latest note-on's voice (one block late, 0 when it has ended).
  *
@@ -49,7 +54,7 @@
 enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_ENV2, MS_SH, MS_SLEW,
        MS_N };   /* (append only) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_N };   /* (append only: the stored values keep their meaning) */
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_DIR, MD_N };   /* (append only: the stored values keep their meaning) */
 _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
 _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 == P_FM1_ATK, "matrix slots: 3 ids each");
 #define NMSLOT 4u
@@ -340,6 +345,25 @@ static __attribute__((noinline)) uint32_t mod_time(track_t *t, uint32_t note, ui
     q = clamp(mod_at_note(t, MD_TIME, note, vel, mod_rand()), 0, 32767);
     d = ((uint32_t)q * MOD_TIME_MAX) >> 15;
     return d < mx ? d : mx;
+}
+
+static int32_t lfo_wave(track_t *t, uint32_t ph);        /* (voice.c) */
+/* (Skipp) DIR: the direction track t goes in now, the LFO at phase ph (SIN and SQR half a cycle on: their low half first,
+ * so PLAY starts in the pattern's own direction, as with TRI and SAW) */
+static __attribute__((noinline)) uint32_t mod_dir(track_t *t, uint32_t ph)
+{
+    const int16_t *p = t->p;
+    int32_t sum = 0, r = mod_rand();
+    uint32_t k;
+    for (k = 0; k < NMSLOT; k++) {
+        uint32_t s = (uint32_t)p[P_M1SRC + 3u * k];
+        int32_t x;
+        if (p[P_M1DST + 3u * k] != MD_DIR || !s || s >= MS_N)
+            continue;
+        x = s == MS_LFO ? lfo_wave(t, p[P_LWAVE] == 1 || p[P_LWAVE] == 2 ? ph : ph + 0x80000000u) : s == MS_RAND ? r : mod_tsrc(t, s, 0);
+        sum += (clamp(MS_BIPOLAR(s) ? (x + 32768) >> 1 : x, 0, 32767) * p[P_M1AMT + 3u * k]) >> 6;
+    }
+    return (uint32_t)(p[P_DIR] + clamp((sum * 8 + 16384) >> 15, -7, 7)) & 7u;
 }
 
 /* a MIDI controller for track t (seq.c events_block): CC1 / CC11 / channel aftertouch; CC121 resets them */

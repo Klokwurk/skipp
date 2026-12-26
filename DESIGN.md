@@ -198,8 +198,17 @@ curve.
 - GATE can be automated now too: knob moves recorded with REC, and takes. LEN, DIV and SWING still can't.
 - Patterns and live switches keep it with the pattern's locks; the pattern's own GATE is always the track's, never a step's.
 
+**CHORD KEYS** (Skipp 0.9.2, Jason's ask; `ui_input.c` `chord_note`): on NOTES of a POLY track, OCT- held + a key puts the key's note into the chord at the cursor, or takes it out when it is there.
+- In: as long as the longest note that starts there (an empty step: one step); the step's velocity, nudge and chance stay. Out: the whole note, also from a step it only goes on through. Four notes at most, a step's limit: a fifth is refused (4 NOTES A STEP). The header says G4 IN or G4 OUT; one undo a press.
+- A chord wider than the keys: tap OCT+ or OCT- first, then hold OCT- and add. CHRD on: the key's own note only.
+- On a range, every step where notes start takes it (any has it: out of all); an empty range: one note through all of it.
+- REC off, or armed and stopped, or playing with REC off. While a take records, the keys record as ever. OCT-'s map has it (KEYS: CHORD, in LOCK's place on that page), and with OCT- held the chord's keys are lit while playing too.
+- A full chord editor on SEL was built first and dropped before release: Jason preferred this. SEL stays SCALE.
+
 **PLAY DIRECTION** (`seq.c` `seq_next`): DIR, per track: (2.0) PATTERN's PRESETS (PRESETS: DIR), SEQ › PLAY knob 3 before.
 - **FWD:** 1 to LEN, as always. **REV:** LEN down to 1. **PING:** up and down, each end played once (1 2 3 4 3 2 1 2 …). **RAND:** any step each time.
+- (Skipp 0.9.2, Jason's ask) **PING2:** up and down, each end played twice (1 2 3 4 4 3 2 1), so a round trip is two whole passes. **CONV:** from the outside in (1 8 2 7 3 6 4 5). **SKIP:** every other step, then the ones between (1 3 5 7 2 4 6 8). **WALK:** a step on or back by chance, on 5 times in 8.
+- **DIR as a modulation destination** (Skipp 0.9.2, Jason's ask; `mod.c` `mod_dir`, `seq.c` `seq_dir`): a slot of EDIT › MOD with DEST DIR moves along the list above, in the order FWD RVRS PING RAND PING2 CONV SKIP WALK, from the pattern's own. AMOUNT is how far: 8 the next one, 16 the one after, below 0 from the list's end back. The card says UP TO and the name. Read as each step starts, so a change comes on a step, and the track goes on from where it is. An LFO is its WAVE at RATE or SYNC, counted from PLAY (no note restarts it); SIN and SQR start in the half that leaves the pattern's own direction. PATTERN's DIR card shows the direction as it goes.
 - **A pass is LEN steps** in every direction. Takes, trig conditions (1:2 …) and launches at a loop's end count passes this way, so a 1:2 step in REV still plays every other time round.
 - **REC and takes** put a note played late in a step on the next step in the direction. With RAND nobody knows the next step, so the note goes on the step playing.
 - DIR stays when a sound is loaded; a pattern brings its own.

@@ -640,6 +640,11 @@ static int step_preview(void)
     ok &= !aud_req && gates_on(t, 64) == 1u && !song.playing;
     events_block(div_samples(2));                      /* (a 1/16 at the track's GATE: let go) */
     ok &= !gates_on(t, 64);
+    kt(EN_K1, 1);                                          /* (Skipp) PITCH: heard as it is now */
+    ok &= t->step[4].note[0] == 65u && aud_req == (4u << 8 | 1u);
+    events_block(CTL);
+    ok &= gates_on(t, 65) == 1u;
+    events_block(div_samples(2));
     seq_start();
     kt(EN_PRESET, -1);                                     /* playing: no preview */
     ok &= !aud_req;

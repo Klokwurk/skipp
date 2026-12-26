@@ -113,7 +113,7 @@ static int launch_ahead(const track_t *t, uint32_t len)
  * goes on across it as across any step (launch_swap); ((#30) not into another sound) */
 static int launch_carry(const track_t *t, const launch_t *q)
 {
-    return q->mode == LAUNCH_LOOP && t->p[P_DIR] == DIR_FWD && (q->same || q->time[4] == DIR_FWD) && !q->snd;
+    return q->mode == LAUNCH_LOOP && dir_fwd(t) && (q->same || q->time[4] == DIR_FWD) && !q->snd;
 }
 /* .. the step after the one track t enters, as its ties see it (seq.c seq_step): such a switch at its end, the staged
  * pattern's first step; else own */
