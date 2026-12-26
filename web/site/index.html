@@ -29,12 +29,12 @@
   .get p { margin: 0 0 14px; max-width: 44em; } .get p:last-child { margin: 0; }
   code { font-size: 13px; overflow-wrap: anywhere; }
   footer { margin-top: 56px; padding: 26px 0 48px; border-top: 1px solid var(--sk-line); }
-  @media (max-width: 760px) { .new div { grid-template-columns: minmax(0, 1fr); } header canvas.sea { height: max(52vh, 360px); } .sknav { gap: 4px 16px; } .sknav .home { width: 100%; } }
+  @media (max-width: 760px) { .new div { grid-template-columns: minmax(0, 1fr); } header canvas.sea { height: max(52vh, 360px); } .sknav { gap: 4px 13px; } .sknav .home { width: 100%; } }
 </style>
 </head>
 <body class="sk">
 <header>
-  <div class="top"><nav class="sknav wrap" aria-label="Skipp"><a class="home" href="./" aria-label="Skipp"><img src="logo.svg" alt="Skipp"></a><a href="webapp/installer/">Install</a><a href="webapp/editor/">Editor</a><a href="learn/">Learn</a><a href="try/">Try it</a></nav></div>
+  <div class="top"><nav class="sknav wrap" aria-label="Skipp"><a class="home" href="./" aria-label="Skipp"><img src="logo.svg" alt="Skipp"></a><a href="webapp/installer/">Install</a><a href="webapp/editor/">Editor</a><a href="sampler/">Sampler</a><a href="learn/">Learn</a><a href="try/">Try it</a></nav></div>
   <canvas class="sea" data-px="7" data-px-phone="4" role="img" aria-label="A white-bearded captain at a ship's wheel, looking over six waves at the setting sun"></canvas>
 </header>
 <main class="wrap">
@@ -53,7 +53,7 @@
       <div style="--c: var(--sk-t1)"><h3>Variations</h3><p>While a loop plays, hold OCT+ and tap an empty white key: the loop is copied there and
         plays on, ready to change. Up to 16 a track. One key goes back, and up to eight can play in an order you write. It takes the place of Skiff's song page. <a href="learn/#song">How</a></p><img src="learn/img/song/more.png" alt="" loading="lazy" width="160" height="160"></div>
       <div style="--c: var(--sk-t2)"><h3>Finer notes</h3><p>Choose how far one click moves a note's start and its length: from 1/64 of a step to a whole bar. <a href="learn/#note-moves">How</a></p><img src="learn/img/steps/skipp-fine.png" alt="" loading="lazy" width="160" height="160"></div>
-      <div style="--c: var(--sk-t3)"><h3>Sampling over USB</h3><p>Record a phone or a computer, or load a WAV from a thumb drive, trim it, and keep it in one of three banks. <a href="learn/#sampling">How</a></p><img src="learn/img/sampling/recorder.png" alt="" loading="lazy" width="160" height="160"></div>
+      <div style="--c: var(--sk-t3)"><h3>Sampling over USB</h3><p>Record a phone, a computer or a USB microphone, or load a WAV from a thumb drive, trim it, and keep it in one of three banks. <a href="learn/#sampling">How</a></p><img src="learn/img/sampling/recorder.png" alt="" loading="lazy" width="160" height="160"></div>
       <div style="--c: var(--sk-t4)"><h3>Start and end, live</h3><p>Move where a sample starts and ends while the pattern runs. The recording itself stays whole. <a href="learn/#sampling/tone">How</a></p><img src="learn/img/sampling/tone.png" alt="" loading="lazy" width="160" height="160"></div>
     </div>
   </section>
@@ -62,13 +62,14 @@
     <div class="get">
       <p>Firmware: <a href="{{PKG}}" download>Skipp {{LABEL}}</a><br><span class="small">SHA-256 <code>{{SHA256}}</code></span></p>
       <p>Sounds: <a href="webapp/editor/">the editor</a>'s Samples tab has instruments, drum kits and loops to swap into the FM-1's three user slots. <a href="learn/#sampling/library">How</a></p>
+      <p>On the go: <a href="sampler/">the phone sampler</a> records, trims and keeps sounds on your phone, with nothing plugged in. <a href="learn/#sampling/phone">How</a></p>
       <p>Loops: <a href="library/skipp-library.zip" download>BREAK and FUNK</a>, two drum loops for SLICE, as WAV files for a thumb drive. Skipp leaves them out of the firmware to make room.</p>
       <p>Source: <a href="https://github.com/Klokwurk/skipp">github.com/Klokwurk/skipp</a> (GPL-3.0)</p>
     </div>
   </section>
 
   <section aria-labelledby="away"><h2 id="away">Take it with you</h2>
-    <p style="max-width:42em">Keep the editor, the manual, Try Skipp and the installer in this browser, and they open without a connection. The videos still need one.</p>
+    <p style="max-width:42em">Keep the editor, the sampler, the manual, Try Skipp and the installer in this browser, and they open without a connection. The videos still need one.</p>
     <p><button id="keep" type="button">Keep for offline use</button></p>
     <p id="kept" class="small" role="status"></p>
   </section>
