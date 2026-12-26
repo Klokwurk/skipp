@@ -54,7 +54,8 @@ const html = readFileSync(join(HERE, "editor.html"), "utf8");
   ok(edited && writes === 1 && dev.steps[0].vel === 0 && sq.vel === 97,
     "drum inspector: a pending velocity edit skips a removed hit");
 }
-const proto = html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
+const smpJs = readFileSync(join(HERE, "samples.js"), "utf8");      // the page loads it before its own script
+const proto = smpJs + html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
 const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, songReply, req, Link, parseWav, resample, normalize, takeSample, kitZones, LANES, portPairs, apcPorts, apcAction, apcLeds, apcNear, APC, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, bankPlan, capturePatch, auditionPatch, lightRefuses, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
@@ -2103,7 +2104,7 @@ function samplesMatch() {
 
   /* (Skipp) Save as pack: a draft as a .zip of library.json and mono 16-bit WAVs, what skipp-samples' check takes */
   {
-    const P = vm.runInNewContext(proto + html.slice(html.indexOf("function zipStore("), html.indexOf("const packForm")) + "\n;({ zipStore, packOf })", { console, TextEncoder, setTimeout, clearTimeout });
+    const P = vm.runInNewContext(proto + "\n;({ zipStore, packOf })", { console, TextEncoder, setTimeout, clearTimeout });
     const raw = Float64Array.from({ length: 3000 }, (_, i) => Math.sin(i / 8)), f = (root) => ({ raw, a: 0, b: 3000, lvl: 1, root, s: E.takeSample(raw, 0, 3000) });
     const say = { title: "Glass  bowl!", about: "A bowl.", author: "Sam" }, d = { name: "BOWL", asKit: false, files: [f(72), f(60)], kit: E.LANES.map((n, i) => (i < 2 ? f(0) : null)) };
     const lib = (p) => JSON.parse(new TextDecoder().decode(p.files[0].data));
