@@ -67,8 +67,8 @@ static void sk_step(int32_t x, int32_t y, int32_t h, int kind, uint16_t on, uint
 }
 
 /* the sea: sky and a setting sun, then NTRK layers of waves from the horizon to the ship, track 1 the nearest. A layer
- * is always in its track's colour (0.9, Jason's ask: the six told apart in silence too): silent or muted it lies calm and
- * the colour faded, the louder the higher and the fuller, its crest brighter.
+ * is dark water with its crest line in its track's colour (Jason's pick after 0.9: the six told apart in silence too, the
+ * sea still dark): silent or muted it lies calm, the line soft; the louder the higher, the body tinged, the line full.
  * They come in from the right, toward him, the near ones faster; as a track's note peaks (cap, 1000 falling to 0) its crests break
  * white, the foam down the side they roll to */
 static void sk_sea(int32_t x0, int32_t x1, int32_t hy, int32_t foot, const int16_t *lv, const int16_t *cap, uint32_t ms,
@@ -76,7 +76,6 @@ static void sk_sea(int32_t x0, int32_t x1, int32_t hy, int32_t foot, const int16
 {
     static const uint8_t AT[NTRK] = {70, 48, 31, 18, 9, 2};   /* a layer's mean level under the horizon, of 100 */
     int32_t k, i, x, d = foot - hy, sx = x0 + (x1 - x0) * 78 / 100, r = d / 5 + 2;
-    uint16_t deep;
     for (i = 0; i < 4; i++)                          /* the glow over the horizon */
         cv_rect(x0, hy - (4 - i) * 5, x1 - x0, 5, ux_mix(T_SURF, T_TRK(0), 5 + i * 7));
     for (i = 0; z > 1 && i < 9; i++)                /* the first stars */
@@ -93,13 +92,12 @@ static void sk_sea(int32_t x0, int32_t x1, int32_t hy, int32_t foot, const int16
             w++;
         cv_rect(sx - w, hy - i - 1, 2 * w, 1, ux_mix(T_TRK(0), T_ACCENT, 100 * i / r));
     }
-    deep = ux.light ? T_BG : ux_mix(T_BG, 0, 50);      /* (what they fade to: darker than BG, whose hue would tint them) */
     for (k = NTRK - 1; k >= 0; k--) {
         int32_t y0 = hy + d * AT[k] / 100, l = lv ? lv[k] : 500, near = NTRK - k, st = k > 3 ? 1 : 2;
         int32_t amp = 1 + near / 3 + l * (near + 3) / 1000, y1 = k ? hy + d * AT[k - 1] / 100 + 6 : foot;
         uint32_t q = 0x01100000u + (uint32_t)k * 0x00700000u, ph = ms * (900000u + (uint32_t)near * 170000u);
-        uint16_t c = ux_mix(deep, T_TRK(k), 34 + l * 54 / 1000);
-        uint16_t top = ux_mix(ux_mix(deep, T_TRK(k), 58 + l * 42 / 1000), T_TEXT, l * 22 / 1000);
+        uint16_t calm = ux_mix(T_SURF, T_BG, near * 8), c = ux_mix(calm, T_TRK(k), 9 + l * 36 / 1000);
+        uint16_t top = ux_mix(ux_mix(calm, T_TRK(k), 50 + l * 50 / 1000), T_TEXT, l * 15 / 1000);
         int32_t wc = cap && l > 30 ? cap[k] : 0;
         for (x = x0; x < x1; x += 2) {
             uint32_t a = (uint32_t)(x - x0) * q + ph + (uint32_t)k * 0x35000000u;

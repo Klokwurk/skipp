@@ -815,7 +815,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
-       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_SAMPLE_ENV, S_SAMPLE_ENV_PART, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -849,7 +849,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "sample_env", "sample_env_part", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1290,6 +1290,23 @@ static void setup(int s)
         eng(4); host_slot_make(0); smp_user_scan(0);
         TSEL->p[P_E0] = (int16_t)SMP_NSETS; TSEL->p[P_E5] = 32; TSEL->p[P_E7] = -20;
         go_title("EDIT 2"); last_note = 60;
+        sample_wave.zone = 0; sample_wave.ready = 0;
+        for (i = 0; i < 4000u && !sample_wave.ready; i++) sample_wave_tick(TSEL);
+        ui.hot_col = 1; ui.hot_t = 30; ui.msg_t = 0;
+        break;
+    }
+    case S_SAMPLE_ENV:                              /* (Skipp) ENV over a SAMPLE track's sound; .. a part of it */
+    case S_SAMPLE_ENV_PART: {
+        uint32_t i;
+        eng(4); last_note = 60;
+        TSEL->p[P_ATK] = 60; TSEL->p[P_DEC] = 66; TSEL->p[P_SUS] = 60; TSEL->p[P_REL] = 70;
+        if (s == S_SAMPLE_ENV_PART) {
+            host_slot_make(0); smp_user_scan(0);
+            TSEL->p[P_E0] = (int16_t)SMP_NSETS; TSEL->p[P_E5] = 32; TSEL->p[P_E7] = -20;
+            TSEL->p[P_ATK] = 0; TSEL->p[P_DEC] = 50; TSEL->p[P_SUS] = 20;
+        }
+        go_title("ENV");
+        sample_wave.zone = 0; sample_wave.ready = 0;
         for (i = 0; i < 4000u && !sample_wave.ready; i++) sample_wave_tick(TSEL);
         ui.hot_col = 1; ui.hot_t = 30; ui.msg_t = 0;
         break;
@@ -1297,6 +1314,7 @@ static void setup(int s)
     case S_EDIT_SAMPLE: {
         uint32_t i;
         eng(4); go_title("EDIT 1"); last_note = 60;
+        sample_wave.zone = 0; sample_wave.ready = 0;
         for (i = 0; i < 4000u && !sample_wave.ready; i++) sample_wave_tick(TSEL);
         break;
     }
@@ -1935,6 +1953,7 @@ static void setup(int s)
         usr_mix[0][SMX_LVL][3] = 64; usr_mix[0][SMX_REV][3] = 45; usr_mix[0][SMX_DLY][3] = 20;
         go_page(GR_SMIX); ui.msg_t = 0;
         ui.hot_col = 2; ui.hot_t = 30;
+        sample_wave.zone = 0; sample_wave.ready = 0;
         for (z = 0; z < 4000u && !sample_wave.ready; z++) sample_wave_tick(TSEL);
         break;
     }

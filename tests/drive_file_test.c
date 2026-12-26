@@ -38,6 +38,21 @@ static void chord(uint32_t held, uint32_t label)
     fm1_in.buttons = 0;
     frame(); frame();
 }
+/* (Skipp) the buttons the LEDs show as doing something in the recorder, bit B_*: brighter than the glow */
+#define BB(x) (1u << B_##x)
+static uint32_t rec_leds(void)
+{
+    uint32_t k, m = 0;
+    ui_leds();
+    for (k = 0; k < 41u; k++)                           /* (the stub key map has none: 4 LEDs a column) */
+        led_pos[k] = (uint8_t)((k / 4u) << 3 | (1u + k % 4u));
+    ui_leds();
+    for (k = 0; k < NB; k++) {
+        uint8_t q = led_pos[panel.btn[k]];
+        m |= (uint32_t)(((fm1_led[q >> 3] | fm1_led_breath[q >> 3] | fm1_led_up[q >> 3] | fm1_led_mid[q >> 3]) >> (q & 7u)) & 1u) << k;
+    }
+    return m;
+}
 static void files_open(void)
 {
     set_engine_of(TSEL, ENGI_SAMPLE);
@@ -206,6 +221,8 @@ static void good(void)
     shot("waiting");
     host_gen = 2;
     frames(100);
+    check("LEDs: the files: PLAY opens, HOME leaves, no REC", (rec_leds() & (BB(PLAY) | BB(HOME) | BB(REC) | BB(SAVE))) ==
+          (BB(PLAY) | BB(HOME)), "%x", rec_leds());
     check("plugged in again: from the top", sample_record_files() && !df.dir && df.n, 0);
     find("float96.wav");
     host_fail_at = host_reads + 12u;
@@ -226,10 +243,26 @@ static void sound(uint32_t ms, double hz)                /* a computer plays a t
     }
     frame();
 }
+/* sample i of the take, and whether the wave crosses zero there (it, or the one beside it, the other side) */
+static int32_t take_at(uint32_t i)
+{
+    uint32_t pos = 0;
+    int32_t p[2] = {srec.seed[0], srec.seed[1]};
+    while (pos <= i)
+        adpcm_data_next(SR_DATA, &pos, p);
+    return p[0];
+}
+static int crosses(uint32_t i)
+{
+    int32_t v = take_at(i), a = i ? take_at(i - 1u) : v, b = i + 1u < srec.n ? take_at(i + 1u) : v;
+    return !v || ((v ^ a) < 0 && abs(v) <= abs(a)) || ((v ^ b) < 0 && abs(v) <= abs(b));
+}
+static int near(uint32_t a, uint32_t b, uint32_t d) { return (a > b ? a - b : b - a) <= d; }
 /* the recorder as someone new to it goes through it: computer sound in, a take, trimmed, kept; what can't be lost */
 static void rec(void)
 {
     double amp;
+    uint32_t cut;
     sample_input_pref = SAMPLE_INPUT_EXT;
     usb_settings_apply();
     files_open();
@@ -239,6 +272,7 @@ static void rec(void)
     host_rx = 1;
     files_open();
     shot("rec_silent");
+    check("LEDs: an empty bank: REC and HOME, no other button", rec_leds() == (BB(REC) | BB(HOME)), "%x", rec_leds());
     sound(50, 441.0);
     check("sound comes in: the meter", srec.meter > 6000u && srec.state == SR_IDLE, "%u", srec.meter);
     press(B_EDIT);
@@ -248,7 +282,10 @@ static void rec(void)
     sound(1000, 441.0);
     shot("rec_on");
     check("REC records", srec.state == SR_RECORD && srec.n == 22000u, "%u samples", srec.n);
+    check("LEDs: recording: REC, SAVE, HOME", rec_leds() == (BB(REC) | BB(HOME) | BB(SAVE)), "%x", rec_leds());
     press(B_HOME); frame();
+    check("LEDs: a take: SAVE REC PLAY HOME, FX NORMALIZE, OCT+ big steps", rec_leds() ==
+          (BB(REC) | BB(HOME) | BB(SAVE) | BB(PLAY) | BB(FX) | BB(OCTUP)), "%x", rec_leds());
     check("HOME while recording stops it, the take kept", srec.state == SR_TAKE && sample_modal && take_tone(441.0, &amp) > 0.97, 0);
     shot("rec_take");
     press(B_HOME); frame();
@@ -257,12 +294,27 @@ static void rec(void)
     press(B_PLAY);
     check("  PLAY: stays, plays it", sample_modal && !srec.confirm && sr_preview.remaining, 0);
     turn(EN_K3, 20); turn(EN_K4, -20);
-    check("K3 START, K4 END", sr_ranges[0].start == 880u && sr_ranges[0].end == 22000u - 880u, "%u %u", sr_ranges[0].start, sr_ranges[0].end);
+    check("K3 START, K4 END: about 40 ms in from each end, where the wave crosses zero", near(sr_ranges[0].start, 880u, 26u) &&
+          near(sr_ranges[0].end, 22000u - 880u, 26u) && crosses(sr_ranges[0].start) && crosses(sr_ranges[0].end - 1u), "%u %u",
+          sr_ranges[0].start, sr_ranges[0].end);
+    cut = sr_ranges[0].start;
+    {
+        uint32_t i, was, ok = 1;
+        for (i = 0; i < 60u; i++) {                         /* a detent always gets on, and lands on a crossing */
+            was = sr_ranges[0].start; turn(EN_K3, i < 40u ? 1 : -1);
+            ok &= (i < 40u ? sr_ranges[0].start > was : sr_ranges[0].start < was) && crosses(sr_ranges[0].start);
+        }
+        check("  each click moves on to another crossing, both ways", ok, "at %u", sr_ranges[0].start);
+        turn(EN_K3, -100); check("  all the way back: the first sample", sr_ranges[0].start == 0u, "%u", sr_ranges[0].start);
+        turn(EN_K4, 100); check("  .. and the last", sr_ranges[0].end == srec.n, "%u", sr_ranges[0].end);
+    }
+    turn(EN_K3, 20); turn(EN_K4, -20);
+    cut = sr_ranges[0].start;
     press(B_SAVE); frame(); frame();
     check("SAVE keeps it, the track plays it", !sample_modal && usr_nz[0] == 1u && TSEL->p[P_E0] == (int16_t)SMP_NSETS, 0);
     frames(320); go_home(); frame();
     chord(B_OCTDN, B_EDIT);
-    check("OCT- + EDIT opens it to trim, its cut as saved", srec.state == SR_TAKE && sr_ranges[0].start == 880u, 0);
+    check("OCT- + EDIT opens it to trim, its cut as saved", srec.state == SR_TAKE && sr_ranges[0].start == cut, "%u, was %u", sr_ranges[0].start, cut);
     press(B_HOME); frame(); frame();
     check("  nothing unsaved: HOME leaves at once", !sample_modal, 0);
     files_open();
@@ -276,6 +328,8 @@ static void rec(void)
     check("bank 2, pads", srec.slot == 1u && srec.pad_mode, 0);
     press(B_REC); sound(300, 441.0); press(B_REC);
     shot("rec_pad");
+    check("LEDs: a pad's take: SEL FIT and EDIT BACK too", rec_leds() ==
+          (BB(REC) | BB(HOME) | BB(SAVE) | BB(PLAY) | BB(FX) | BB(OCTUP) | BB(EDIT) | BB(SCL)), "%x", rec_leds());
     press(B_SAVE);
     check("a pad kept", usr_pads[1] && usr_nz[1] == 1u && srec.state == SR_IDLE, 0);
     shot("rec_pads");

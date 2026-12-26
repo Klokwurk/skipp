@@ -366,6 +366,19 @@ static uint32_t key_leds(uint32_t *br)                 /* (*br: a layer's keys t
  * the others glowing; the keys held and playing as ever (lit, INV dark). Each picture is built off-line and copied
  * one byte per column, the
  * glow first: an LED going from lit to dim never has a dark frame */
+/* (Skipp) The buttons, by what they do now (Jason's: a held button's menu lit none of the buttons it offers, and the
+ * buttons' LEDs look dimmer than the keys'): with a menu of its own up (ui_layer.c btn_can, ui_sample_record.c
+ * sample_record_can) the ones that act there glow brighter, the others are dark, in DIM HI, DIM LO and OFF alike (INV:
+ * lit, dark); else all glow, as ever. LED_DIMMER, the buttons that look dim at the same drive (all but PLAY, REC, OCT-,
+ * OCT+): one level up in each case (hal/fm1_input.h fm1_led_up, fm1_led_low), the idle one with DIM HI only */
+#define LED_DIMMER (((1u << NB) - 1u) & ~(1u << B_PLAY | 1u << B_REC | 1u << B_OCTDN | 1u << B_OCTUP))
+static uint32_t btn_can(void);
+/* (Skipp) OCT- held past a tap, or used: its map's buttons (the LEDs; HINTS OFF too) */
+static int shift_on(void)
+{
+    return sh_t0 && ((sh_t0 & 2u) || fm1_ticks() - (sh_t0 & ~3u) >= (uint32_t)HOLD_MS[settings_hold % 4u] * 1000u *
+                                                                     FM1_TICKS_PER_US);
+}
 #if BOARD_SMK37
 /* (SMK-37 Pro, SMK37_UX.md button LEDs A) the picture's button LEDs: on or off only, so lit or breathing = on, the glow
  * and the mid level dark; KNOB BANK lit while it is SHIFT, FADER BANK off the LEVEL bank (smk_ui.c). The keys' picture
@@ -387,7 +400,8 @@ static void ui_leds(void)
     uint8_t nl[FM1_NCOL] = {0}, nd[FM1_NCOL] = {0}, own[FM1_NCOL] = {0}, og[FM1_NCOL] = {0}, nb[FM1_NCOL] = {0};
     uint8_t nm[FM1_NCOL] = {0}, sg[FM1_NCOL] = {0}, sm[FM1_NCOL] = {0};
     uint32_t k, c, g, br, beat, sc, sr = 0;
-    uint32_t fam = cur_fam(), mode = settings_leds;
+    uint32_t fam = cur_fam(), mode = settings_leds, can = 0, pads = ~0u, full = 0;
+    uint8_t av[FM1_NCOL] = {0}, au[FM1_NCOL] = {0}, nw[FM1_NCOL] = {0};
     int keys_map = keys_own();
     static uint8_t ready;
     if (fm1_led_anim_on())                              /* the power-on sweep has them (main.c boot_leds) */
@@ -410,7 +424,32 @@ static void ui_leds(void)
 #endif
             song.rec != 0u && ui.layer != LAYER_REC);   /* (its layer:
                                                          * it breathes; (2.7, #134) INV: armed, it breathes) */
+#if !BOARD_SMK37
+    can = btn_can();
+#if FELUCCA_SAMPLER
+    if (sample_modal) {
+        can = sample_record_can(&pads, &full) | 1u << NB;   /* (never 0; the recorder's) */
+        led_clear(nl, panel.btn[B_HOME]);               /* (its exit, not the page) */
+        if (srec.state == SR_TAKE && srec.fresh && ((can >> B_SAVE) & 1u))
+            led_put(nb, panel.btn[B_SAVE], 1);          /* a take not kept yet: SAVE breathes */
+        if (srec.state == SR_TAKE && srec.normalize)
+            led_put(nl, panel.btn[B_FX], 1);            /* (NORMALIZE on) */
+    }
+#endif
+    for (k = 0; can && k < NB; k++) {
+        if (k == B_REC)                                 /* (armed, recording: always told) */
+            continue;
+        if (!((can >> k) & 1u))
+            led_clear(nl, panel.btn[k]);
+    }
+    if (can && !(can >> NB) && !ui.layer && !ui.menu && !ui.confirm && !name_on() && !fr.on && shift_on())
+        led_put(nb, panel.btn[B_OCTDN], 1);             /* OCT-'s map: its button breathes, as a layer's */
+#endif
     k = oct_leds();
+#if FELUCCA_SAMPLER && !BOARD_SMK37
+    if (sample_modal)                                   /* (no octave in the recorder) */
+        k = 0;
+#endif
     led_put(nl, panel.btn[B_OCTDN], (int)(k & 1u));
     led_put(nl, panel.btn[B_OCTUP], (int)((k >> 1) & 1u));
     led_put(nb, panel.btn[B_OCTUP], (int)(k & OCT_BREATH));
@@ -430,10 +469,20 @@ static void ui_leds(void)
         led_put(sg, LED_KEY0 + k, mode == LEDS_INV ? !in && idle : (int)in);   /* (INV: the active ones dark) */
         led_put(sm, LED_KEY0 + k, in && !rt && (idle || mode != LEDS_INV));
     }
-    for (k = 0; k < NB; k++)
-        led_put(nd, panel.btn[k], 1);
-    if (song.playing || seq_counting())                 /* playing: PLAY's green, its own LED dark in every mode */
+    for (k = 0; k < 27u && pads != ~0u; k++) {          /* (the recorder: the pads' keys glow, those with a sound more) */
+        if (!((pads >> k) & 1u))
+            led_clear(nd, LED_KEY0 + k);
+        led_put(av, LED_KEY0 + k, (int)((full >> k) & 1u));
+    }
+    for (k = 0; k < NB; k++) {
+        uint32_t on = !can || ((can >> k) & 1u);
+        led_put(nd, panel.btn[k], (int)on);
+        led_put(can ? ((LED_DIMMER >> k) & 1u ? au : av) : nw, panel.btn[k], (int)(on && (can || ((LED_DIMMER >> k) & 1u))));
+    }
+    if (song.playing || seq_counting()) {               /* playing: PLAY's green, its own LED dark in every mode */
         led_clear(nd, panel.btn[B_PLAY]);
+        led_clear(av, panel.btn[B_PLAY]);
+    }
     for (c = 0; c < FM1_NCOL; c++) {
         if (mode == LEDS_INV)                           /* INV: the active ones dark, the rest lit */
             nl[c] = (uint8_t)(nd[c] & ~nl[c]);
@@ -442,6 +491,11 @@ static void ui_leds(void)
             nm[c] = 0;                                  /* / LO: the beats at the mid level over the glow */
         nd[c] |= sg[c];                                 /* SCALE LEDS: in every mode (INV: inverted above) */
         nm[c] |= sm[c];
+        av[c] = mode == LEDS_INV ? 0u : (uint8_t)(av[c] & ~nl[c]);   /* (Skipp) (INV: lit already) */
+        au[c] = mode == LEDS_INV ? 0u : (uint8_t)(au[c] & ~(nl[c] | nb[c]));
+        nw[c] = mode != LEDS_DIM ? 0u : (uint8_t)(nw[c] & ~(nl[c] | nb[c]));
+        nm[c] |= av[c];
+        nd[c] |= (uint8_t)(av[c] | au[c]);
         nm[c] &= (uint8_t)~(nb[c] | own[c]);
         nl[c] |= own[c];
         nl[c] &= (uint8_t)~nb[c];                       /* breathing: neither lit (INV's idle) nor the glow */
@@ -457,6 +511,8 @@ static void ui_leds(void)
         fm1_led_dim[c] = nd[c];
         fm1_led_breath[c] = nb[c];
         fm1_led_mid[c] = nm[c];
+        fm1_led_up[c] = au[c];
+        fm1_led_low[c] = nw[c];
     }
     for (c = 0; c < FM1_NCOL; c++)
         fm1_led[c] = nl[c];

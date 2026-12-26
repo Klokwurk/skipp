@@ -23,7 +23,8 @@ static uint8_t nor[0x100000];                           /* the FM-1's flash (slo
 /* ------------------------------------------------------------ HAL stubs (ui_test.c's) --- */
 #define FM1_NCOL 11u
 static const int8_t FM1_KEYMAP[6][FM1_NCOL];
-static uint8_t fm1_led[FM1_NCOL], fm1_led_dim[FM1_NCOL], fm1_led_breath[FM1_NCOL], fm1_led_mid[FM1_NCOL];
+static uint8_t fm1_led[FM1_NCOL], fm1_led_dim[FM1_NCOL], fm1_led_breath[FM1_NCOL], fm1_led_mid[FM1_NCOL], fm1_led_up[FM1_NCOL],
+    fm1_led_low[FM1_NCOL];
 static void fm1_led_dim_level(uint32_t lo) { (void)lo; }
 static int fm1_led_anim_on(void) { return 0; }
 #define FM1_TICKS_PER_US 1u

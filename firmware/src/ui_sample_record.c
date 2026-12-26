@@ -158,6 +158,41 @@ static void sample_record_open(void)
     ui.force = 1;
 }
 
+/* (Skipp) a cut moved by d to at: the zero crossing nearest there, so that the sound starts and ends without a click. Looked
+ * for in [lo, hi): up to half the move back, so that a knob always gets on, and as far on as half a wave of 50 Hz; none
+ * there: its quietest sample. The sample itself (an end is the one after it) */
+static uint32_t sample_record_snap(uint32_t at, int32_t d, uint32_t lo, uint32_t hi)
+{
+    uint32_t on = SR_RATE[srec.quality] / 100u, back = (uint32_t)(d < 0 ? -d : d) / 2u, a, b, pos = 0, best = at;
+    uint32_t far = ~0u, low = ~0u;
+    int32_t pcm[2] = {srec.seed[0], srec.seed[1]}, was = 0;
+    back = back < on ? back : on;
+    a = d < 0 ? on : back;
+    b = at + (d < 0 ? back : on);
+    a = at > lo + a ? at - a : lo;
+    b = b < hi ? b : hi;
+    while (pos < b) {
+        uint32_t i = pos, v, dist = i > at ? i - at : at - i;
+        adpcm_data_next(SR_DATA, &pos, pcm);
+        if (!(pos & 4095u))
+            fm1_wdt_feed();
+        v = (uint32_t)(pcm[0] < 0 ? -pcm[0] : pcm[0]);
+        if (i >= a) {
+            if (!v || (i > a && (was ^ pcm[0]) < 0)) {      /* it crosses: here, or one before if that is nearer 0 */
+                if (dist < far) {
+                    far = dist;
+                    best = v && (uint32_t)(was < 0 ? -was : was) < v ? i - 1u : i;
+                }
+            } else if (far == ~0u && v < low) {
+                low = v;
+                best = i;
+            }
+        }
+        was = pcm[0];
+    }
+    return best;
+}
+
 static void sample_record_trim(int32_t start, int32_t end)
 {
     sr_range_t *r = &sr_ranges[srec.selected], *whole = &sr_ranges[0];
@@ -165,7 +200,11 @@ static void sample_record_trim(int32_t start, int32_t end)
     uint32_t lo = srec.selected ? whole->start : 0u;
     uint32_t hi = srec.selected ? whole->end : srec.n;
     r->start = clamp((int32_t)r->start + start, lo, r->end - min);
+    if (start && r->start > lo && r->start < r->end - min)      /* (all the way out: the very first, or last, sample) */
+        r->start = clamp(sample_record_snap(r->start, start, lo, r->end - min), lo, r->end - min);
     r->end = clamp((int32_t)r->end + end, r->start + min, hi);
+    if (end && r->end < hi && r->end > r->start + min)
+        r->end = clamp(sample_record_snap(r->end - 1u, end, r->start + min - 1u, hi) + 1u, r->start + min, hi);
     if (!srec.selected && srec.slices)
         for (uint32_t i = 1; i <= 16u; i++) {
             sr_range_t *pad = &sr_ranges[i];
@@ -592,6 +631,44 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
         ui.force = 1;
     }
     return 1;
+}
+
+/* (Skipp) the LEDs in here (ui_input.c ui_leds): the buttons that do something now, bit B_*, by sample_record_input's
+ * own conditions; *pads: the keys that pick or play a pad, *full: those with a sound */
+static uint32_t sample_record_can(uint32_t *pads, uint32_t *full)
+{
+    uint32_t can = 1u << B_HOME, idle = srec.state == SR_IDLE || srec.state == SR_ERROR, take = srec.state == SR_TAKE, i;
+    int drive = 0;
+    *pads = *full = 0;
+    if (srec.releasing)
+        return 0;
+    if (sr_clear)
+        return can | 1u << B_SAVE | 1u << B_EDIT;
+    if (srec.state == SR_RECORD)
+        return can | 1u << B_REC | 1u << B_SAVE;
+    if (srec.pad_pending)
+        return can | 1u << B_SAVE;
+#if FELUCCA_USB_MIC
+    drive = sample_record_drive();
+    if (sample_record_files() && df.n)
+        can |= 1u << B_PLAY;
+#endif
+    if (drive ? take : sample_record_input_ready(sample_record_mic_status()) &&
+                       (!srec.pad_mode || sample_record_pad_space()))
+        can |= 1u << B_REC;                             /* (a drive: back to its files) */
+    if (idle && usr_nz[srec.slot])                      /* both: the bank's samples deleted; EDIT loads it */
+        can |= 1u << B_OCTDN | 1u << B_OCTUP | (srec.pad_mode ? 0u : 1u << B_EDIT);
+    if (take) {
+        can |= 1u << B_PLAY | 1u << B_FX | 1u << B_OCTUP;   /* (OCT+ held: START and END in big steps) */
+        if (srec.pad_mode ? sample_record_pad_can_save() : srec.n != 0u)
+            can |= 1u << B_SAVE;
+        can |= srec.pad_mode ? 1u << B_EDIT | 1u << B_SCL : srec.selected ? 1u << B_EDIT | 1u << B_OCTDN : 0u;
+    }
+    if (srec.pad_mode || (take && srec.slices))
+        for (i = 0; i < 16u; i++)
+            *pads |= 1u << SMP_PAD_KEYS[i];
+    *full = srec.pad_mode ? sample_record_pad_mask() & *pads : *pads;
+    return can;
 }
 
 /* Decode once per view. Each column keeps both peaks, including short transients. */

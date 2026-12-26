@@ -79,6 +79,9 @@
  * ~8.8 ms, ~114 Hz) or with DIM LO FM1_LED_MID_N_LO (12: ~8 % + ~1.6 %, ~76 Hz); fm1_led_dim_level sets it. No breath,
  * no sigma-delta: a fixed frame count, the same frames for every column. An LED lit does not need it; one breathing
  * and mid is lit on the mid frames as well.
+ * (Skipp) Two more steady levels, for the buttons, whose LEDs look dimmer than the keys' on the panel (ui_leds): in
+ * step like the mid level, the caller sets the glow too: fm1_led_up lit 1 frame in FM1_LED_UP_N (4: 25 %, ~227 Hz),
+ * fm1_led_low 1 in FM1_LED_LOW_N (12: ~8 %, ~76 Hz). The same whatever fm1_led_dim_level.
  * The power-on sweep (1.1, hal/fm1_led_anim.h: a light running over the keys, then the buttons): a level per LED,
  * 0..64 /64 of lit, as whole lit frames, each LED its own first order sigma-delta (lit when its sum passes 64: the
  * lit frames as evenly spread as can be, a dark run at most 64 / level frames, <= 16 (~18 ms, ~57 Hz) from the
@@ -127,6 +130,13 @@
 #ifndef FM1_LED_MID_N
 #define FM1_LED_MID_N 8u              /* the steady mid level: lit 1 frame in N (DIM HI, OFF, INV) */
 #endif
+#ifndef FM1_LED_UP_N
+#define FM1_LED_UP_N 4u               /* (Skipp) a button that can be pressed: lit 1 frame in N */
+#endif
+#ifndef FM1_LED_LOW_N
+#define FM1_LED_LOW_N 12u             /* (Skipp) .. an idle one; a multiple of FM1_LED_UP_N */
+#endif
+typedef char fm1_led_levels[FM1_LED_LOW_N % FM1_LED_UP_N ? -1 : 1];
 #ifndef FM1_LED_MID_N_LO
 #define FM1_LED_MID_N_LO 12u          /* with DIM LO */
 #endif
@@ -190,6 +200,7 @@ static uint8_t fm1_led[FM1_NCOL];
 static uint8_t fm1_led_dim[FM1_NCOL];
 static uint8_t fm1_led_breath[FM1_NCOL];   /* breathing LEDs (see top): dark .. ~60 % of lit, in step */
 static uint8_t fm1_led_mid[FM1_NCOL];      /* a steady mid level (see top): lit 1 frame in FM1_LED_MID_N */
+static uint8_t fm1_led_up[FM1_NCOL], fm1_led_low[FM1_NCOL];   /* (Skipp) .. 1 in FM1_LED_UP_N, FM1_LED_LOW_N */
 
 /* scan diagnostics (console `inp`, read and cleared by the main loop): the gap between ticks
  * = the on-time of the column lit in it, in TIMER4 ticks (24 MHz) */
@@ -422,6 +433,7 @@ static const uint32_t FM1__BR_K[2][4] = {FM1__BR(FM1_LED_BREATH_PK, FM1_LED_DIM_
                                          FM1__BR(FM1_LED_BREATH_PK_LO, FM1_LED_DIM_LO_NS)};
 static uint8_t fm1__br_sel;                       /* FM1__BR_K[it]: 0 DIM HI (OFF, INV), 1 DIM LO */
 static uint8_t fm1__mid_n = FM1_LED_MID_N, fm1__mid_ph;   /* the mid level: 1 frame lit in fm1__mid_n; this frame's */
+static uint8_t fm1__low_ph, fm1__up_on, fm1__low_on = 1u;   /* (Skipp) the low level's frame; this frame's lit ones */
 /* the glow (main loop, any time; fm1__dim_k follows it in a few frames): 0 FM1_LED_DIM_NS, 1 FM1_LED_DIM_LO_NS;
  * and the breath's peak with it: 0 FM1_LED_BREATH_PK, 1 FM1_LED_BREATH_PK_LO */
 static void fm1_led_dim_level(uint32_t lo)
@@ -432,7 +444,8 @@ static void fm1_led_dim_level(uint32_t lo)
 }
 /* column c's lit lines this frame: lit, a breath's lit frame (not dim), the mid level's lit frame */
 #define FM1__LIT(c) (fm1_led[c] | (fm1__br_lit ? fm1_led_breath[c] & ~fm1_led_dim[c] : 0u) | \
-                     (!fm1__mid_ph ? fm1_led_mid[c] : 0u))
+                     (!fm1__mid_ph ? fm1_led_mid[c] : 0u) | (fm1__up_on ? fm1_led_up[c] : 0u) | \
+                     (fm1__low_on ? fm1_led_low[c] : 0u))
 #if FM1_LED_DIM_DIV > 1
 static uint8_t fm1__dim_ph;
 #endif
@@ -506,7 +519,7 @@ static void fm1_led_anim_start(uint32_t glow)
     for (i = 0; i < FM1_NKEY; i++)
         fm1__an_acc[i] = FM1_ANIM_FULL / 2u;
     for (c = 0; c < FM1_NCOL; c++)
-        fm1_led[c] = fm1_led_dim[c] = fm1_led_breath[c] = fm1_led_mid[c] = 0;
+        fm1_led[c] = fm1_led_dim[c] = fm1_led_breath[c] = fm1_led_mid[c] = fm1_led_up[c] = fm1_led_low[c] = 0;
     fm1__an_glow = glow != 0u;
     fm1__an_f = 1;
 }
@@ -566,8 +579,12 @@ static void fm1_input_tick(void)
     }
     fm1__sr_bits(w, k, 16u);
     fm1__sr_latch();                               /* column n, the lines dark */
-    if (n == 0u)                                   /* (a new frame: the mid level's turn, before column 0 lights) */
+    if (n == 0u) {                                 /* (a new frame: the steady levels' turns, before column 0 lights) */
         fm1__mid_ph = (uint8_t)(fm1__mid_ph + 1u >= fm1__mid_n ? 0u : fm1__mid_ph + 1u);
+        fm1__low_ph = (uint8_t)(fm1__low_ph + 1u >= FM1_LED_LOW_N ? 0u : fm1__low_ph + 1u);
+        fm1__low_on = fm1__low_ph == 0u;
+        fm1__up_on = fm1__low_ph % FM1_LED_UP_N == 1u;
+    }
     fm1__led_lines(FM1__LIT(n));
     fm1__tick_col = (uint8_t)n;
     fm1__keys(p);                                  /* its keys now: no wait for the frame's end */

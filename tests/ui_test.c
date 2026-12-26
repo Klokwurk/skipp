@@ -45,7 +45,8 @@ static uint32_t host_slots[3u * 0x14000u / 4u];          /* USR1..3 (zero: empty
 /* ------------------------------------------------------------ HAL stubs --- */
 #define FM1_NCOL 11u
 static const int8_t FM1_KEYMAP[6][FM1_NCOL];
-static uint8_t fm1_led[FM1_NCOL], fm1_led_dim[FM1_NCOL], fm1_led_breath[FM1_NCOL], fm1_led_mid[FM1_NCOL];
+static uint8_t fm1_led[FM1_NCOL], fm1_led_dim[FM1_NCOL], fm1_led_breath[FM1_NCOL], fm1_led_mid[FM1_NCOL], fm1_led_up[FM1_NCOL],
+    fm1_led_low[FM1_NCOL];
 static uint32_t host_dim_lo;                      /* hal/fm1_input.h: the glow MENU > LEDS asked for (1: DIM LO) */
 static void fm1_led_dim_level(uint32_t lo) { host_dim_lo = lo; }
 static int host_anim;                             /* hal/fm1_input.h: the power-on sweep running (it has the LEDs) */
@@ -2380,6 +2381,25 @@ static int test_product_ux(void)
     }
     ok &= !memcmp(lo, sample_wave.lo, sizeof lo) && !memcmp(hi, sample_wave.hi, sizeof hi);
     bad += check("sample waveform is bounded, matches audio IMA decode and leaves voices intact", ok);
+    open_family(FAM_ENV);                                /* (Skipp) ENV: the envelope over it, whatever is set */
+    {
+        static const int16_t V[4] = {0, 1, 64, 127};
+        uint32_t sig;
+        ok = sample_env_page(TSEL) && cur_page()->id[0] == P_ATK;
+        for (i = 0; i < 1024u; i++) {
+            TSEL->p[P_ATK] = V[i & 3u]; TSEL->p[P_DEC] = V[i >> 2 & 3u]; TSEL->p[P_SUS] = V[i >> 4 & 3u];
+            TSEL->p[P_REL] = V[i >> 6 & 3u]; TSEL->p[P_ESYNC] = i >> 8 & 1u; last_note = i >> 9 & 1u ? 127 : 0;
+            ui.force = 1; draw_graph(); ui.force = 0;
+        }
+        ok &= !memcmp(voices, TSEL->v, sizeof voices);
+        TSEL->p[P_ESYNC] = 0; last_note = 60; draw_graph();
+        for (i = 0; i < 2000u && !sample_wave.ready; i++) draw_graph();
+        draw_graph(); sig = ui.graph_sig; draw_graph(); ok &= sample_wave.ready && ui.graph_sig == sig;
+        TSEL->p[P_E1] = 12; draw_graph(); ok &= ui.graph_sig != sig;     /* (PITCH: it is over sooner) */
+        TSEL->p[P_E1] = 0;
+        set_engine_of(TSEL, 0); ok &= !sample_env_page(TSEL);
+    }
+    bad += check("ENV on a SAMPLE track: the envelope over the sound, every setting, drawn again when it changes", ok);
     ui_power_on(); return bad;
 }
 
@@ -4923,11 +4943,11 @@ static int test_idle_glow(void)
     bad += check("a key held lit over the glow; PLAY running: its green, its own LED dark", ok);
     ui.layer = 1;
     ui_leds();
-    ok = fm1_led_dim[1] == 0u && fm1_led_dim[0] == 14u;
+    ok = fm1_led_dim[1] == 0u && fm1_led_dim[0] == 10u;   /* (Skipp) (ENV does nothing there: dark) */
     ui.layer = 0;
     ui_leds();
     ok &= fm1_led_dim[1] == 6u;
-    bad += check("a layer's map: the keys lit or dark (no glow), the buttons still glow", ok);
+    bad += check("a layer's map: the keys lit or dark (no glow), the buttons that act there still glow", ok);
     /* MENU > LEDS INV: the active ones dark, the idle ones lit (stock), no glow; a breath as in DIM (#119); a map
      * of the keys' own as in DIM */
     settings_leds = LEDS_INV;
@@ -4967,6 +4987,116 @@ static int test_idle_glow(void)
     bad += check("LEDS INV: the layer's button breathes (not inverted); a layer's map stays lit / dark as in DIM", ok);
     settings_leds = LEDS_DIM;
     led_pos_init();
+    return bad;
+}
+
+/* (Skipp) the buttons that act in a held button's menu, bit B_*: brighter than the glow, or lit or breathing;
+ * *dark: those with no light at all */
+static uint32_t btn_lit(uint32_t mode, uint32_t *dark)
+{
+    uint32_t k, m = 0;
+    *dark = 0;
+    for (k = 0; k < NB; k++) {
+        uint32_t id = panel.btn[k], hi = led_of(fm1_led, id) || led_of(fm1_led_breath, id);
+        uint32_t mid = led_of(((LED_DIMMER >> k) & 1u) ? fm1_led_up : fm1_led_mid, id);
+        m |= (uint32_t)(hi || (mid && mode != LEDS_INV && led_of(fm1_led_dim, id))) << k;
+        *dark |= (uint32_t)(!hi && !mid && !led_of(fm1_led_dim, id) && !led_of(fm1_led_low, id)) << k;
+    }
+    return m;
+}
+#define BB(x) (1u << B_##x)
+static int test_btn_can(void)
+{
+    static const uint8_t MODES[LEDS_COUNT] = {LEDS_DIM, LEDS_DIM_LO, LEDS_OFF, LEDS_INV};
+    static const uint32_t LK = BB(FX) | BB(GLO) | BB(SCL) | BB(EDIT) | BB(SEQ) | BB(ARP) | BB(REC) | BB(SAVE) | BB(PLAY) |
+                               BB(OCTDN) | BB(OCTUP);
+    const uint32_t ALL = (1u << NB) - 1u;
+    static const struct { uint8_t btn; uint32_t can; } H[] = {
+        {B_FX, BB(FX) | BB(PLAY) | BB(REC) | BB(HOME) | BB(OCTDN) | BB(OCTUP)},
+        {B_GLO, BB(GLO) | BB(PLAY) | BB(REC) | BB(HOME) | BB(OCTDN)},
+        {B_SCL, BB(SCL) | BB(PLAY) | BB(REC) | BB(HOME) | BB(OCTDN)},
+        {B_EDIT, BB(EDIT) | BB(PLAY) | BB(REC) | BB(HOME) | BB(OCTDN)},
+        {B_SEQ, BB(SEQ) | BB(PLAY) | BB(REC) | BB(HOME) | BB(OCTDN)},
+        {B_ARP, BB(ARP) | BB(PLAY) | BB(REC) | BB(HOME) | BB(OCTDN) | BB(SAVE)},
+        {B_OCTUP, BB(OCTUP) | BB(PLAY) | BB(REC) | BB(EDIT)},
+    };
+    int bad = 0, ok, oks = 1, okn = 1, okh = 1, okm = 1, oki = 1, okl = 1;
+    uint32_t i, m, k, lit, dark;
+    char what[160];
+    ui_power_on();
+    ui_leds();
+    for (i = 0; i < 41u; i++)                           /* (4 LEDs a column, as test_breath) */
+        led_pos[i] = (uint8_t)((i / 4u) << 3 | (1u + i % 4u));
+    for (m = 0; m < LEDS_COUNT; m++) {
+        ui_power_on();
+        settings_leds = MODES[m];
+        go_title("ENV"); frame(); ui_leds();
+        for (k = 0, ok = 1; k < NB; k++) {              /* nothing held: the glow, a level up where they look dim */
+            uint32_t low = led_of(fm1_led_low, panel.btn[k]), up = led_of(fm1_led_up, panel.btn[k]);
+            ok &= low == (MODES[m] == LEDS_DIM && k != B_ENV && ((LED_DIMMER >> k) & 1u)) && !up &&
+                  !led_of(fm1_led_mid, panel.btn[k]);
+        }
+        oki &= ok;
+        btn_down(B_OCTDN); frame(); ui_leds();          /* a tap: not yet */
+        btn_lit(MODES[m], &dark);
+        oks &= !led_of(fm1_led_up, panel.btn[B_EDIT]) && !led_of(fm1_led_breath, panel.btn[B_OCTDN]);
+        frames(800); ui_leds();
+        lit = btn_lit(MODES[m], &dark);
+        oks &= lit == LK && dark == (ALL & ~LK) &&
+               led_of(fm1_led_breath, panel.btn[B_OCTDN]);
+        btn_up(B_OCTDN); frame();
+        open_family(FAM_SEQ); frame();                  /* NOTES: ENV COPY, LFO PASTE too; one used, the rest stay */
+        for (k = 0; k < NPAGES && cur_page()->graph != GR_ROLL; k++) {
+            open_family(FAM_SEQ); frame();
+        }
+        btn_down(B_OCTDN); frames(800); ui_leds();
+        lit = btn_lit(MODES[m], &dark);
+        okn &= (lit | (MODES[m] == LEDS_INV ? BB(SEQ) : 0u)) == (LK | BB(ENV) | BB(LFO)) &&
+               (dark & ~BB(SEQ)) == BB(HOME);
+        press(B_ENV); ui_leds();
+        okn &= !ui.shift && (btn_lit(MODES[m], &dark) & (BB(LFO) | BB(EDIT))) == (BB(LFO) | BB(EDIT));
+        btn_up(B_OCTDN); frame(); ui_leds();
+        okn &= !led_of(fm1_led_up, panel.btn[B_EDIT]) && !led_of(fm1_led_breath, panel.btn[B_OCTDN]);
+        for (i = 0; i < NELEM(H); i++) {                /* each held button's menu */
+            ui_power_on();
+            settings_leds = MODES[m];
+            go_title("ENV"); frame();
+            btn_down(H[i].btn); frames(800); ui_leds();
+            lit = btn_lit(MODES[m], &dark);
+            if (MODES[m] == LEDS_INV)                   /* (INV: OCT- is dark while it acts) */
+                lit |= H[i].can & BB(OCTDN);
+            ok = ui.layer && lit == H[i].can && (dark | (H[i].can & BB(OCTDN))) == ((ALL & ~H[i].can) | (H[i].can & BB(OCTDN)));
+            if (!ok) {
+                snprintf(what, sizeof what, "  LEDS %s, %s held: lit %x for %x, dark %x", LEDS_NAME[MODES[m]], B_NAME[H[i].btn],
+                         lit, H[i].can, dark);
+                check(what, 0);
+            }
+            okh &= ok;
+            btn_up(H[i].btn); frame();
+        }
+        shift_lock(B_GLO); frames(100); ui_leds();      /* locked: any button acts, all glow */
+        btn_lit(MODES[m], &dark);
+        okl &= ui.lock && (MODES[m] == LEDS_OFF || !(dark & ~(BB(OCTDN) | (MODES[m] == LEDS_INV ? BB(ENV) : 0u))));   /* (INV: the page's) */
+        press(B_GLO); frames(320);
+        ui.menu = 1; frame(); ui_leds();
+        btn_lit(MODES[m], &dark);
+        okm &= (dark & ~(BB(OCTDN) | BB(OCTUP) | BB(HOME))) ==
+               (ALL & ~(BB(HOME) | BB(PLAY) | BB(OCTDN) | BB(OCTUP)));
+        ui.menu = 0;
+        ui.confirm = CF_CLEAR_SEQ; ui_leds();
+        btn_lit(MODES[m], &dark);
+        okm &= (dark & ~BB(OCTDN)) == (ALL & ~(BB(PLAY) | BB(OCTDN) | BB(OCTUP)));
+        ui.confirm = 0;
+    }
+    settings_leds = LEDS_DIM;
+    led_pos_init();
+    bad += check("Skipp LEDs: nothing held: the buttons that look dim a level over the glow (DIM HI)", oki);
+    bad += check("  OCT- held past a tap: its map's buttons brighter, the others dark, every LEDS mode", oks);
+    bad += check("  ..on NOTES: ENV and LFO too, still after a copy; let go: the glow again", okn);
+    bad += check("  FX GLO SEL EDIT SEQ ARP OCT+ held: the buttons that act there, no other", okh);
+    bad += check("  a locked layer: every button (each acts)", okl);
+    bad += check("  the menu: HOME and PLAY; a dialog: OCT-, OCT+, PLAY", okm);
+    ui_power_on();
     return bad;
 }
 
@@ -10793,6 +10923,7 @@ int main(void)
     bad += test_seq_quant();
     bad += test_idle_glow();
     bad += test_breath();
+    bad += test_btn_can();
     bad += test_step_leds();
     bad += test_scale_leds();
     bad += test_screen_off();
