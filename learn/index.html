@@ -1205,7 +1205,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="sampling/record">
       <h3>Record</h3>
-      <p>Play the sound on the phone and tap <kbd>REC</kbd>. Tap <kbd>REC</kbd> again to stop. READY TO SAMPLE means the unit hears the USB connection; WAITING FOR USB means it doesn't.</p>
+      <p>Play the sound on the phone and tap <kbd>REC</kbd>. Tap <kbd>REC</kbd> again to stop. READY TO SAMPLE means the unit hears the USB connection. NO SOUND ON USB YET means nothing is arriving: play the sound, and check that the phone's output is the FM-1.</p>
     </li>
     <li class="step" id="sampling/trim">
       <h3>Trim</h3>
@@ -1213,7 +1213,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="sampling/save">
       <h3>Keep it</h3>
-      <p><kbd>SAVE</kbd> writes it to the bank, and the track plays it: SAMPLE SAVED. Over a bank that's in use it asks for <kbd>SAVE</kbd> again. <kbd>HOME</kbd> leaves without keeping anything.</p>
+      <p><kbd>SAVE</kbd> writes it to the bank, and the track plays it: SAMPLE SAVED. Over a bank that's in use it asks for <kbd>SAVE</kbd> again. <kbd>HOME</kbd> asks first, NOT SAVED!, and <kbd>HOME</kbd> again leaves without it.</p>
       <p>A bank stays on the unit with nothing plugged in. To trim it again later, hold <kbd>OCT−</kbd> and tap <kbd>EDIT</kbd>. To clear one, open the recorder, hold <kbd>OCT−</kbd> and tap <kbd>OCT+</kbd>.</p>
     </li>
     <li class="step" id="sampling/tone">
@@ -1574,12 +1574,21 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="song/switch">
       <h3>Go back to one</h3>
-      <p>Hold <kbd>OCT+</kbd> and tap a key that has a letter. <kbd>F3</kbd>: T1 A AT LOOP END. A is outlined until the loop comes round, then it plays. <kbd>ALGORITHM</kbd> picks another track, with variations of its own.</p>
+      <p>Hold <kbd>OCT+</kbd> and tap a key that has a letter. <kbd>F3</kbd>: T1 A AT LOOP END. A is outlined until the loop comes round, then it plays. <kbd>KNOB 1</kbd> steps through them too. <kbd>ALGORITHM</kbd> picks another track, with variations of its own.</p>
     </li>
     <li class="step" id="song/order">
-      <h3>Play them in order</h3>
-      <p>Hold <kbd>OCT+</kbd> and tap several letters, one after another, without letting go: here <kbd>F3</kbd>, <kbd>G3</kbd>, <kbd>F3</kbd>, <kbd>A3</kbd>. The PLAY ORDER row shows A B A C. Each plays once through, then the next, round and round. An order holds up to eight, and the same letter can come twice.</p>
-      <p><kbd>KNOB 3</kbd> to the left takes the last one off. Holding <kbd>OCT+</kbd> again and tapping one letter ends the order and plays that variation. A <a href="#projects">project</a> keeps each track's order.</p>
+      <h3>Write a play order</h3>
+      <p>Hold <kbd>OCT+</kbd> and tap <kbd>EDIT</kbd>: WRITING THE ORDER. Now each white key goes into the PLAY ORDER row: here <kbd>F3</kbd>, <kbd>G3</kbd>, <kbd>F3</kbd>, <kbd>A3</kbd> make A B A C. Each plays once through, then the next, round and round. An order has up to eight places, and the same letter can come twice. Tap <kbd>EDIT</kbd> again, or let <kbd>OCT+</kbd> go, when it's done.</p>
+      <p>Outside this mode a white key jumps to its variation, and the order carries on from there. To end an order, write a new one with a single letter: that variation then loops. A <a href="#perform/scenes">scene</a> ends it too. A <a href="#projects">project</a> keeps each track's order.</p>
+    </li>
+    <li class="step" id="song/places">
+      <h3>Mute a place</h3>
+      <p>With <kbd>OCT+</kbd> held, the first eight black keys are the places of the order, <kbd>F♯3</kbd> the first. Tap one, here <kbd>A♯3</kbd>: PLACE 3 MUTED. The track is silent for that turn and the next place still comes in on time. Tap it again to bring it back. Hold a black key and its place is taken out of the order; the variation itself stays.</p>
+    </li>
+    <li class="step" id="song/knobs">
+      <h3>The four knobs</h3>
+      <p>While <kbd>OCT+</kbd> is held, <kbd>KNOB 1</kbd>, PLAYING, goes to the next or last variation. <kbd>KNOB 2</kbd>, NEXT, sets what comes after the one playing: a letter, RANDOM for a surprise, or -- to take that place out. With no order yet, the first turn starts one. The white frame shows the place it sets.</p>
+      <p><kbd>KNOB 3</kbd>, MOVE, swaps the variation with the place beside it, to tidy the sixteen. <kbd>KNOB 4</kbd> is LAUNCH, <a href="#song/launch">when a change comes in</a>. No knob deletes a variation.</p>
     </li>
     <li class="step" id="song/page">
       <h3>The page</h3>
@@ -1835,13 +1844,12 @@ footer p { max-width: 1240px; margin: 6px auto; }
         (<a href="#web-editor/settings">chapter 20</a>).</p>
     </li>
     <li class="step" id="settings/theme">
-      <h3>Twelve themes</h3>
+      <h3>Eight themes</h3>
       <p>DISPLAY's first row is THEME; turn any knob. After SKIPP come HI-CON (high contrast) and PAPER (light, for the sun), then
-        SAPPHIRE, REEF, PIRATE, KELP, DUSK, HORIZON, ATARDECER, SUNSET and CALM. The whole screen changes at once, and the web editor follows. Colors of your own, set
+        REEF, KELP, DUSK, SUNSET and CALM. The whole screen changes at once, and the web editor follows. Colors of your own, set
         in the web editor, add CUSTOM at the end.</p>
-      <p>These nine are adapted from palettes on Lospec: Sand + Sapphire by Ruminino, Coral Reef by Xandre, Ye Olde Pirate Modde by
-        Levellass (submitted by P-Tux7), seaflower15 by un_deady, Pirate's Adventure by Siegraas, Sunset horizon by pp nn, Atardecer by
-        sebastian rodriguez, Sunset 8 by SamRI and Calm Sunset by Paulina Riva.</p>
+      <p>These five are adapted from palettes on Lospec: Coral Reef by Xandre, seaflower15 by un_deady, Pirate's Adventure by
+        Siegraas, Sunset 8 by SamRI and Calm Sunset by Paulina Riva.</p>
     </li>
     <li class="step" id="settings/every-screen">
       <h3>Every screen</h3>
@@ -2170,7 +2178,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <tr data-ctrl="SEQ"><th scope="row"><kbd>SEQ</kbd></th><td>Tap: NOTES, FEEL, PATTERN, AUTOMATION, VARIATIONS. Hold: SEQ TOOLS.</td><td class="in"></td></tr>
       <tr data-ctrl="PLAY"><th scope="row"><kbd>PLAY</kbd></th><td>Start and stop; green while playing. With <kbd>GLO</kbd> held: from the top. </td><td class="in"></td></tr>
       <tr data-ctrl="REC"><th scope="row"><kbd>REC</kbd></th><td>Arms the selected track; on an armed track, disarms every track. OCT− + REC: the REC layer.</td><td class="in"></td></tr>
-      <tr data-ctrl="OCT-"><th scope="row"><kbd>OCT−</kbd> <kbd>OCT+</kbd></th><td>Tap: the octave, when you let go; both together reset it. In dialogs: back, and do it. Hold OCT−: the extra functions, with a map. Hold OCT+: the variations and their play order. OCT− + ENV / LFO on NOTES and FEEL: copy and paste the selection. OCT− + REC / EDIT on HOME, a SAMPLE track, stopped: the recorder, and trim.</td><td class="in"></td></tr>
+      <tr data-ctrl="OCT-"><th scope="row"><kbd>OCT−</kbd> <kbd>OCT+</kbd></th><td>Tap: the octave, when you let go; both together reset it. In dialogs: back, and do it. Hold OCT−: the extra functions, with a map. Hold OCT+: the variations; with it, EDIT tapped writes the play order and the black keys mute its places. OCT− + ENV / LFO on NOTES and FEEL: copy and paste the selection. OCT− + REC / EDIT on HOME, a SAMPLE track, stopped: the recorder, and trim.</td><td class="in"></td></tr>
       <tr data-ctrl="KEYS"><th scope="row">The keys</th><td>F3–G5: notes. On NOTES with REC off, a key picks its note in the selection; on a drum grid the white keys are steps 1–16 and the black keys pick the row.</td><td class="in"></td></tr>
     </tbody>
   </table>
