@@ -146,5 +146,16 @@ const chapters = {
     d.hold("OCTDN"); d.wait(900); d.turn("K2", -3); d.wait(200); d.shot("steps/skipp-size");
     d.free("OCTDN"); d.turn("K2", 1); settle(d); d.shot("steps/skipp-fine"); d.turn("PRESETS", -4); d.wait(200); d.hold("OCTDN"); d.wait(500); d.turn("PRESETS", 15); d.tap("ENV"); d.wait(100); d.shot("steps/clear");
   },
+  async chords() {
+    const d = await unit();
+    d.turn("ALGO", 1); d.tap("SEQ"); d.wait(300);
+    d.tap("REC"); d.key("A3", 200); d.tap("REC"); d.turn("PRESETS", -1); settle(d);
+    for (const n of ["C4", "E4", "G4"]) { d.hold("OCTDN"); d.key(n); d.wait(100); if (n === "G4") d.shot("steps/chord-key"); d.free("OCTDN"); d.wait(200); }
+    d.turn("K3", 3); settle(d);
+    d.hold("OCTDN"); d.turn("K2", -3); d.turn("K3", -3); d.free("OCTDN"); settle(d);
+    d.key("E4"); d.turn("K2", 2); d.turn("K3", 4); d.wait(200); d.shot("steps/chord-note"); settle(d);
+    d.turn("SELECT", 2); d.turn("PRESETS", 5); settle(d); d.shot("variation/skipp-direction");
+    d.tap("LFO"); d.turn("SELECT", 2); settle(d); d.turn("K1", 7); d.turn("K2", 1); d.turn("K3", 40); d.turn("K4", 8); d.wait(300); d.shot("variation/skipp-mod-dir");
+  },
 };
 for (const [name, run] of Object.entries(chapters)) if (!only || only === name) await run();
