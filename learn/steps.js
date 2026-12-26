@@ -21,6 +21,7 @@ const LEARN = {"chapters": {"first-beat":{"dur":146.5,"poster":true},"find-your-
   "sampling/trim": {"ctrl":{"KNOB3":"turn","KNOB4":"turn","PLAY":"press"}},
   "sampling/save": {"ctrl":{"SAVE":"press"}},
   "sampling/tone": {"ctrl":{"EDIT":"press","SELECT":"turn","KNOB2":"turn","KNOB4":"turn"}},
+  "sampling/env": {"ctrl":{"ENV":"press","KNOB1":"turn","KNOB2":"turn","KNOB3":"turn","KNOB4":"turn"}},
   "sampling/drive": {"ctrl":{"HOME":"hold","ALGORITHM":"turn","PRESETS":"turn","OCT+":"press"}},
   "sampling/files": {"ctrl":{"OCT-":"hold","REC":"press","PRESETS":"turn","PLAY":"press"}},
   "sampling/loaded": {"ctrl":{"KNOB3":"turn","KNOB4":"turn","SAVE":"press"}},

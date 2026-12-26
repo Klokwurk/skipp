@@ -122,6 +122,7 @@ const chapters = {
     d.tap("SAVE"); d.wait(600); d.shot("sampling/save");
     settle(d); d.tap("EDIT"); d.turn("SELECT", 1); settle(d);
     d.turn("K2", 24); d.turn("K4", -16); settle(d); d.shot("sampling/tone");
+    d.tap("ENV"); d.turn("K2", -12); d.turn("K3", -127); settle(d); d.shot("sampling/env");
     d.tap("HOME"); d.hold("HOME"); d.wait(800); d.free("HOME"); d.wait(300);
     d.turn("ALGO", 2); d.wait(200); d.turn("PRESETS", 1); d.wait(300);
     const img = fs.readFileSync(imgPath);

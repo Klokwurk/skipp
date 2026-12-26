@@ -1209,7 +1209,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="sampling/trim">
       <h3>Trim</h3>
-      <p><kbd>KNOB 3</kbd> moves the start and <kbd>KNOB 4</kbd> the end. <kbd>PLAY</kbd> plays what's between them. <kbd>KNOB 2</kbd> cuts it into 16 pads instead, one on each white key. <kbd>REC</kbd> records again, over this take.</p>
+      <p><kbd>KNOB 3</kbd> moves the start and <kbd>KNOB 4</kbd> the end. Both land where the wave crosses zero, so the cuts don't click. <kbd>PLAY</kbd> plays what's between them. <kbd>KNOB 2</kbd> cuts it into 16 pads instead, one on each white key. <kbd>REC</kbd> records again, over this take.</p>
       <p><b>Press <kbd>SAVE</kbd> when you are done trimming, or the take isn't kept.</b></p>
     </li>
     <li class="step" id="sampling/save">
@@ -1220,6 +1220,10 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="sampling/tone">
       <h3>Start and end, live</h3>
       <p>Tap <kbd>EDIT</kbd> and turn <kbd>SELECT</kbd> to TONE. <kbd>KNOB 2</kbd>, START, and <kbd>KNOB 4</kbd>, END, choose which part of the recording this track plays, while the pattern runs. The recording itself isn't cut, so two tracks can play different parts of one bank. A step can have its own: hold it and turn the knob. The built-in sounds don't have these two.</p>
+    </li>
+    <li class="step" id="sampling/env">
+      <h3>Shape it</h3>
+      <p>Tap <kbd>ENV</kbd>. On a SAMPLE track the graph shows the sound's own wave, dim, and over it, bright, what the envelope lets through. <kbd>KNOB 1</kbd> is ATTACK, <kbd>KNOB 2</kbd> DECAY, <kbd>KNOB 3</kbd> SUSTAIN and <kbd>KNOB 4</kbd> RELEASE: a short DECAY with SUSTAIN at 0 turns a long recording into a pluck.</p>
     </li>
     <li class="step" id="sampling/mic">
       <h3>A USB microphone</h3>
@@ -1882,7 +1886,9 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <h3>LEDs</h3>
       <p>In the MENU, LARGE back to OFF and <kbd>PRESETS</kbd> on to LEDS, how the buttons and keys glow: DIM HI, the default, lights
         what's active and glows the rest; DIM LO glows darker; OFF has no glow; INV lights the idle ones and darkens the active ones, as
-        the stock firmware does. What can be pressed breathes in every mode. SCREEN OFF, below it, turns the screen dark
+        the stock firmware does. What can be pressed breathes in every mode.
+        While you hold a button that has functions of its own, and in the menu, a dialog or the recorder, the buttons that do something
+        there light up brighter and the others go dark. SCREEN OFF, below it, turns the screen dark
         after 5 to 60 minutes untouched (30 MIN, the default, or NEVER), never while the music plays, and the next touch only wakes it.
         HINTS OFF drops the hint lines and the map OCT− held shows.</p>
     </li>
