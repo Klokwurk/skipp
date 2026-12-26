@@ -35,10 +35,11 @@ typedef struct {
     uint32_t at;                                   /* BAR / BEAT: the launch_steps (a beat's, a bar's) it comes in on */
     step_t step[NSTEP];                            /* the pattern (after the swap: the one it replaced) */
     int16_t time[5];                               /* .. its LEN DIV SWING GATE DIR */
+    fine_t fine;                                   /* .. (Skipp) its notes' own starts and lengths */
     motion_store_t motion;                         /* .. its automation and locks (place: the track's), its on bit */
 } launch_t;
 static launch_t launch_q[NTRK] __attribute__((section(".pool")));
-static motion_event_t launch_in[MOTION_MAX] __attribute__((section(".pool")));   /* (the swap's: off the ISR stack) */
+static motion_event_t launch_in[MOTION_MAX];   /* (the swap's: off the ISR stack; .bss: the pool keeps its 8 KB spare) */
 /* a mute staged for track k: 0 none, 1 unmuted, 2 muted at its launch point (mode, at). One byte a track, set by the
  * main loop (mute_switch, after mode and at), cleared by the ISR as it lands or by the main loop */
 static volatile uint8_t mute_arm[NTRK];
@@ -153,6 +154,7 @@ static __attribute__((noinline)) void launch_swap(track_t *t)
             t->step[i] = q->step[i];
             q->step[i] = s;
         }
+        fine_swap(&fine[k], &q->fine);
         for (i = 0; i < 5u; i++) {
             int16_t v = t->p[LAUNCH_TIME[i]];
             t->p[LAUNCH_TIME[i]] = q->time[i];

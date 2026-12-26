@@ -815,7 +815,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
-       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_SAMPLE_ENV, S_SAMPLE_ENV_PART, S_CHORD_KEY, S_CHORD_MAP, S_MOD_DIR, S_PATTERN_PING2, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_SAMPLE_ENV, S_SAMPLE_ENV_PART, S_CHORD_KEY, S_CHORD_MAP, S_NOTE_FINE, S_MOD_DIR, S_PATTERN_PING2, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -849,7 +849,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "sample_env", "sample_env_part", "chord_key", "chord_map", "mod_dir", "pattern_ping2", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "sample_env", "sample_env_part", "chord_key", "chord_map", "note_fine", "mod_dir", "pattern_ping2", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1300,6 +1300,7 @@ static void setup(int s)
         song.octave = 0;
         TSEL->p[P_VOICE] = V_POLY;
         track_defaults_steps(TSEL);
+        fine[1].n = 0;
         TSEL->step[4] = (step_t){.note = {57, 60, 64}, .n = 3, .time = ST_NOTE, .vel = 100};
         go_page(GR_ROLL);
         ui.cursor = 4;
@@ -1307,6 +1308,18 @@ static void setup(int s)
             ui.shift = 1;
         else
             chord_note(67);
+        break;
+    case S_NOTE_FINE:                               /* (Skipp) E4 of a chord picked: later, longer than the others */
+        sel_set(1);
+        song.octave = 0;
+        TSEL->p[P_VOICE] = V_POLY;
+        track_defaults_steps(TSEL);
+        TSEL->step[4] = (step_t){.note = {57, 60, 64}, .n = 3, .time = ST_NOTE, .vel = 100};
+        fine[1] = (fine_t){2, {{4, 60, 12, 0}, {4, 64, -16, 60}}};
+        go_page(GR_ROLL);
+        ui.cursor = 4;
+        nsel.picked = 1;
+        nsel.vp[4] = 2;
         break;
     case S_MOD_DIR:                                 /* (Skipp) an LFO on DIR, up to RVRS */
         TSEL->p[P_M1SRC] = MS_LFO; TSEL->p[P_M1DST] = MD_DIR; TSEL->p[P_M1AMT] = 8;

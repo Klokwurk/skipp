@@ -44,6 +44,7 @@ static void tl_undo_take(track_t *t, const char *name)
     undo.user = t->user;
     memcpy(undo.p, t->p, sizeof undo.p);
     memcpy(undo.step, t->step, sizeof undo.step);
+    undo.fine = fine[i];
     memcpy(undo.fm6, fm6_patch[i], FP_SIZE);
     undo.fm6_slot = fm6_slot[i];
     undo.pid = trk_pid[i];
@@ -65,6 +66,7 @@ static int tl_put_back(track_t *t)
     tl_undo_take(t, "PUT BACK");
     s = undo_find(upin.pin);                            /* (it may have moved on in the ring) */
     memcpy(t->step, undo_ring[s].step, sizeof t->step);
+    fine[trk_index(t)] = undo_ring[s].fine;
     if (motion_replace_track(t, &undo_ring[s].motion_backup))
         motion_full = 1;
     return 1;
@@ -98,6 +100,7 @@ static void tl_order(track_t *t, uint32_t len, const uint8_t *src)
         t->step[j] = undo.step[src[j]];
         to[src[j]] = (uint8_t)j;
     }
+    fine_steps(t, 0, len, to);
     f = motion_guard();
     for (j = 0; j < motion.count; j++) {
         motion_event_t *e = &motion.event[j];
@@ -117,6 +120,7 @@ static __attribute__((noinline)) void tl_reverse_notes(track_t *t, uint32_t len)
     step_t w[NSTEP], r[NSTEP];
     uint8_t to[NSTEP];
     uint64_t own = 0;
+    fine_t fn = fine[trk_index(t)];                     /* (Skipp) .. their own starts and lengths along */
     uint32_t i, j, k, e, n, x, y, had, f, tk = trk_index(t);
     ed_open(w, t, len);
     for (j = 0; j < len; j++) {
@@ -142,6 +146,7 @@ static __attribute__((noinline)) void tl_reverse_notes(track_t *t, uint32_t len)
                 ed_vals(&r[n], &w[i]);
             for (j = n + 1u; j <= len - 1u - i && ed_add(&r[j], w[i].note[k], 1); j++)
                 ;
+            fine_move(&fn, i, w[i].note[k], n, w[i].note[k]);
             if (!((own >> i) & 1u)) {
                 own |= (uint64_t)1 << i;
                 to[i] = (uint8_t)n;
@@ -172,6 +177,7 @@ static __attribute__((noinline)) void tl_reverse_notes(track_t *t, uint32_t len)
     motion.count = (uint8_t)n;
     motion_unguard(f);
     ed_close(t, r, len, 0);
+    fine_put(t, &fn);
 }
 
 /* REVERSE: the mirror order; a note's ties (after it) would come before it, so the note goes first again. (2.0) With a
@@ -369,6 +375,7 @@ static int tl_chord_to(track_t *t, uint32_t len, uint32_t i, const uint8_t *q)
 {
     step_t *s = &t->step[i];
     uint8_t p[4], at[4];
+    fine_t fn;
     uint32_t m = ((1u << s->n) - 1u) & ~step_ties(s), pass, alive, mv, j, k, y;
     int32_t x;
     for (k = 0; k < s->n; k++) {
@@ -400,6 +407,11 @@ static int tl_chord_to(track_t *t, uint32_t len, uint32_t i, const uint8_t *q)
                     u->note[at[k]] = q[k];
             }
         }
+    fn = fine[trk_index(t)];                            /* (Skipp) their own starts and lengths along */
+    for (k = 0; k < s->n; k++)
+        if ((m >> k) & 1u)
+            fine_move(&fn, i, p[k], i, q[k]);
+    fine_put(t, &fn);
     return 1;
 }
 
@@ -503,6 +515,7 @@ static void tl_cook_notes(track_t *t, uint32_t len, uint32_t g)
  * as it opened are its own copy (eu_from; the undo copy is the next load's, a MIDI Program Change or the editor's on
  * another track meanwhile), and it stays on the track it opened on */
 static struct { uint8_t on, hits, steps, rot, trk; } eu;
+static int tl_eu_on(void) { return eu.on != 0; }          /* (EUCLID open: ui_input.c, fine.c fine_tidy) */
 static step_t eu_from[NSTEP] __attribute__((section(".pool")));   /* the steps as EUCLID opened (the pool: .bss is tight) */
 static track_t *eu_track(void) { return &trk[eu.trk % NTRK]; }
 static int eu_hit(uint32_t i)                           /* step i (0..) of the cycle repeated, turned by rot */
@@ -683,6 +696,7 @@ static __attribute__((noinline)) uint32_t tl_double(track_t *t, uint32_t len)   
     uint32_t nl = tl_nl(len), i;
     for (i = len; i < nl; i++)
         t->step[i] = t->step[i - len];
+    fine_double(t, len, nl);
     (void)tl_motion_plan(&m, t, len, nl, nl - len, len);
     (void)motion_replace_track(t, &m);
     t->p[P_SLEN] = (int16_t)nl;

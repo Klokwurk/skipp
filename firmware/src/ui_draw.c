@@ -1134,9 +1134,11 @@ static void draw_columns(void)
             uint32_t all, off = step_off(&all, 1);
             fmt_int(val, (int32_t)(off + f) + 1);
             fmt_kn(sl, -1, (int32_t)all);
-            if (t->step[f].nudge) {                   /* (Skipp) between the steps: + / - 64ths of one */
-                sl[0] = t->step[f].nudge < 0 ? '-' : '+';
-                fmt_int(sl + 1, t->step[f].nudge < 0 ? -t->step[f].nudge : t->step[f].nudge);
+            k = len_note(t, f);
+            c = k < t->step[f].n ? fine_start(t, f, t->step[f].note[k]) : t->step[f].nudge;
+            if (c) {                                  /* (Skipp) between the steps: + / - 64ths of one (the first note */
+                sl[0] = c < 0 ? '-' : '+';            /* selected: its own) */
+                fmt_int(sl + 1, c < 0 ? -c : c);
             }
         }
         if (ui.shift) {                               /* (Skipp) SHIFT: what a detent moves, KNOB 2 and 3 turn it */

@@ -1266,31 +1266,42 @@ static uint32_t step_span(const track_t *t, uint32_t i)
  * LEN_STEPS + n - 2 for n steps (2..128, its ties, into a chain's next part; (2.0.2, #58) 2..16 before); (2.0) the
  * first selected note's */
 #define LEN_STEPS 128
-static int32_t len_get(const track_t *t, uint32_t i)
+static uint32_t len_note(const track_t *t, uint32_t i)   /* .. that note's place in step i (n: none, hits only) */
 {
-    uint32_t k, n;
-    int16_t v;
+    uint32_t k;
     for (k = 0; k < t->step[i].n && (!sel_voice(i, k) || step_tied(&t->step[i], k)); k++)
         ;
+    return k;
+}
+static int32_t len_get(const track_t *t, uint32_t i)
+{
+    uint32_t k = len_note(t, i), n;
+    const fine_note_t *e = k < t->step[i].n ? fine_at(t, i, t->step[i].note[k]) : 0;
+    int16_t v;
     n = k < t->step[i].n ? note_span(t, i, k) : step_span(t, i);
     if (k < t->step[i].n && i + n == (uint32_t)t->p[P_SLEN])   /* ((2.0, #44) on into a chain's next part: all of it */
         n += chain_tail_len(trk_index(t), t->step[i].note[k]);
     if (n > 1u)
         return LEN_STEPS + (int32_t)n - 2;
+    if (e && e->end)                                /* (Skipp) its own */
+        return e->end >= 64u ? LEN_STEPS - 1 : e->end * 2;
     if (!motion_lock_get(t, i, P_SGATE, &v))
         v = motion_base_value(t, P_SGATE);
     return v;
 }
-/* (Skipp) .. the same in 64ths of a step (64 = 1 STEP), a part of its last step counted (core.h tie_frac) */
+/* (Skipp) .. the same in 64ths of a step (64 = 1 STEP), a part of its last step counted (its own, else core.h tie_frac) */
 static int32_t len64_get(const track_t *t, uint32_t i)
 {
     int32_t c = len_get(t, i);
-    uint32_t e;
+    uint32_t e, k = len_note(t, i);
+    const fine_note_t *f = k < t->step[i].n ? fine_at(t, i, t->step[i].note[k]) : 0;
     if (c < LEN_STEPS)
         return c < 1 ? 1 : (c + 1) / 2;
     c = (c - LEN_STEPS + 2) * 64;
     e = i + (uint32_t)c / 64u - 1u;
-    if (e < (uint32_t)t->p[P_SLEN] && t->step[e].time == ST_TIE && t->step[e].nudge)
+    if (f && f->end)
+        c += (int32_t)f->end - 64;
+    else if (e < (uint32_t)t->p[P_SLEN] && t->step[e].time == ST_TIE && t->step[e].nudge)
         c += (int32_t)tie_frac(&t->step[e]) - 64;
     return c;
 }
@@ -1530,6 +1541,7 @@ typedef struct {
     uint8_t fm6[FP_SIZE + 1u];   /* patch is the track's own, not a factory one */
     int16_t p[P_COUNT];
     step_t step[NSTEP];
+    fine_t fine;                 /* (Skipp) .. its notes' own starts and lengths (fine.c) */
     motion_store_t motion_backup; /* one track only, swaps with the shared event pool on undo */
     uint32_t after;              /* track_sig right after the last load */
     uint32_t t_ms;               /* time of the last load (the editor's SETs after it belong to it) */
@@ -1647,7 +1659,11 @@ static uint32_t fnv(uint32_t h, const void *p, uint32_t n)
         h = (h ^ *b++) * 16777619u;
     return h;
 }
-static uint32_t steps_sig(const track_t *t) { return fnv(2166136261u, t->step, sizeof t->step); }
+static uint32_t steps_sig(const track_t *t)
+{
+    const fine_t *f = &fine[trk_index(t)];
+    return fnv(fnv(2166136261u, t->step, sizeof t->step), f->e, f->n * sizeof f->e[0]);
+}
 static uint32_t track_sig(const track_t *t)      /* the sound (an FM6 track's patch), the steps */
 {
     uint8_t id[3] = {t->eng_req, t->preset, t->user};
@@ -1815,6 +1831,7 @@ static void load_begin(track_t *t, uint32_t what)
     undo.user = t->user;
     memcpy(undo.p, t->p, sizeof undo.p);
     memcpy(undo.step, t->step, sizeof undo.step);
+    undo.fine = fine[i];
     memcpy(undo.fm6, fm6_patch[i], FP_SIZE);
     undo.fm6_slot = fm6_slot[i];
     undo.pid = trk_pid[i];
@@ -1874,6 +1891,7 @@ static void motion_undo_take(track_t *t, uint32_t tag)
     undo.user = t->user;
     memcpy(undo.p, t->p, sizeof undo.p);
     memcpy(undo.step, t->step, sizeof undo.step);
+    undo.fine = fine[i];
     memcpy(undo.fm6, fm6_patch[i], FP_SIZE);
     undo.fm6_slot = fm6_slot[i];
     undo.pid = trk_pid[i];
@@ -1954,6 +1972,7 @@ static int undo_swap(undo_t *c)
             t->step[i] = c->step[i];
             c->step[i] = s;
         }
+        fine_swap(&fine[trk_index(t)], &c->fine);
     }
     fm1_irq_on();
     if (c->what & UNDO_SOUND) {                   /* FM6: the track's patch as it was (edited, a project's, a

@@ -14,6 +14,9 @@
  *   8..583     the 64 steps, 9 bytes each (project.c step_put9)
  *   584..631   their NUDGE (core.h nudge_pack)
  *   632..887   the motion, 64 x (step (bit 6: the id's bit 7), id (bit 7: a lock), value low, value high)
+ *              (Skipp 0.9.2) and from its end down, in the places its events leave, the notes of a chord with a START or
+ *              LENGTH of their own (bk_fine_put): 887 how many, 3 bytes each before it. 0 in every record written
+ *              before; firmware before reads past them (the notes start and end with their chord)
  * (Skiff 1.3) A record whose motion names an id from 128 on (P_COUNT passed 127: only one written with r[1] = P_COUNT,
  * a parameter added since phase 9 named) is version 2 (BK_VER2), its ids' bit 7 in bit 6 of their step byte; every
  * other one version 1 as before, which firmware before reads (it shows a version 2 as empty).
@@ -216,9 +219,50 @@ static int bk_write(uint32_t c)
     return 0;
 }
 
+/* (Skipp) the notes with a START or LENGTH of their own (core.h fine_t) in record r, in what its motion leaves of its 64
+ * places (0 in every record before, not read by the firmware that wrote those: it plays the pattern without them), from
+ * the end down: the last byte how many, then 3 bytes each: step | the note's place in its chord << 6 | start + 64 << 8 |
+ * end << 15. No room can't be (fine_room: where a motion event or an entry is added); if it is, none */
+static void bk_fine_put(uint8_t *r, const step_t *st, const fine_t *fn)
+{
+    uint32_t i, n = 0, c, w;
+    uint8_t *b = r + BK_REC - 1u;
+    if (!fine_room(r[7] & 127u, fn->n) || (r[7] & 127u) == MOTION_MAX)
+        return;
+    for (i = 0; i < fn->n; i++) {
+        const fine_note_t *e = &fn->e[i];
+        for (c = 0; c < st[e->step].n && st[e->step].note[c] != e->note; c++)
+            ;
+        if (c == st[e->step].n || c > 3u)
+            continue;
+        w = (uint32_t)e->step | c << 6 | (uint32_t)(e->start + 64) << 8 | (uint32_t)e->end << 15;
+        n++;
+        b[-(int32_t)(3u * n)] = (uint8_t)w;
+        b[1 - (int32_t)(3u * n)] = (uint8_t)(w >> 8);
+        b[2 - (int32_t)(3u * n)] = (uint8_t)(w >> 16);
+    }
+    *b = (uint8_t)n;
+}
+static void bk_fine_get(fine_t *fn, const step_t *st, const uint8_t *r)
+{
+    const uint8_t *b = r + BK_REC - 1u;
+    uint32_t i, m = r[7] & 127u, n = m < MOTION_MAX ? *b : 0u;
+    fn->n = 0;
+    if (n > FINE_N || !fine_room(m, n))
+        return;
+    for (i = 1; i <= n; i++) {
+        uint32_t w = b[-(int32_t)(3u * i)] | (uint32_t)b[1 - (int32_t)(3u * i)] << 8 | (uint32_t)b[2 - (int32_t)(3u * i)] << 16;
+        uint32_t s = w & 63u, c = (w >> 6) & 3u, end = (w >> 15) & 127u;
+        int32_t at = (int32_t)((w >> 8) & 127u) - 64;
+        if (c < st[s].n && end <= 64u && at >= -FINE_FAR)
+            fn->e[fn->n++] = (fine_note_t){(uint8_t)s, st[s].note[c], (int8_t)at, (uint8_t)end};
+    }
+}
+
 /* a pattern -> record r: steps st, LEN DIV SWING GATE DIR tv (the sound's own), the events of ms placed on track k, the
  * automation on or not: 0 for a step no format can hold (none the UI makes) */
-static int bk_pack_raw(uint8_t *r, uint32_t k, const step_t *st, const int16_t *tv, const motion_store_t *ms, int on)
+static int bk_pack_raw(uint8_t *r, uint32_t k, const step_t *st, const int16_t *tv, const motion_store_t *ms, int on,
+                       const fine_t *fn)
 {
     uint32_t i, n = 0, np = PROJ_NP, ties = 0;
     /* ((Skiff phase 9) the motion's ids as a store of PROJ_NP has them, which firmware before reads; today's when it
@@ -254,6 +298,7 @@ static int bk_pack_raw(uint8_t *r, uint32_t k, const step_t *st, const int16_t *
     r[7] = (uint8_t)(n | (on ? 128u : 0u));
     if (ties)
         r[0] = BK_VER3;                            /* ((2.0) its ids as BK_VER2's too) */
+    bk_fine_put(r, st, fn);
     return 1;
 }
 /* track t's pattern as it is (the sound's own timing, its automation and locks) -> record r */
@@ -263,7 +308,7 @@ static int bk_pack(uint8_t *r, const track_t *t)
     uint32_t i;
     for (i = 0; i < 5u; i++)
         tv[i] = motion_base_value(t, BK_TIME[i]);
-    return bk_pack_raw(r, trk_index(t), t->step, tv, &motion, motion_enabled(t));
+    return bk_pack_raw(r, trk_index(t), t->step, tv, &motion, motion_enabled(t), &fine[trk_index(t)]);
 }
 
 /* chunk c as it is now -> bk_buf (never saved: all empty): 0, 2 a flash error */
@@ -425,7 +470,7 @@ static uint32_t pool_find(const uint8_t *r)
 
 /* pattern id, read and checked, for track t: its steps, LEN DIV SWING GATE DIR (fitted to t's sound), its automation
  * and locks (t's places): 0 ok, 1 nothing there (or a record no firmware wrote) */
-static int pat_decode(const track_t *t, uint32_t id, step_t *st, int16_t *v, motion_store_t *ms)
+static int pat_decode(const track_t *t, uint32_t id, step_t *st, int16_t *v, motion_store_t *ms, fine_t *fn)
 {
     uint8_t *r = bk_buf;
     uint32_t tk = trk_index(t), i, out;
@@ -451,6 +496,7 @@ static int pat_decode(const track_t *t, uint32_t id, step_t *st, int16_t *v, mot
         ms->event[i].value = (int8_t)val;
         out |= val < -64 || val > 127;
     }
+    bk_fine_get(fn, st, r);
     if (out || !proj_motion_ids(ms, r[1]) || !motion_valid(ms))
         ms->count = 0;                             /* (motion no firmware wrote: the steps still load) */
     return 0;
@@ -740,8 +786,9 @@ static __attribute__((noinline)) void take_part(uint32_t k, uint32_t j, uint32_t
     int16_t v[5];
     int own;
     motion_store_t ms;
+    fine_t fn;
     k %= NTRK;
-    if (id == PAT_NONE || pat_decode(t, id, tmp, v, &ms))
+    if (id == PAT_NONE || pat_decode(t, id, tmp, v, &ms, &fn))
         return;                                    /* (a REST: nothing) */
     len = v[0] > 0 && v[0] < (int16_t)NSTEP ? (uint32_t)v[0] : NSTEP;
     own = trk_vmode(t) == V_POLY && v[4] == DIR_FWD && !drum_track(t);   /* (as rec_poly, the part's DIR) */
@@ -762,7 +809,7 @@ static __attribute__((noinline)) void take_part(uint32_t k, uint32_t j, uint32_t
     undo.keep = 0;
     memcpy(undo.p, t->p, sizeof undo.p);
     undo.pid = (uint8_t)(id + 1u);
-    if (!bk_pack_raw(bk_rec, k, tmp, v, &ms, (ms.on >> k) & 1u) || pat_decode(t, id, undo.step, v, &undo.motion_backup) ||
+    if (!bk_pack_raw(bk_rec, k, tmp, v, &ms, (ms.on >> k) & 1u, &fn) || pat_decode(t, id, undo.step, v, &undo.motion_backup, &undo.fine) ||
         pat_keep_rec(id, bk_rec)) {
         undo.trk = 0;                              /* (not kept: nothing to undo) */
         return;
@@ -772,6 +819,7 @@ static __attribute__((noinline)) void take_part(uint32_t k, uint32_t j, uint32_t
     if (q->armed && q->slot == j && !q->done) {    /* (playing: the copy coming in next, the same) */
         fm1_irq_off();
         memcpy(q->step, tmp, sizeof q->step);
+        q->fine = fn;
         q->motion = ms;
         fm1_irq_on();
         q_sig[k] = proj_hash(bk_rec, BK_REC);
@@ -783,8 +831,12 @@ static __attribute__((noinline)) void take_part(uint32_t k, uint32_t j, uint32_t
 static void rec_motion_of(uint8_t *r, uint32_t id)  /* pattern id's stored automation into record r (motion_lost) */
 {
     if (!pat_read(id, bk_buf)) {
+        uint32_t n = (r[7] & 127u) < MOTION_MAX ? r[BK_REC - 1u] : 0u, tail = n ? 1u + 3u * n : 0u;   /* ((Skipp) r's */
+        if (!fine_room(bk_buf[7] & 127u, n))                                                          /* own notes' starts */
+            tail = 0;                                                                                 /* stay: bk_fine_put) */
         r[7] = bk_buf[7];
-        memcpy(r + BK_MOT, bk_buf + BK_MOT, BK_REC - BK_MOT);
+        memcpy(r + BK_MOT, bk_buf + BK_MOT, (bk_buf[7] & 127u) * 4u);
+        memset(r + BK_MOT + (bk_buf[7] & 127u) * 4u, 0, BK_REC - BK_MOT - (bk_buf[7] & 127u) * 4u - tail);
     }
     bk_bufc = 0;
 }
@@ -871,13 +923,15 @@ static int pat_load(track_t *t, uint32_t id)
 {
     static step_t st[NSTEP];
     static motion_store_t ms;
+    fine_t fn;
     uint32_t k = trk_index(t), i, full;
     int16_t v[5];
-    if (pat_decode(t, id, st, v, &ms))
+    if (pat_decode(t, id, st, v, &ms, &fn))
         return 1;
     motion_restore(t);
     fm1_irq_off();                                 /* the audio ISR must not see half a pattern */
     memcpy(t->step, st, sizeof st);
+    fine[k] = fn;
     for (i = 0; i < 5u; i++)
         t->p[BK_TIME[i]] = v[i];
     fm1_irq_on();
@@ -1212,7 +1266,7 @@ static void bank_poll_trk(uint32_t k)
     if (q->done == 2u && transport_busy())
         return;
     if (!q->same && (trk_pid[k] || !q_empty(q)) &&     /* ((2.0.3, #71) the same pattern: nothing went out) */
-        bk_pack_raw(bk_rec, k, q->step, q->time, &q->motion, (q->motion.on >> k) & 1u)) {
+        bk_pack_raw(bk_rec, k, q->step, q->time, &q->motion, (q->motion.on >> k) & 1u, &q->fine)) {
         id = trk_pid[k] ? trk_pid[k] - 1u : pool_alloc();   /* (a new pattern went out: the first free id) */
         if (trk_pid[k] && ((motion_lost >> k) & 1u))
             rec_motion_of(bk_rec, id);
@@ -1292,8 +1346,9 @@ static int stage_entry(uint32_t k, uint32_t e, uint32_t m, uint32_t adv, uint32_
         for (i = 0; i < 5u; i++)                   /* ((2.0.2) GATE the default, as ent_go's) */
             q->time[i] = BK_TIME[i] == P_SGATE ? TP[P_SGATE].def : motion_base_value(t, BK_TIME[i]);
         memset(&q->motion, 0, sizeof q->motion);
+        q->fine.n = 0;
         id = PAT_NONE;
-    } else if (id == PAT_NONE || pat_decode(t, id, q->step, q->time, &q->motion))
+    } else if (id == PAT_NONE || pat_decode(t, id, q->step, q->time, &q->motion, &q->fine))
         return 1;
     same = id != PAT_NONE && id == trk_pat(k);     /* ((2.0.3, #71) the pattern the track is on: it goes on as the
                                                     * track has it, edits made before or after this copy (launch_swap) */
@@ -1302,7 +1357,7 @@ static int stage_entry(uint32_t k, uint32_t e, uint32_t m, uint32_t adv, uint32_
         full = 1;
     }
     q_sig[k] = 0;                                  /* (the track's sig once it is in: as trk_keep packs it then) */
-    if (bk_pack_raw(bk_rec, k, q->step, q->time, &q->motion, (q->motion.on >> k) & 1u)) {
+    if (bk_pack_raw(bk_rec, k, q->step, q->time, &q->motion, (q->motion.on >> k) & 1u, &q->fine)) {
         if (full)
             rec_motion_of(bk_rec, id);
         q_sig[k] = proj_hash(bk_rec, BK_REC);
@@ -2357,7 +2412,7 @@ static int proj_migrate(int allowed)
                 continue;                          /* (empty, or its steps cleared when it loads: no pattern) */
             for (i = 0; i < 5u; i++)
                 tv[i] = p->t[k].p[BK_TIME[i]];
-            if (!bk_pack_raw(bk_rec, k, p->t[k].step, tv, &p->motion, (p->motion.on >> k) & 1u))
+            if (!bk_pack_raw(bk_rec, k, p->t[k].step, tv, &p->motion, (p->motion.on >> k) & 1u, &FINE_NONE))
                 break;
             if ((id = pool_find(bk_rec)) == NPAT && ((id = pool_alloc()) == NPAT || pat_keep_now(id, bk_rec)))
                 break;                             /* (the pool full) */

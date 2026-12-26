@@ -835,6 +835,7 @@ static int ed_mark(const track_t *t, const step_t *w, uint32_t len, uint8_t *mv,
 static void sel_pitch(track_t *t, int32_t d)
 {
     step_t w[NSTEP];
+    fine_t fn;
     uint8_t mv[NSTEP];
     uint32_t len = (uint32_t)t->p[P_SLEN], j, k, x;
     int32_t q;
@@ -864,11 +865,17 @@ static void sel_pitch(track_t *t, int32_t d)
         if (c)
             (void)chain_tails(trk_index(t), 0, c, o, q, n);
     }
+    fn = fine[trk_index(t)];
     for (j = 0; j < len; j++)
         for (k = 0; k < w[j].n; k++)
-            if ((mv[j] >> k) & 1u)
-                last_note = w[j].note[k] = (uint8_t)scale_step(t, w[j].note[k], d);
+            if ((mv[j] >> k) & 1u) {
+                last_note = (uint8_t)scale_step(t, w[j].note[k], d);
+                if (!step_tied(&w[j], k))
+                    fine_move(&fn, j, w[j].note[k], j, last_note);   /* (Skipp: its own start and length along) */
+                w[j].note[k] = last_note;
+            }
     ed_close(t, w, len, 0);
+    fine_put(t, &fn);
     run_done(t);
 }
 
@@ -876,6 +883,7 @@ static void sel_pitch(track_t *t, int32_t d)
 static void steps_rotate(track_t *t, uint32_t x0, uint32_t x1, int32_t u)
 {
     step_t keep;
+    uint8_t to[NSTEP];
     uint32_t j, k = trk_index(t), f;
     if (u > 0) {
         keep = t->step[x1];
@@ -888,6 +896,9 @@ static void steps_rotate(track_t *t, uint32_t x0, uint32_t x1, int32_t u)
             t->step[j] = t->step[j + 1u];
         t->step[x1] = keep;
     }
+    for (j = x0; j <= x1; j++)
+        to[j - x0] = (uint8_t)(u > 0 ? (j == x1 ? x0 : j + 1u) : (j == x0 ? x1 : j - 1u));
+    fine_steps(t, x0, x1 + 1u, to);
     f = motion_guard();
     for (j = 0; j < motion.count; j++) {
         motion_event_t *e = &motion.event[j];
@@ -944,19 +955,20 @@ static uint32_t frac_at(const track_t *t, const step_t *w, uint32_t len, uint32_
  * there (notes going on there: the moved ones go with them; 4 a step, no pitch twice); a step where another note
  * starts stops whole steps. Picked notes of chords: each into the chord there or onto a step where none starts (its
  * values from where it came). Anything in the way: nothing moves, said. The selection and its picks go along */
-static void sel_start(track_t *t, int32_t d64)
+static int sel_start_steps(track_t *t, int32_t d64)     /* (1: they moved) */
 {
     step_t w[NSTEP];
     uint8_t mv[NSTEP], nvp[NSTEP], ps[4], fr[NSTEP];
     int8_t by[NSTEP], nud[NSTEP];                       /* step i's notes: how many steps, the NUDGE there */
     uint64_t moved = 0;
     uint32_t len = (uint32_t)t->p[P_SLEN], hi = sel_hi() < len ? sel_hi() : len - 1u, b0 = NSTEP, b1 = 0, i, j, k, np,
-             fine = (d64 & 63) != 0, whole = fine || (uint32_t)sel_whole(t), clean = 1, some = 0, same = 1, seen = 0, cu,
+             part = (d64 & 63) != 0, whole = part || (uint32_t)sel_whole(t), clean = 1, some = 0, same = 1, seen = 0, cu,
              a1;
     int32_t u = d64 > 0 ? 1 : -1, one = 0;
+    fine_t fn = fine[trk_index(t)];                     /* (Skipp) the notes' own starts and lengths go along */
     ed_open(w, t, len);
     if (!ed_mark(t, w, len, mv, (int)whole))
-        return;
+        return 0;
     for (j = 0; j < len; j++) {
         by[j] = nud[j] = 0;
         if (j >= sel_lo() && j <= hi && sel_step(t, j)) {
@@ -979,7 +991,7 @@ static void sel_start(track_t *t, int32_t d64)
             if (sel_step(t, i))
                 t->step[i].nudge = nud[i];
         run_done(t);
-        return;
+        return 1;
     }
     for (j = b0; j <= b1; j++)                          /* (on its steps nothing but its notes; hits on its own) */
         clean &= mv[j] == (1u << w[j].n) - 1u && (!w[j].hit || sel_step(t, j));
@@ -987,7 +999,7 @@ static void sel_start(track_t *t, int32_t d64)
     j = u > 0 ? b1 + 1u : b0 - 1u;                    /* (b0 0, earlier: j wraps past LEN) */
     if (whole && clean && same && one == u && j < len && step_empty(&t->step[j])) {
         run_undo(t, SN_MOVE);
-        for (i = b0; fine && i <= b1; i++)
+        for (i = b0; part && i <= b1; i++)
             if (sel_step(t, i))
                 t->step[i].nudge = nud[i];
         steps_rotate(t, u > 0 ? b0 : j, u > 0 ? j : b1, u);
@@ -1013,7 +1025,7 @@ static void sel_start(track_t *t, int32_t d64)
             had = d < len ? (uint32_t)step_starts(&w[d]) : 0u;
             if (d >= len || (whole && had) || (from.hit && (!whole || w[d].n))) {   /* (another note starts there; hits */
                 sel_taken(d);                                                      /* move whole, onto nothing) */
-                return;
+                return 0;
             }
             for (k = 0; k < np; k++) {
                 uint32_t n = ed_lift(w, len, i, ps[k]), f;
@@ -1021,8 +1033,9 @@ static void sel_start(track_t *t, int32_t d64)
                     w[i].hit = w[i].acc = 0;
                 if ((f = ed_place(w, len, d, ps[k], n)) != 0u) {
                     sel_taken(f - 1u);
-                    return;
+                    return 0;
                 }
+                fine_move(&fn, i, ps[k], d, ps[k]);
                 if (nsel.picked && sel_voice(i, (uint32_t)note_at(&t->step[i], ps[k])))
                     nvp[d] |= (uint8_t)(1u << note_at(&w[d], ps[k]));
             }
@@ -1049,6 +1062,7 @@ static void sel_start(track_t *t, int32_t d64)
             if (sel_step(t, i) && !by[i])
                 w[i].nudge = nud[i];
         ed_close(t, w, len, 0);
+        fine_put(t, &fn);
         for (i = u > 0 ? hi : b0; i >= b0 && i <= hi; i = (uint32_t)((int32_t)i - u))
             if ((moved >> i) & 1u) {
                 uint32_t d = i + (uint32_t)(int32_t)by[i], e = d + step_span(t, d) - 1u;
@@ -1068,12 +1082,77 @@ static void sel_start(track_t *t, int32_t d64)
     if (a1)
         nsel.a1 = (uint8_t)clamp((int32_t)a1 + (same || by[a1 - 1u] ? (int32_t)k : 0), 1, (int32_t)len);
     ui.bank = (uint8_t)(ui.cursor / 16u);
+    return 1;
+}
+/* (Skipp, Jason's) an entry of f for the note of pitch p at step i (fine.c): start and end; none left to say: out. 0: no
+ * room (FINE_N of them, or the pattern's record is full of automation), said */
+static int fine_set(track_t *t, fine_t *f, uint32_t i, uint32_t p, int32_t start, uint32_t end)
+{
+    fine_note_t *e = fine_in(f, i, p);
+    if (!e) {
+        if (!start && !end)
+            return 1;
+        if (f->n >= FINE_N || !fine_room(motion_count(t), f->n + 1u)) {
+            ui_message("FINE NOTES FULL");
+            return 0;
+        }
+        e = &f->e[f->n++];
+        e->step = (uint8_t)i;
+        e->note = (uint8_t)p;
+    }
+    e->start = (int8_t)clamp(start, -FINE_FAR, FINE_FAR);
+    e->end = (uint8_t)end;
+    return 1;
+}
+/* START, d 64ths: whole chords as above. (Skipp) Some notes of a chord picked: those alone, each its own start (an entry
+ * beside the steps, its step's NUDGE stays the others'); past the half of a step into the next one, as whole ones */
+static __attribute__((noinline)) void sel_start(track_t *t, int32_t d64)
+{
+    fine_t f;
+    uint8_t vp[NSTEP], note[NSTEP][4];
+    int8_t eff[NSTEP][4];
+    uint32_t i, k, lo = sel_lo(), hi = sel_hi(), a = sel_first(t), ti = trk_index(t);
+    int32_t q;
+    if (!nsel.picked || sel_whole(t) || a == NSTEP || trk_vmode(t) != V_POLY) {
+        (void)sel_start_steps(t, d64);
+        return;
+    }
+    memcpy(vp, nsel.vp, sizeof vp);
+    for (i = lo; i <= hi; i++)
+        for (k = 0; k < 4u; k++) {
+            note[i][k] = t->step[i].note[k];
+            eff[i][k] = (int8_t)fine_start(t, i, note[i][k]);
+            if (!sel_step(t, i) || k >= t->step[i].n || step_tied(&t->step[i], k))
+                vp[i] &= (uint8_t)~(1u << k);
+        }
+    for (k = 0; !((vp[a] >> k) & 1u); k++)
+        ;
+    q = (eff[a][k] + d64 + 32) >> 6;                    /* (whole steps: the first one's) */
+    if (!q)
+        run_undo(t, SN_MOVE);
+    else if (!sel_start_steps(t, q * 64))
+        return;
+    f = fine[ti];
+    for (i = lo; i <= hi; i++)
+        for (k = 0; k < 4u; k++) {
+            uint32_t d = i + (uint32_t)q;
+            fine_note_t *e;
+            if (!((vp[i] >> k) & 1u) || d >= NSTEP)
+                continue;
+            e = fine_in(&f, d, note[i][k]);
+            if (!fine_set(t, &f, d, note[i][k], clamp(eff[i][k] + d64 - q * 64, -FINE_FAR, FINE_FAR) - t->step[d].nudge,
+                          e ? e->end : 0u))
+                break;
+        }
+    fine_put(t, &f);
+    run_done(t);
 }
 
 /* the notes starting at i in mask m (bit k: note k; 0: every one) c long (ui.c len_get): n steps each, going on into
  * what is there ((2.0, #25) 4 notes a step, no pitch twice, not onto hits; before: empty steps only), a GATE of its
  * own a lock (the step's: the track's, none). Where one can't go on: that step's index + 1 back (it ends before it),
  * 0 = every one */
+#define LEN_OWN 0x100u                                   /* (in m: the step's GATE stays) */
 static uint32_t len_set(track_t *t, uint32_t i, uint32_t m, int32_t c)
 {
     step_t w[NSTEP];
@@ -1101,7 +1180,9 @@ static uint32_t len_set(track_t *t, uint32_t i, uint32_t m, int32_t c)
     ed_close(t, w, len, 0);
     for (j = i + 1u; j < len && t->step[j].time == ST_TIE; j++)
         t->step[j].nudge = 0;                                /* (Skipp: all of its last step, len64_set) */
-    if (c >= LEN_STEPS || c == motion_base_value(t, P_SGATE))
+    if (m & LEN_OWN)
+        ;                                                /* ((Skipp) some of the chord's: their own, len_own) */
+    else if (c >= LEN_STEPS || c == motion_base_value(t, P_SGATE))
         motion_delete_event(t, i, P_SGATE);
     else
         (void)motion_set_lock(t, i, P_SGATE, (int16_t)c);   /* (full: ui_notices says so) */
@@ -1124,6 +1205,44 @@ static uint32_t len64_set(track_t *t, uint32_t i, uint32_t m, int32_t l, int dow
         in = len_set(t, i, m, LEN_STEPS + (int32_t)n - 3);   /* (n 2: 100 %, 1 STEP) */
     return in;
 }
+/* (Skipp, Jason's) .. some of a chord's notes (m) l 64ths long, the others as they were: their ends in entries (fine.c),
+ * one of the others' that a TIE held (tie_frac: the TIE may hold less now) too */
+static __attribute__((noinline)) uint32_t len_own(track_t *t, uint32_t i, uint32_t m, int32_t l)
+{
+    step_t w[NSTEP];
+    uint8_t own[4] = {0};
+    uint32_t n = (uint32_t)(l + 63) / 64u, e = (uint32_t)l - 64u * (n - 1u), k, in, len = (uint32_t)t->p[P_SLEN], x;
+    fine_t f;
+    const step_t *s = &t->step[i];
+    ed_open(w, t, len);
+    for (k = 0; k < s->n && k < 4u; k++)
+        if (!((m >> k) & 1u) && !step_tied(s, k) && (x = frac_at(t, w, len, i, s->note[k])) < 64u)
+            own[k] = (uint8_t)x;
+    in = len_set(t, i, m | LEN_OWN, n > 1u ? LEN_STEPS + (int32_t)n - 2 : LEN_STEPS - 1);
+    if (in || (n > 1u && e == 64u))
+        e = 0;                                           /* (to the end of the step it reaches, as a TIE's) */
+    f = fine[trk_index(t)];
+    for (k = 0; k < s->n && k < 4u; k++) {
+        const fine_note_t *o = fine_in(&f, i, s->note[k]);
+        int32_t st = o ? o->start : 0;
+        if (step_tied(s, k) || (!((m >> k) & 1u) && (!own[k] || (o && o->end))))
+            continue;
+        if (!fine_set(t, &f, i, s->note[k], st, (m >> k) & 1u ? e : own[k]))
+            break;
+    }
+    fine_put(t, &f);
+    return in;
+}
+/* .. every note of step i together again: no ends of their own */
+static void len_common(track_t *t, uint32_t i)
+{
+    fine_t f = fine[trk_index(t)];
+    uint32_t j;
+    for (j = 0; j < f.n; j++)
+        if (f.e[j].step == i)
+            f.e[j].end = 0;
+    fine_put(t, &f);
+}
 /* LENGTH: every selected note as long as the first is turned to, 1/64 of a step .. 128 STEPS ((2.0.2, #58) past its
  * pattern's end a note goes on into a chain's next part, bank.c chain_tails, never past that part). (Skipp) A detent is
  * KNOB 3's size, onto its multiples (BAR: 1 STEP, 16, 32); steps and longer stop at 1 STEP, a note shorter stays */
@@ -1142,8 +1261,16 @@ static void sel_length(track_t *t, int32_t steps)
         return;
     run_undo(t, SN_LEN);
     for (i = sel_lo(); i <= sel_hi(); i++)              /* ((2.0) the picked notes alone: their own length) */
-        if (sel_step(t, i) && (f = len64_set(t, i, nsel.picked ? nsel.vp[i] : 0u, g, steps < 0)) != 0u && !in)
-            in = f;
+        if (sel_step(t, i)) {
+            uint32_t all = ((1u << t->step[i].n) - 1u) & ~step_ties(&t->step[i]), m = nsel.picked ? nsel.vp[i] & all : 0u;
+            if (m && m != all && trk_vmode(t) == V_POLY) {
+                f = len_own(t, i, m, g);                 /* (Skipp: some of the chord's notes) */
+            } else {
+                len_common(t, i);
+                f = len64_set(t, i, m, g, steps < 0);
+            }
+            in = in ? in : f;
+        }
     run_done(t);
     if (in)
         sel_taken(in - 1u);
@@ -1271,11 +1398,13 @@ static struct {
     uint8_t n, lane;                                  /* its steps; the lane it holds (CLIP_ALL: every lane, notes) */
     uint32_t at;                                      /* the grid's lane copy last: track, steps, lane + 1 (0: none) */
     step_t step[CLIP_N];
+    fine_t fine;                                      /* (Skipp) its notes' own starts and lengths */
 } clip __attribute__((section(".pool")));
 static void sel_copy(const track_t *t)
 {
     step_t w[NSTEP];
     uint32_t len = (uint32_t)t->p[P_SLEN], i, j, k, e, b0, n = 1, lane = CLIP_ALL;
+    const fine_note_t *fe;
     uint32_t at = song.sel | sel_lo() << 8 | sel_hi() << 16 | (ui.lane + 1u) << 24;
     char b[24];
     if (grid_on() && at != clip.at)
@@ -1298,6 +1427,7 @@ static void sel_copy(const track_t *t)
     ed_open(w, t, len);
     for (i = 0; i < CLIP_N; i++)
         step_clear(&clip.step[i]);
+    clip.fine.n = 0;
     for (i = b0; i <= sel_hi() && i < len && i - b0 < CLIP_N; i++) {
         step_t *c = &clip.step[i - b0];
         if (!sel_step(t, i) || (lane != CLIP_ALL && !((grid_lanes(t, &w[i]) >> lane) & 1u)))
@@ -1310,7 +1440,10 @@ static void sel_copy(const track_t *t)
         for (k = 0; lane == CLIP_ALL && k < w[i].n; k++) {
             if (!sel_voice(i, k) || step_tied(&w[i], k))
                 continue;
-            (void)ed_add(c, w[i].note[k], 0);
+            if (ed_add(c, w[i].note[k], 0) && (fe = fine_at(t, i, w[i].note[k])) != 0) {
+                clip.fine.e[clip.fine.n] = *fe;
+                clip.fine.e[clip.fine.n++].step = (uint8_t)(i - b0);
+            }
             for (e = ed_end(w, len, i, w[i].note[k]), j = i + 1u; j <= e && j - b0 < CLIP_N; j++)
                 (void)ed_add(&clip.step[j - b0], w[i].note[k], 1);
             n = j - b0 > n ? j - b0 : n;
@@ -1336,6 +1469,7 @@ static void sel_paste(track_t *t)
 {
     step_t w[NSTEP];
     uint32_t len = (uint32_t)t->p[P_SLEN], at = ui.cursor, n = clip.n, i, k, on = clip.lane != CLIP_ALL && grid_on();
+    fine_t fn;
     char b[24];
     clip.at = 0;                                      /* (a copy after it is the lane's again) */
     if (!n) {
@@ -1367,6 +1501,13 @@ static void sel_paste(track_t *t)
     }
     tl_undo_take(t, SN_PASTE);
     ed_close(t, w, len, 0);
+    fn = fine[trk_index(t)];
+    for (i = 0; i < clip.fine.n; i++) {
+        const fine_note_t *e = &clip.fine.e[i];
+        if (e->step < n && !fine_set(t, &fn, at + e->step, e->note, e->start, e->end))
+            break;
+    }
+    fine_put(t, &fn);
     run_done(t);
     sel_drop();
     nsel.a1 = (uint8_t)(at + n);                       /* (the steps pasted: at .. at + n - 1) */
@@ -2451,6 +2592,7 @@ static void shift_poll(uint32_t pressed, uint32_t now)
         sh_t0 = (now | 1u) & ~2u;
     (void)pressed;
 }
+static int tl_eu_on(void);                                /* (ui_tools.c) */
 static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
@@ -2823,6 +2965,8 @@ static void ui_input(void)
     } else if (ui.ml.on && oct) {                       /* ((1.3) MIDI LEARN: OCT- clears the picked CC, OCT+ done) */
         ml_oct(oct);
     }
+    if (!fr.on && !tl_eu_on())                           /* (Skipp) notes gone take their own starts and lengths along (not */
+        fine_tidy(TSEL);                              /* while a FREE TAKE or EUCLID may still put them back) */
     song.grid = (uint8_t)keys_mode();                 /* (seq.c: the keys are the grid's) */
 #if FELUCCA_SLICE
     if (notes && slice_page_on())                       /* SLICES: a key picks the slice it plays */

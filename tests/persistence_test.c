@@ -396,12 +396,16 @@ static int autosave_test(void)
     as_edit(6);
     song.g[G_BPM] = 97;
     str_cpy(proj_name, "MY TUNE", sizeof proj_name);
+    trk[0].step[9] = (step_t){.note = {60, 64}, .n = 2, .time = ST_NOTE};   /* (Skipp) one note's own start (fine.c) */
+    fine[0] = (fine_t){1, {{9, 64, 12, 20}}};
     as_run(70000u);
     memcpy(st, trk[0].step, sizeof st);
     b0 = as_erases;
     as_power_on();
+    fine[0].n = 0;
     ok = memcmp(st, trk[0].step, sizeof st) != 0 && song.g[G_BPM] != 97;
     ok &= autosave_boot(1) == 1 && !memcmp(st, trk[0].step, sizeof st) && song.g[G_BPM] == 97 && str_eq(proj_name, "MY TUNE") &&
+          fine[0].n == 1u && fine[0].e[0].step == 9u && fine[0].e[0].note == 64u && fine[0].e[0].start == 12 && fine[0].e[0].end == 20u &&
           ui.msg_t && str_eq(ui.msg, "RESTORED");
     as_run(300000u);
     bad += check("autosave: power-on restores it (steps, tempo, name; RESTORED); no write after (unchanged)",
@@ -422,9 +426,10 @@ static int autosave_test(void)
     {   /* (phase 5) the patterns are kept all the same: edit 7's track (T4 of four) its pattern's */
         static step_t st4[NSTEP];
         static motion_store_t ms4;
+        static fine_t fnx;
         int16_t v4[5];
         bad += check("  .. the patterns kept all the same (T4's new steps a pattern, written)", pool_erases == w + 1u &&
-                     bank_used(7u % NTRK, 0) && !pat_decode(&trk[7u % NTRK], ent_pat(7u % NTRK, 0), st4, v4, &ms4) &&
+                     bank_used(7u % NTRK, 0) && !pat_decode(&trk[7u % NTRK], ent_pat(7u % NTRK, 0), st4, v4, &ms4, &fnx) &&
                      !memcmp(st4, trk[7u % NTRK].step, sizeof st4));
     }
     ui_prefs &= (uint8_t)~PREF_RESTORE_OFF;
@@ -906,11 +911,12 @@ int main(void)
     {   /* (phase 5) SKF2: the steps its patterns', kept first */
         static step_t st0[NSTEP];
         static motion_store_t ms0;
+        static fine_t fnx;
         int16_t v0[5];
         bad += check("successful project save publishes new RAM (the tracks' patterns kept first)", !strcmp(ui.msg, "SAVED") &&
                       proj_import(&proj_scratch, &proj_slot[0], sizeof proj_slot[0]) && proj_scratch.g[G_BPM] == 140 &&
                       proj_ok(&proj_scratch) && proj_scratch.ent[0][0][0] == ent_pat(0, 0) + 1u &&
-                      !pat_decode(&trk[0], ent_pat(0, 0), st0, v0, &ms0) && st0[0].note[0] == 72u);
+                      !pat_decode(&trk[0], ent_pat(0, 0), st0, v0, &ms0, &fnx) && st0[0].note[0] == 72u);
     }
     before = erases;
     transport_req = 1;

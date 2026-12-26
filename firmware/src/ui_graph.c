@@ -390,6 +390,37 @@ static int pr_goes_on(step_t *st, const step_t *ns)
     st->hit = 0;
     return n != 0u;
 }
+/* (Skipp) the notes of st (step s's, some of them) in column si of the roll, one at a time: each with its own start and
+ * end (fine.c); x: the column's */
+static void pr_fine(const track_t *t, uint32_t s, uint32_t si, const step_t *st, int32_t x, int32_t xr, uint16_t c, int32_t *y)
+{
+    uint32_t v, len = (uint32_t)t->p[P_SLEN];
+    int acc = (st->flags & SF_ACCENT) != 0u;
+    for (v = 0; v < st->n && v < 4u; v++) {
+        uint32_t p = st->note[v];
+        const fine_note_t *e = fine_at(t, s, p);
+        int32_t e64 = e && e->end ? (int32_t)e->end : 64, x0 = x - 1, w = 12;
+        step_t one = *st;
+        int on;
+        one.note[0] = (uint8_t)p;
+        one.n = 1;
+        one.hit = 0;
+        one.acc = 0;
+        {   /* (on into the next step) */
+            step_t g = one;
+            on = si + 1u < len && pr_goes_on(&g, &t->step[si + 1u]);
+        }
+        if (s == si) {
+            x0 = clamp(x + 2 + fine_start(t, s, p) * PR_CW / 64, PR_X0 + 1, xr - 10);
+            w = on ? x + 11 - x0 : e64 * 9 / 64;
+        } else if (!on) {
+            if (e64 == 64 && t->step[si].time == ST_TIE)
+                e64 = (int32_t)tie_frac(&t->step[si]);
+            w = 3 + e64 * 9 / 64;
+        }
+        pr_bars(&one, x0, w < 2 ? 2 : w, c, acc, y, 1u);
+    }
+}
 static void graph_roll(const track_t *t, uint16_t c)
 {
     uint32_t i, k, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, ncol, mask = scale_mask(t), held = pr_held();
@@ -475,11 +506,18 @@ static void graph_roll(const track_t *t, uint16_t c)
                     one.note[0] = st->note[v];
                     one.n = 1;
                     one.hit = 0;
+                    if (b < NSTEP && fine_at(t, b, st->note[v])) {   /* ((Skipp) an end of its own) */
+                        one.flags = t->step[b].flags;
+                        pr_fine(t, b, si, &one, x, PR_X0 + gw, lit || (!nsel.a1 && si == ui.cursor) ? T_ACCENT : c, &y);
+                        continue;
+                    }
                     pr_bars(&one, x - 1, 12, lit || (!nsel.a1 && si == ui.cursor) ? T_ACCENT : c,
                             b < NSTEP && (t->step[b].flags & SF_ACCENT), &y, 1u);
                 }
             }
-            if (s == si) {                            /* ((Skiff) where it plays: its NUDGE, inside the grid) */
+            if (fine[trk_index(t)].n && !pk.hit && step_rflam(st) == 1u) {
+                pr_fine(t, s, si, &pk, x, PR_X0 + gw, col, &y);   /* (Skipp) */
+            } else if (s == si) {                     /* ((Skiff) where it plays: its NUDGE, inside the grid) */
                 int32_t x0 = clamp(x + 2 + st->nudge * PR_CW / 64, PR_X0 + 1, PR_X0 + gw - 10);
                 pr_bars(&pk, x0, 9, col, (st->flags & SF_ACCENT) != 0u, &y, step_ratchet(st));
                 if (si + 1u < len && pr_goes_on(&pk, &t->step[si + 1u]) && x0 + 9 < x + 11)   /* ((Skipp) started */
@@ -917,6 +955,10 @@ static uint32_t steps_hash(const track_t *t)
             16777619u;
         h = (h ^ (st->hit | (uint32_t)st->acc << 8 | (uint32_t)st->note[2] << 16 | (uint32_t)st->note[3] << 24)) * 16777619u;
         h = (h ^ (uint8_t)st->nudge) * 16777619u;   /* ((Skiff) the roll and the grid draw it) */
+    }
+    for (i = 0; i < fine[trk_index(t)].n; i++) {    /* ((Skipp) the roll draws them) */
+        const fine_note_t *e = &fine[trk_index(t)].e[i];
+        h = (h ^ (e->step | (uint32_t)e->note << 8 | (uint32_t)(uint8_t)e->start << 16 | (uint32_t)e->end << 24)) * 16777619u;
     }
     return h;
 }

@@ -60,6 +60,10 @@ An editor without the tag can't edit 1.3 firmware's sounds (its counts are off).
 below 128. The web editor (1.3) speaks it at the wire only (`widOut` / `widIn`): inside, a track parameter is scope 0
 and its whole id, as before.
 
+**Skipp 0.9.2:** DEST (the matrix's `DST`) has a 24th name, `DIR`, and `DIR` has eight (FWD RVRS PING RAND PING2 CONV
+SKIP WALK), both appended. A pattern's record (888 bytes, as before) may use the last bytes of its motion area, behind its
+events, for notes with a start or length of their own (`firmware/src/bank.c`); 0 in every record before.
+
 **Chord keys (91 parameters, 1.0):** two track parameters, `CHRD` (81) and `VOIC` (82), went in before the
 engine parameters, which moved from 81..88 to 83..90: P_COUNT 91, P_E0 83. No command changed; an editor that
 takes P_COUNT and P_E0 from `INFO` keeps working (see "The chord keys" below).

@@ -205,6 +205,12 @@ curve.
 - REC off, or armed and stopped, or playing with REC off. While a take records, the keys record as ever. OCT-'s map has it (KEYS: CHORD, in LOCK's place on that page), and with OCT- held the chord's keys are lit while playing too.
 - A full chord editor on SEL was built first and dropped before release: Jason preferred this. SEL stays SCALE.
 
+**A NOTE'S OWN START AND LENGTH** (Skipp 0.9.2, Jason's ask; `fine.c`, `ui_input.c` `sel_start`, `sel_length`): on NOTES, with some notes of a chord picked (their keys), KNOB 2 and KNOB 3 move and stretch only those, as finely as START BY and LENGTH BY say. Before, a step had one start and one length for the whole chord.
+- The step's NUDGE and GATE stay the chord's; a picked note's difference from them is an entry beside the steps. The whole chord moved with none picked: every note keeps its own difference. LENGTH with none picked makes all of them alike again.
+- PITCH, moves, copy and paste, SHIFT, REVERSE, DOUBLE, undo, variations and launches take the entries along. The START card shows the picked note's start; the notes are drawn where they start and end.
+- POLY tracks only, on steps played once (a RATCH or FLAM step plays its chord as one). 32 such notes a pattern, fewer when its automation is nearly full: FINE NOTES FULL.
+- Kept in a part of the pattern's record that was empty (`bank.c`): nothing saved before changes, and firmware before 0.9.2 plays the pattern with the notes on their chord.
+
 **PLAY DIRECTION** (`seq.c` `seq_next`): DIR, per track: (2.0) PATTERN's PRESETS (PRESETS: DIR), SEQ › PLAY knob 3 before.
 - **FWD:** 1 to LEN, as always. **REV:** LEN down to 1. **PING:** up and down, each end played once (1 2 3 4 3 2 1 2 …). **RAND:** any step each time.
 - (Skipp 0.9.2, Jason's ask) **PING2:** up and down, each end played twice (1 2 3 4 4 3 2 1), so a round trip is two whole passes. **CONV:** from the outside in (1 8 2 7 3 6 4 5). **SKIP:** every other step, then the ones between (1 3 5 7 2 4 6 8). **WALK:** a step on or back by chance, on 5 times in 8.

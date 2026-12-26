@@ -450,6 +450,14 @@ static void nudge_unpack(step_t *s, const uint8_t *b, uint32_t n)
 enum { TC_NONE, TC_FILL, TC_NFILL, TC_1_2, TC_2_2, TC_1_3, TC_2_3, TC_3_3, TC_1_4, TC_2_4, TC_3_4, TC_4_4, TC_COUNT };
 static const char *const TC_NAME[TC_COUNT] = {"--", "FILL", "!FILL", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4",
                                               "3:4", "4:4"};
+/* (Skipp, Jason's) notes of a chord with a START or LENGTH of their own (NOTES with some of a chord's notes picked): which
+ * note (its first step, its pitch), how much later it starts than its step's NUDGE says (64ths of a step), where it ends
+ * in the last step it sounds on (1 .. 64 64ths; 0: as its step's GATE and TIEs say). Beside the steps, not in them: a
+ * note without an entry, every older pattern's, plays as it always did. In a pattern's record: bank.c bk_fine_put */
+#define FINE_N 32u
+#define FINE_FAR 63                                    /* a note's start: at most this far from its step's */
+typedef struct { uint8_t step, note; int8_t start; uint8_t end; } fine_note_t;
+typedef struct { uint8_t n; fine_note_t e[FINE_N]; } fine_t;
 typedef struct {                 /* a step as formats 1..4 (projects to FUN4) stored it: no hits */
     uint8_t note[4];
     uint8_t n, time, flags, vel;

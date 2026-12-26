@@ -204,6 +204,7 @@ static int fidelity(void)
     static uint8_t r[BK_REC], r0[BK_REC];
     static step_t st[NSTEP];
     static motion_store_t ms;
+    static fine_t fnx;
     int16_t v[5];
     fresh();
     rich(1, 3);
@@ -240,7 +241,7 @@ static int fidelity(void)
     ok = !pat_read(0, r0) && keep_all() == 0 && erases_total() == e0;   /* (what was loaded, kept: the same, nothing) */
     motion_set_event(&trk[0], 2, P_REV, 9);       /* (refused: the pattern's own did not fit) */
     trk[0].step[1].vel ^= 1u;                     /* an edit: kept, the pattern's own automation with it */
-    ok &= !motion_count(&trk[0]) && keep_all() == 0 && !pat_decode(&trk[3], 0, st, v, &ms) &&
+    ok &= !motion_count(&trk[0]) && keep_all() == 0 && !pat_decode(&trk[3], 0, st, v, &ms, &fnx) &&
           st[1].vel == (a.step[1].vel ^ 1u) && ms.count == a.m.count;
     trk[0].step[1].vel ^= 1u;
     ok &= keep_all() == 0 && !pat_read(0, r) && !memcmp(r, r0, BK_REC);
@@ -327,6 +328,7 @@ static int entries(void)
     static uint8_t r[BK_REC], rb[BK_REC];
     static step_t st[NSTEP];
     static motion_store_t ms;
+    static fine_t fnx;
     int16_t v[5];
     fresh();
     simple(0, 30, 4, DIR_FWD);                    /* new steps on T1, its list empty */
@@ -342,7 +344,7 @@ static int entries(void)
     bad += check("  .. the entry it is on naming another: the first empty one (B), the track on it; A as it was", ok);
     lists.ent[0][1][0] = (uint8_t)(a + 1u);       /* B made to name a (the SONG page's PATTERN), the track still on b */
     t->step[0].note[0] = 52;                      /* an edit */
-    ok = keep_all() == 0 && !pat_decode(t, b, st, v, &ms) && st[0].note[0] == 52 && !pat_decode(t, a, st, v, &ms) &&
+    ok = keep_all() == 0 && !pat_decode(t, b, st, v, &ms, &fnx) && st[0].note[0] == 52 && !pat_decode(t, a, st, v, &ms, &fnx) &&
          st[0].note[0] == 30;
     lists.ent[0][1][0] = (uint8_t)(b + 1u);
     bad += check("  an edit kept as the pattern the track is on (b), whatever its entry names now", ok);
@@ -367,7 +369,7 @@ static int entries(void)
     song.playing = 1;
     ok &= bank_switch(0, 0) == 4 && bank_next(0) == BK_NONE;
     song.playing = 0;
-    ok &= bank_put(0, 1, 0) == 0 && trk_pat(0) == b && !pat_decode(t, b, st, v, &ms) && st[0].note[0] == 70;
+    ok &= bank_put(0, 1, 0) == 0 && trk_pat(0) == b && !pat_decode(t, b, st, v, &ms, &fnx) && st[0].note[0] == 70;
     bad += check("  the pool full: new steps get no id (PATTERNS FULL: no switch, no SAVE into an empty entry, no project "
                  "save; the track stays on them); SAVE over a named entry goes", ok);
     ok = bank_put(0, 0, 1) == 0 && !pool_used(a) && pool_alloc() == a;
@@ -439,6 +441,7 @@ static int last_track(void)
     static uint8_t r[BK_REC];
     static step_t st[NSTEP];
     static motion_store_t ms;
+    static fine_t fnx;
     int16_t v[5];
     fresh();
     simple(k, 40, 64, DIR_FWD);
@@ -454,7 +457,7 @@ static int last_track(void)
     ok = !pat_read(id, r) && (r[7] & 127u) == 1u;
     r[BK_MOT + 2u] = 200u;                            /* (its value: 200, 0) */
     r[BK_MOT + 3u] = 0u;
-    ok &= pat_keep_rec(id, r) == 0 && !pat_decode(&trk[k], id, st, v, &ms) && !ms.count && st[5].note[0] == 45u;
+    ok &= pat_keep_rec(id, r) == 0 && !pat_decode(&trk[k], id, st, v, &ms, &fnx) && !ms.count && st[5].note[0] == 45u;
     bad += check("  a record holding a value outside -64..127: its automation dropped, the steps load", ok);
     /* (Skiff phase 9) the motion's ids as a store of PROJ_NP has them (firmware before reads the record), unless the
      * motion names a parameter added since: then today's */
@@ -463,11 +466,11 @@ static int last_track(void)
     ok = motion_put(&trk[k], 3, P_E5, 20, MOTION_LOCK) == 0 && keep_all() == 0 && trk_pid[k] != 0u;
     id = trk_pid[k] - 1u;
     ok &= !pat_read(id, r) && r[1] == PROJ_NP && r[BK_MOT + 1u] == ((P_E5 - PROJ_ESHIFT) | MOTION_LOCK) &&
-          !pat_decode(&trk[k], id, st, v, &ms) && ms.count == 1u && (ms.event[0].id == P_E5 && ms.event[0].lock);
+          !pat_decode(&trk[k], id, st, v, &ms, &fnx) && ms.count == 1u && (ms.event[0].id == P_E5 && ms.event[0].lock);
     ok &= r[0] == BK_VER;
     bad += check("  (phase 9) a lock on E5: the record of 103 parameters (E5 at 100), back at today's P_E5", ok);
     ok = motion_put(&trk[k], 4, P_DTONE, -9, MOTION_LOCK) == 0 && keep_all() == 0 && trk_pid[k] == id + 1u;
-    ok &= !pat_read(id, r) && r[1] == P_COUNT && !pat_decode(&trk[k], id, st, v, &ms) && ms.count == 2u;
+    ok &= !pat_read(id, r) && r[1] == P_COUNT && !pat_decode(&trk[k], id, st, v, &ms, &fnx) && ms.count == 2u;
     for (i = n = 0; i < ms.count; i++)
         n += (ms.event[i].id == P_E5 && ms.event[i].lock) || (ms.event[i].id == P_DTONE && ms.event[i].lock);
     bad += check("  .. and one on DRIVE's TONE (phase 9's): the record of today's ids, both back", ok && n == 2u);

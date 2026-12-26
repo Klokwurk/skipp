@@ -77,6 +77,7 @@ static volatile uint8_t panic_req;       /* bit per track: release every soundin
 static volatile uint8_t midi_hint;       /* MIDI IN played track n - 1, which is not the selected one (the UI says so) */
 
 static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
+#include "fine.c"                                  /* (Skipp) notes of a chord with their own START and LENGTH */
 
 /* (Skiff 1.3, from Felucca 1.5.5's #202) MENU > MIDI > T1..T6 CHANNEL, the unit's: each track's MIDI channel, kept as
  * its distance up from the track's own (ui.c mch_io: settings bytes; 0, every older setting: channel k + 1 for track k,
@@ -1481,6 +1482,7 @@ static void seq_stop(void)
                 arp_off(&trk[i]);
     for (i = 0; i < NTRK; i++) {
         seq_release(&trk[i]);
+        fine_stop(&trk[i]);
         trk[i].rh_n = 0;                           /* a recorded note held over the stop: as far as it got */
         trk[i].rat_left = 0;
         trk[i].nud = 0;                            /* (Skiff) no NUDGE pending */
@@ -1607,6 +1609,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     if (((ord_sil >> k) & 1u) && song.playing) {
         t->rat_left = 0;
         seq_release(t);
+        fine_stop(t);
         return;
     }
     if (!(skip & SEQ_REP)) {
@@ -1661,6 +1664,8 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         gate = step_samples(t, period, f) + period / 2u;
     }
     full = full && hits == 1u && !(s->flags & SF_FLAM);
+    if (fine[k].n && !miss && !(skip & SEQ_REP))    /* (Skipp) the notes with a start or an end of their own: fine.c plays */
+        skip |= fine_step(t, f, period, gate, skip, qseq ? qtrn : FINE_NO_Q);   /* them, as notes sounding already here */
     for (i = 0; i < s->n && i < 4u; i++) {
         uint32_t x = s->note[i];
         if (qseq) {                                 /* QNT SEQ: onto the scale now; two notes snapping */
@@ -1723,8 +1728,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         if (!held && !legato)
             seq_release(t);
         for (i = 0; i < m; i++)
-            if (!(((sk | on | xs) >> i) & 1u))
+            if (!(((sk | on | xs) >> i) & 1u)) {
+                if (fine_live[k])
+                    fine_cut(t, nn[i]);             /* ((Skipp) the same pitch still sounding there: ends first) */
                 trk_note_on(t, nn[i], vv[i]);
+            }
         for (i = 0; i < t->seq_n; i++) {            /* release what is not held over (nor plays again) */
             for (j = 0; j < m && (nn[j] != t->seq_notes[i] || ((xs >> j) & 1u)); j++)
                 ;
@@ -1843,7 +1851,11 @@ static __attribute__((noinline)) void seq_fire(track_t *t, uint32_t idx, uint32_
  * NOTE step's nudge only: a TIE or a REST keeps to the grid */
 static int launch_ahead(const track_t *t, uint32_t len);
 static int32_t nudge_samples(int32_t nudge, uint32_t len) { return nudge * (int32_t)(len / 64u); }
-static int32_t step_nudge(const step_t *s) { return s->time == ST_NOTE ? s->nudge : 0; }
+static int32_t step_nudge(const track_t *t, uint32_t i)   /* ((Skipp) a chord's earliest note: fine.c) */
+{
+    const step_t *s = &t->step[i];
+    return s->time != ST_NOTE ? 0 : fine[trk_index(t)].n ? fine_first(t, i) : s->nudge;
+}
 /* (1.3, from Felucca 1.5.6's #213) the matrix's TIME on step idx: how late it plays (samples, 0: on time). A NOTE step
  * that plays something, x1; its VEL and first note are the sources' VEL and KEY (mod.c mod_time) */
 static __attribute__((noinline)) uint32_t seq_time(track_t *t, uint32_t idx, uint32_t cur)
@@ -1857,7 +1869,7 @@ static __attribute__((noinline)) uint32_t seq_time(track_t *t, uint32_t idx, uin
 static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t period, uint32_t len)
 {
     uint32_t i = t->seq_idx, cur = step_samples(t, period, i), h;
-    int32_t d = step_nudge(&t->step[i]);
+    int32_t d = step_nudge(t, i);
     if ((t->nud & NUD_DONE) && t->early_idx == i) {
         /* played early */
     } else if ((h = (d > 0 ? (uint32_t)nudge_samples(d, cur) : 0u) + seq_time(t, i, cur)) != 0u) {   /* ((1.3) and
@@ -1871,7 +1883,7 @@ static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t period, uin
     t->nud &= (uint8_t)~(NUD_EARLY | NUD_DONE);
     if (!dir_open(dir_now(t)) && !launch_ahead(t, len)) {
         uint32_t nx = seq_peek(t, len);
-        d = step_nudge(&t->step[nx]);
+        d = step_nudge(t, nx);
         if (d < 0) {
             uint32_t e = (uint32_t)-nudge_samples(d, step_samples(t, period, nx));
             t->early_idx = (uint8_t)nx;
@@ -1925,6 +1937,8 @@ static __attribute__((noinline)) void seq_on(track_t *t, uint32_t period, uint32
 static void seq_tick(track_t *t, uint32_t n)
 {
     uint32_t period, len;
+    if (fine_live[trk_index(t)])
+        fine_tick(t, n);                            /* (Skipp) the notes with a start or an end of their own */
     if (t->seq_n && !t->seq_hold) {
         if (t->seq_off > n)
             t->seq_off -= n;
