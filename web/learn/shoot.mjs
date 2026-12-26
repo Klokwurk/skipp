@@ -81,8 +81,10 @@ const chapters = {
     d.shot("song/change");
     d.hold("OCTUP"); d.wait(500); d.key("A3"); d.wait(200); d.shot("song/more"); d.free("OCTUP");
     settle(d); d.hold("OCTUP"); d.wait(500); d.key("F3"); d.wait(150); d.shot("song/switch"); d.free("OCTUP"); d.wait(2500);
-    d.hold("OCTUP"); d.wait(500); for (const n of ["F3", "G3", "F3", "A3"]) { d.key(n); d.wait(120); } d.wait(200); d.shot("song/order");
-    d.free("OCTUP"); d.wait(2500); d.hold("OCTUP"); d.wait(500); d.key("F3"); d.free("OCTUP"); d.wait(2500);
+    d.hold("OCTUP"); d.wait(500); d.tap("EDIT"); for (const n of ["F3", "G3", "F3", "A3"]) { d.key(n); d.wait(120); } d.wait(200); d.shot("song/order");
+    d.tap("EDIT"); settle(d); d.key("A#3"); d.wait(200); d.shot("song/places"); d.key("A#3"); settle(d);
+    d.turn("K2", 9); d.wait(200); d.shot("song/knobs");
+    d.tap("EDIT"); d.key("F3"); d.free("OCTUP"); d.wait(2500);
     d.turn("SELECT", 4); d.wait(300); settle(d); d.shot("song/page");
     d.turn("K4", 1); d.wait(250); d.shot("song/launch"); d.turn("K4", -1);
     d.turn("K1", -1); settle(d); d.turn("K3", 1); d.wait(250); d.shot("song/join");

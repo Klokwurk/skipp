@@ -9481,7 +9481,7 @@ static int test_button_map(void)
 static int ord_is(const char *s)
 {
     uint32_t i, n = str_len(s);
-    for (i = 0; i < n && lists.ord[0][1u + i] == (uint8_t)(s[i] - 'A'); i++)
+    for (i = 0; i < n && ord_at(0, i) == (uint8_t)(s[i] - 'A'); i++)
         ;
     return ord_len(0) == n && i == n;
 }
@@ -9492,6 +9492,210 @@ static void a_pass(void)                             /* T1's loop to its end, an
     launch_swap(&trk[0]);
     for (c = 0; c < 3u; c++)
         frame();
+}
+/* (Skipp) .. the black keys: a place MUTEd (its steps go by, no note starts), held: out; the white keys while it plays */
+static int test_order_mute(void)
+{
+    int bad = 0, ok;
+    uint32_t i;
+    static project_t p;
+    ord_clear(0);
+    song.playing = 0;
+    launch_q[0].armed = launch_q[0].done = 0;
+    (void)entry_go(0, 0);
+    (void)ord_add(0, 0); (void)ord_add(0, 1); (void)ord_add(0, 2);
+    song.playing = 1;
+    btn_down(B_OCTUP); frames(500);
+    ly_tap(black(1)); frame();
+    ok = msg_is("PLACE 2 MUTED") && ord_len(0) == 3u && ord_off(0, 1) && !ord_off(0, 0) && launch_q[0].sil && !(ord_sil & 1u);
+    ly_tap(black(5));
+    ok &= msg_is("NO SUCH PLACE");
+    trk_all_off(&trk[0]);
+    trk[0].step[0] = (step_t){{50}, 1, ST_NOTE, 0, 100};
+    launch_q[0].armed = 0;
+    launch_swap(&trk[0]);
+    ok &= (ord_sil & 1u);     /* (at the swap itself, before the main loop) */
+    frame(); frame();
+    ok &= bank_cur(0) == 1u && ord_pos[0] == 1u && (ord_sil & 1u);
+    trk[0].step[0] = (step_t){{50}, 1, ST_NOTE, 0, 100};
+    trk[0].seq_n = 0;
+    trk[0].fire_idx = 0;
+    seq_step(&trk[0], &trk[0].step[0], 1000u, SEQ_ROLLED);
+    ok &= !trk[0].seq_n;
+    ly_tap(black(1)); frame();
+    ok &= msg_is("PLACE 2 ON") && !(ord_sil & 1u);
+    seq_step(&trk[0], &trk[0].step[0], 1000u, SEQ_ROLLED);
+    ok &= trk[0].seq_n == 1u && trk[0].seq_notes[0] == 50u;
+    seq_release(&trk[0]);
+    bad += check("  black key 2: its place silent from the swap on, its steps go by; again: it sounds at once", ok);
+    ly_tap(black(1)); frame();
+    ok = (ord_sil & 1u) != 0u;
+    a_pass();
+    ok &= bank_cur(0) == 2u && !(ord_sil & 1u);
+    ly_tap(white(0));
+    ok &= ord_len(0) == 3u && bank_next(0) == 0u;
+    a_pass();
+    ok &= bank_cur(0) == 0u && ord_pos[0] == 0u && ord_len(0) == 3u;
+    ly_tap(white(1));
+    a_pass();
+    ok &= bank_cur(0) == 1u && ord_pos[0] == 0u && !(ord_sil & 1u) && !ord_here(0);   /* (its only place muted: between) */
+    a_pass();
+    ok &= bank_cur(0) == 1u && ord_pos[0] == 1u && (ord_sil & 1u);
+    bad += check("  a white key plays its variation next, the order goes on from there (muted there: in between, sounding)", ok);
+    project_capture(&p);
+    ok = proj_pack4(&proj_slot[0], &p) && proj_unpack4(&p, proj_slot[0].raw) && p.ord[0][0] == 3u && p.ord[0][2] == (1u | ORD_OFF);
+    turn(EN_K3, 1);
+    ok &= ord_is("ACB") && ord_off(0, 1) && bank_cur(0) == 2u;
+    turn(EN_K3, -1);
+    bad += check("  a project keeps the MUTE; KNOB 3: it goes with its place", ok);
+    key_down(black(0)); frame();
+    frames(100);
+    ok = ord_len(0) == 3u;
+    frames(1500);
+    ok &= ord_len(0) == 2u && msg_is("PLACE 1 OUT") && ord_at(0, 0) == 1u && ord_off(0, 0) && ord_at(0, 1) == 2u && ord_pos[0] == 0u;
+    key_up(black(0)); frame(); frame();
+    ok &= ord_len(0) == 2u && ord_off(0, 0) && ent_on(0, 0);
+    bad += check("  a black key held: the place is out, the variation stays", ok);
+    for (i = 0; i < 2u; i++)
+        ly_tap(black(i));
+    ord_clear(0);
+    frame();
+    ok = !(ord_sil & 1u);
+    ly_tap(black(0));
+    ok &= msg_is("NO PLAY ORDER YET");
+    bad += check("  no order: nothing muted, said", ok);
+    btn_up(B_OCTUP); frame();
+    return bad;
+}
+/* (Skipp) VARIATIONS' KNOB 1..3: what plays, what comes next, its place among the sixteen (A B C there, playing, OCT+ let go) */
+static int test_order_knobs(void)
+{
+    int bad = 0, ok;
+    uint32_t i, seen = 0;
+    static project_t p;
+    song.playing = 1;
+    launch_q[0].armed = launch_q[0].done = 0;
+    ord_clear(0);
+    song.playing = 0;
+    (void)entry_go(0, 0);
+    song_del(3);                                     /* (what the track had been recorded into) */
+    song.playing = 1;
+    btn_down(B_OCTUP); frames(500);
+    turn(EN_K1, 1);
+    ok = bank_next(0) == 1u && !launch_q[0].adv;
+    turn(EN_K1, 1); turn(EN_K1, 1);
+    ok &= bank_next(0) == 2u;
+    a_pass();
+    ok &= bank_cur(0) == 2u;
+    turn(EN_K1, -1); turn(EN_K1, -1); turn(EN_K1, -1);
+    a_pass();
+    ok &= bank_cur(0) == 0u && !ord_on(0);
+    bad += check("VARIATIONS: KNOB 1 steps through what there is, in at its launch point", ok);
+    ok = !ord_len(0);
+    turn(EN_K2, 1);
+    ok &= ord_is("AA");
+    turn(EN_K2, 1);
+    frame();
+    ok &= ord_is("AB") && ord_on(0) && bank_next(0) == 1u;
+    turn(EN_K2, 1); frame();
+    ok &= ord_is("AC") && bank_next(0) == 2u;
+    turn(EN_K2, -1);
+    bad += check("  KNOB 2: A, B, C next; the one playing comes first in the order", ok && ord_is("AB"));
+    btn_up(B_OCTUP); frame();
+    ord_clear(0);
+    btn_down(B_OCTUP); frames(500);
+    press(B_EDIT);
+    ly_tap(white(0)); ly_tap(white(1)); ly_tap(white(1));   /* A again on A: nothing to come in */
+    ok = ord_is("ABB") && var_place(0) == 2u;
+    for (i = 0; i < 6u; i++)
+        turn(EN_K2, 1);
+    ok &= ord_len(0) == 3u && ord_at(0, 2) == ORD_RND;
+    bad += check("  written, then KNOB 2: the last one's place; to the end: RANDOM there", ok);
+    a_pass();
+    while (ord_pos[0] != 0u)
+        a_pass();
+    a_pass();
+    ok = bank_cur(0) == 1u && ord_pos[0] == 1u;
+    for (i = 0; i < 60u; i++) {
+        uint32_t was = bank_cur(0), nx = bank_next(0);
+        frame();
+        ok &= bank_next(0) == nx;                    /* (drawn once) */
+        a_pass();
+        ok &= bank_cur(0) == nx;
+        if (ord_pos[0] == 2u) {
+            ok &= bank_cur(0) != was;
+            seen |= 1u << bank_cur(0);
+        }
+    }
+    bad += check("  RANDOM: another one than the one playing, each comes", ok && seen == 5u);
+    while (ord_pos[0] != 0u)
+        a_pass();
+    turn(EN_K1, 1);
+    ok = ord_len(0) == 3u && bank_next(0) == 1u;
+    a_pass();
+    ok &= ord_pos[0] == 1u && bank_cur(0) == 1u;
+    turn(EN_K1, -1);
+    a_pass();
+    ok &= ord_pos[0] == 0u && bank_cur(0) == 0u && ord_len(0) == 3u;
+    bad += check("  KNOB 1 in an order: a place on, back; the order stays", ok);
+    turn(EN_K2, -1); turn(EN_K2, -1);
+    ok = ord_len(0) == 2u && ord_at(0, 1) == ORD_RND && var_at(0, 1) == BK_NONE && var_at(0, 2) == ORD_RND && ord_pos[0] == 0u;
+    turn(EN_K2, 1);
+    ok &= ord_len(0) == 3u && ord_at(0, 1) == 0u && ord_at(0, 2) == ORD_RND;
+    turn(EN_K2, -1);
+    btn_up(B_OCTUP); frame(); btn_down(B_OCTUP); frames(500);
+    ok &= !var_gap(0) && var_place(0) == 1u && var_at(0, 1) == ORD_RND;
+    bad += check("  KNOB 2 to --: the place is out, a gap until OCT+ is let go", ok);
+    project_capture(&p);
+    ok = proj_pack4(&proj_slot[0], &p) && proj_unpack4(&p, proj_slot[0].raw) && p.ord[0][0] == 2u && p.ord[0][2] == ORD_RND;
+    bad += check("  a project keeps RANDOM", ok);
+    turn(EN_K2, -1); turn(EN_K2, -1); turn(EN_K2, -1); turn(EN_K2, -1); turn(EN_K2, -1);
+    ok = !ord_on(0) && ent_on(0, 0) && ent_on(0, 1) && ent_on(0, 2);
+    frame();
+    ok &= bank_next(0) == BK_NONE;
+    bad += check("  the last but one out: no order, A goes on; every variation still there", ok);
+    {   /* KNOB 3: A (playing) on, past the ends, over an empty one; order, scenes, what is staged go with the loops */
+        uint32_t id[3] = {ent_pat(0, 0), ent_pat(0, 1), ent_pat(0, 2)}, k0 = trk_pid[0], t5;
+        ord_clear(0);
+        (void)ord_add(0, 0); (void)ord_add(0, 1); (void)ord_add(0, 2);
+        frame();
+        scene_store(3);
+        for (t5 = 0; t5 < NTRK; t5++) lists.ent[t5][0][0] = lists.ent[t5][0][0] ? lists.ent[t5][0][0] : 1u;
+        t5 = scene_trk(3, 4);
+        ok = bank_next(0) == 1u && launch_q[0].adv;
+        turn(EN_K3, 1);
+        ok &= ent_pat(0, 1) == id[0] && ent_pat(0, 0) == id[1] && bank_cur(0) == 1u && trk_pid[0] == k0 && ord_is("BAC") &&
+              launch_q[0].armed && bank_next(0) == 0u && scene_slot(3, 0) == 1u && scene_trk(3, 4) == t5;
+        frame();
+        ok &= launch_q[0].armed && bank_next(0) == 0u;
+        for (i = 0; i < 20u; i++)
+            turn(EN_K3, 1);
+        ok &= ent_pat(0, 15) == id[0] && ent_pat(0, 0) == id[1] && ent_pat(0, 1) == id[2] && !ent_on(0, 2) && ord_is("PAB") &&
+              bank_cur(0) == 15u && scene_slot(3, 0) == 15u;
+        for (i = 0; i < 20u; i++)
+            turn(EN_K3, -1);
+        ok &= ent_pat(0, 0) == id[0] && ent_pat(0, 1) == id[1] && ent_pat(0, 2) == id[2] && ord_is("ABC") && scene_slot(3, 0) == 0u;
+        a_pass();
+        ok &= bank_cur(0) == 1u && ord_pos[0] == 1u;
+        bad += check("  KNOB 3: the variation trades places with the one beside it; order, scenes, playing the same loops", ok);
+        for (t5 = 0; t5 < NTRK; t5++)                /* every track's bits in a scene */
+            for (i = 0; i < 16u; i++) {
+                uint32_t j, w[NTRK];
+                lists.cur[t5] = 0; trk_pid[t5] = lists.ent[t5][0][0];
+                scene_store(5);
+                for (j = 0; j < NTRK; j++) w[j] = scene_trk(5, j);
+                if (scene_slot(5, t5) == 0u && ent_swap(t5, 0, i ? i : 1u)) {
+                    for (j = 0; j < NTRK; j++)
+                        ok &= j == t5 ? scene_slot(5, j) == (i ? i : 1u) : scene_trk(5, j) == w[j];
+                    ok &= ent_swap(t5, 0, i ? i : 1u) && scene_trk(5, t5) == w[t5];
+                } else
+                    ok = 0;
+            }
+        bad += check("  .. in a scene, each track's own five bits only", ok);
+        turn(EN_K2, 1);
+    }
+    btn_up(B_OCTUP); frame();
+    return bad;
 }
 static int test_order(void)
 {
@@ -9505,8 +9709,12 @@ static int test_order(void)
     fresh_pattern(0, 55); bank_put(0, 1, 0);
     fresh_pattern(0, 60); bank_put(0, 2, 0);
     song.playing = 1;
-    var_tap(1);
-    ok = ord_is("B") && !ord_on(0) && bank_next(0) == 1u;
+    btn_down(B_OCTUP); frames(500);
+    ui.home = 0; i = ui.page;
+    press(B_EDIT);
+    ok = lys.wr == 1u && ui.layer == LAYER_VAR && ui.page == i;
+    ly_tap(white(1));
+    ok &= ord_is("B") && !ord_on(0) && bank_next(0) == 1u;
     ly_tap(white(2)); ly_tap(white(0)); ly_tap(white(0));
     ok &= ord_is("BCAA") && ord_on(0) && msg_is("ORDER BCAA") && bank_next(0) == 1u;
     btn_up(B_OCTUP); frame(); frame();
@@ -9517,11 +9725,12 @@ static int test_order(void)
         a_pass();
         ok &= bank_cur(0) == (uint32_t)(WANT[i] - 'A');
     }
-    bad += check("(Skipp) PLAY ORDER: OCT+ held, B C A A pressed in turn: each one pass, round and round", ok);
+    bad += check("(Skipp) PLAY ORDER: OCT+ held, EDIT tapped, B C A A pressed: each one pass, round and round", ok);
     btn_down(B_OCTUP); frames(500);
     btn_down(B_EDIT); frame(); ly_tap(white(2)); btn_up(B_EDIT); frame();
+    ok = !lys.wr;
     btn_up(B_OCTUP); frame(); frame();
-    ok = ord_is("BAA") && ord_on(0) && !ent_on(0, 2);
+    ok &= ord_is("BAA") && ord_on(0) && !ent_on(0, 2);
     a_pass();
     ok &= bank_cur(0) < 2u;
     hold(B_SAVE); frame();
@@ -9534,16 +9743,22 @@ static int test_order(void)
     memcpy(&lists.ent, p.ent, sizeof lists.ent); memcpy(lists.cur, p.cur, sizeof lists.cur); memcpy(lists.ord, p.ord, sizeof lists.ord);
     bad += check("  a project keeps it", ok);
     btn_down(B_OCTUP); frames(500);
-    turn(EN_K3, -1);
+    ord_cut(0, 3);
     ok = ord_is("BCA");
+    ly_tap(white(1));
+    ok &= ord_is("BCA");
+    press(B_EDIT);
     for (i = 0; i < 9u; i++)
         ly_tap(white(i % 2u));
     ok &= msg_is("ORDER FULL") && ord_len(0) == ORD_N;
-    btn_up(B_OCTUP); frame();
-    var_tap(0);
+    press(B_EDIT);
+    ok &= !lys.wr;
+    press(B_EDIT); ly_tap(white(0));
     btn_up(B_OCTUP); frame();
     ok &= ord_is("A") && !ord_on(0);
-    bad += check("  KNOB 3 left: its last off; eight at most; a key on its own ends it", ok);
+    bad += check("  a key alone leaves the order; EDIT again writes over it, eight at most; one key: it loops", ok);
+    bad += test_order_mute();
+    bad += test_order_knobs();
     song.playing = 0;
     ui_power_on();
     return bad;

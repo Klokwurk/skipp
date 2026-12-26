@@ -86,6 +86,12 @@ static const char *head_title(const char *pn)
 {
     return ui.shift ? SHIFT_BTN " HELD" : fr.on ? "FREE TAKE" : ui.home ? pn : page_head();
 }
+/* (Skipp) a page with a step picked is open */
+static int head_cursor(void)
+{
+    uint32_t g = cur_page()->graph;
+    return song.seq_mode && !ui.home && !ui.menu && (step_page(g) || g == GR_FEEL || g == GR_STEPS);
+}
 static void draw_head_blocks(void)
 {
     const track_t *t = TSEL;
@@ -99,10 +105,11 @@ static void draw_head_blocks(void)
     const char *now = play_now();                    /* (Skipp) the note, chord or lane it plays (ui_play.c) */
     int mark = head_mark(mk);                        /* ((Skiff phase 5) SONG ON, the pattern edited) */
     project_cur_name(pn);                            /* (HOME's title) */
-    if (song.playing) {                              /* (in time: REV, PING, RAND count up too) */
-        fmt_int(pos, (int32_t)(seq_at(t) / 16u) + 1);
+    if (song.playing || head_cursor()) {             /* (in time: REV, PING, RAND count up too; (Skipp) stopped on */
+        uint32_t at = song.playing ? seq_at(t) : ui.cursor;   /* NOTES, FEEL: the step picked, not the top) */
+        fmt_int(pos, (int32_t)(at / 16u) + 1);
         str_cpy(pos + str_len(pos), ".", 2);
-        fmt_int(pos + str_len(pos), (int32_t)(seq_at(t) % 16u / 4u) + 1);
+        fmt_int(pos + str_len(pos), (int32_t)(at % 16u / 4u) + 1);
     }
     fmt_int(b, song.g[G_BPM]);
     if (seq_counting())

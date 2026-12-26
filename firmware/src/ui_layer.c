@@ -97,7 +97,13 @@ static struct {
     uint8_t quiet;                     /* #39: a layer closed after it opened: KNOB 1..4 do nothing until quiet_t + */
     uint32_t quiet_t;                  /* LY_QUIET_MS (fm1_ms) */
     uint32_t clr_t;                    /* (Skiff U2) REC's CLEAR key pressed (fm1_ms | 1; 0: none): it clears when held */
-    uint8_t ord;                       /* (Skipp) VARIATIONS: 1 + the track whose PLAY ORDER this hold sets, 0 none yet */
+    uint8_t wr;                        /* (Skipp) VARIATIONS, EDIT tapped: 1 the white keys write the PLAY ORDER (over the
+                                        * one there, from the first), 2 the first is in */
+    uint8_t ed;                        /* .. EDIT down: 1, a key deleted with it 2 (ed_t0: since) */
+    uint8_t bk_dn;                     /* .. the black keys down: a place each, since bk_t0 (gone: taken out) */
+    uint32_t ed_t0, bk_t0[ORD_N];
+    uint8_t pl, pl_trk, gap;           /* .. 1 + the place KNOB 2 sets in pl_trk's (0: the one playing next), that place
+                                        * cleared just now: a gap before the one there */
     uint8_t mute[NTRK];                /* ((1.3) EDIT: the DRUM lanes' mutes when it opened (eng_drum.c drum_mute; OCT-) */
 } lys;
 #define LY_BPM (2u * NTRK)             /* lys.v: the BPM's */
@@ -270,7 +276,7 @@ static uint32_t layer_bits_all(void)
 static void layer_opened(uint32_t l)
 {
     uint32_t k;
-    lys.ord = 0;
+    lys.wr = lys.ed = lys.bk_dn = lys.pl = lys.gap = 0;
     if (l < 8u && !((layer_seen >> l) & 1u)) {
         layer_seen |= (uint8_t)(1u << l);
         settings_save();                                /* (deferred while playing) */
@@ -536,39 +542,195 @@ static void launch_turn(int32_t ls)
     }
 }
 
+/* (Skipp) a variation's letter; ORD_RND: ? */
+static char var_name(uint32_t e) { return e < NENT ? (char)('A' + e) : '?'; }
+/* (Skipp) VARIATIONS' knobs, on the selected track k. KNOB 1: the variation it plays, the next or the last there is (a
+ * PLAY ORDER on: a place on or back in it, which stays). KNOB 2: what a place of the PLAY ORDER plays, none, each
+ * variation there is, RANDOM; the place (framed): the one that comes next as the first detent finds it, in write mode the
+ * last one written. None: the place is out; it stays open as a gap to turn on from while OCT+ is held */
+static uint32_t var_next(uint32_t k) { return ord_len(k) < 2u ? 1u : (ord_pos[k] + 1u) % ord_len(k); }
+static uint32_t var_place(uint32_t k)
+{
+    uint32_t n = ord_len(k), p = n > 1u && lys.pl && lys.pl_trk == k ? lys.pl - 1u : var_next(k);
+    p = n > 1u && p > n ? n : p;
+    return p < ORD_N ? p : ORD_N - 1u;
+}
+static int var_gap(uint32_t k) { return lys.gap && lys.pl && lys.pl_trk == k; }
+/* .. what place i shows: BK_NONE the open one; not two places yet: the one playing first */
+static uint32_t var_at(uint32_t k, uint32_t i)
+{
+    if (ord_len(k) < 2u)
+        return i || bank_cur(k) >= NENT ? BK_NONE : bank_cur(k);
+    if (var_gap(k) && i >= var_place(k))
+        return i == var_place(k) ? BK_NONE : ord_at(k, i - 1u);
+    return ord_at(k, i);
+}
+/* the variation after e (d < 0: before): a chain by its first part; NENT, -1: past the ends */
+static int32_t var_step(uint32_t k, int32_t e, int32_t d)
+{
+    uint32_t b0, b1;
+    do
+        e += d;
+    while (e >= 0 && e < (int32_t)NENT && (!ent_on(k, (uint32_t)e) || (ent_block(k, (uint32_t)e, &b0, &b1) && b0 != (uint32_t)e)));
+    return e;
+}
+/* the one KNOB 1 picked: launched, not in yet, else the one playing */
+static uint32_t var_sel(uint32_t k) { return user_staged(k) ? bank_next(k) : bank_cur(k); }
+static void var_play(uint32_t k, int32_t d)
+{
+    int32_t e;
+    lys.pl = lys.gap = 0;
+    if (ord_len(k) > 1u && !lists.song) {
+        ord_jump(k, d, BK_NONE);
+        return;
+    }
+    e = var_step(k, (int32_t)(var_sel(k) < NENT ? var_sel(k) : 0u), d);
+    if (e >= 0 && e < (int32_t)NENT)
+        (void)entry_go(k, (uint32_t)e);
+}
+static void var_set(uint32_t k, int32_t d)
+{
+    uint32_t n = ord_len(k), p = var_place(k), v = var_at(k, p), b0, b1, cur = bank_cur(k);
+    int32_t e;
+    if (var_step(k, var_step(k, -1, 1), 1) >= (int32_t)NENT) {
+        ui_message("PRESS A + KEY FIRST");
+        return;
+    }
+    e = v == BK_NONE ? -1 : (int32_t)v;
+    e = d < 0 && e < 0 ? -1 : e >= (int32_t)NENT && d > 0 ? e : var_step(k, e, d);
+    lys.pl = (uint8_t)(p + 1u);
+    lys.pl_trk = (uint8_t)k;
+    if (e == (v == BK_NONE ? -1 : (int32_t)v))
+        return;
+    lists.song = 0;                                     /* (an old project's SONG: over) */
+    if (n < 2u) {                                       /* (its first two: the one playing, this one) */
+        if (user_staged(k))
+            cur = bank_next(k);
+        ord_clear(k);
+        if (cur < NENT)
+            (void)ord_put(k, 0, ent_block(k, cur, &b0, &b1) ? b0 : cur);
+        (void)ord_put(k, ord_len(k), (uint32_t)e);
+        lys.pl = (uint8_t)ord_len(k);
+    } else if (v == BK_NONE) {
+        (void)ord_put(k, p, (uint32_t)e);
+        lys.gap = 0;
+    } else {
+        if (e >= 0)
+            ord_set(k, p, (uint32_t)e);
+        else {
+            ord_cut(k, p);
+            lys.gap = p < ord_len(k);
+        }
+    }
+}
+/* .. KNOB 3: the variation picked (the one launched, else the one playing) a place on or back among the sixteen, the one
+ * there in its place (bank.c ent_swap: whatever names them follows) */
+static void var_move(uint32_t k, int32_t d)
+{
+    uint32_t e = var_sel(k), f = e + (uint32_t)d;
+    if (e >= NENT || f >= NENT)
+        return;
+    if (!ent_swap(k, e, f))
+        ui_message("PART OF A CHAIN");
+}
+
 /* (Skipp) OCT+ held, white key p: the selected track's variation p. EDIT held too: deleted (SAVE held brings it back);
- * an empty one: the loop playing copied there, played on; else the first pressed in a hold is launched, the ones after
- * it, one after another, make the PLAY ORDER with it (bank.c ord_*) */
+ * an empty one: the loop playing copied there, played on; else launched, a PLAY ORDER going on after it (bank.c ord_jump).
+ * Write mode (EDIT tapped, var_poll): it is the order's next place, the first over the order there was (that one alone:
+ * no order, it loops) */
 static void var_key(uint32_t p)
 {
     uint32_t k = song.sel % NTRK, b0, b1, i;
     char b[24] = "ORDER ";
+    lys.pl = lys.gap = 0;
     if ((fm1_in.buttons >> panel.btn[B_EDIT]) & 1u) {
+        lys.ed = 2;
         song_del(p);
         return;
     }
-    if (!ent_on(k, p)) {
-        lys.ord = 0;
-        if (vary(k, p))
-            return;
-    } else if (lys.ord != k + 1u) {
-        lys.ord = 0;
-        if (entry_go(k, p) & ~2)                        /* (0, 2: it is, or will be, on it) */
-            return;
-    } else {
-        lists.song = 0;                                 /* (an old project's SONG: over) */
-        if (!ord_add(k, ent_block(k, p, &b0, &b1) ? b0 : p)) {
-            ui_message("ORDER FULL");
+    p = ent_block(k, p, &b0, &b1) ? b0 : p;
+    if (!lys.wr) {
+        uint8_t o[1u + ORD_N], at = ord_pos[k];
+        if (ent_on(k, p)) {
+            if (ord_len(k) > 1u && !lists.song)
+                ord_jump(k, 1, p);
+            else
+                (void)entry_go(k, p);
             return;
         }
-        for (i = 0; i < ord_len(k); i++)
-            b[6u + i] = (char)('A' + lists.ord[k][1u + i]);
-        b[6u + i] = 0;
-        ui_message(b);
+        memcpy(o, lists.ord[k], sizeof o);
+        (void)vary(k, p);
+        memcpy(lists.ord[k], o, sizeof o);
+        ord_pos[k] = at;
         return;
     }
-    (void)ord_add(k, ent_block(k, p, &b0, &b1) ? b0 : p);
-    lys.ord = (uint8_t)(k + 1u);
+    if (!ent_on(k, p)) {
+        ui_message("NOTHING THERE YET");
+        return;
+    }
+    lists.song = 0;                                     /* (an old project's SONG: over) */
+    if (lys.wr == 1u && (entry_go(k, p) & ~2))          /* (0, 2: it is, or will be, on it; the order before: gone) */
+        return;
+    lys.wr = 2;
+    if (!ord_add(k, p)) {
+        ui_message("ORDER FULL");
+        return;
+    }
+    for (i = 0; i < ord_len(k); i++)
+        b[6u + i] = var_name(ord_at(k, i));
+    b[6u + i] = 0;
+    lys.pl = (uint8_t)i;                                /* (KNOB 2 there: changes it, takes it off) */
+    lys.pl_trk = (uint8_t)k;
+    ui_message(b);
+}
+/* .. each pass: EDIT tapped turns write mode on and off; the black keys 1 .. 8 are the order's places, a tap MUTEs one
+ * (silent, its time kept), held for HOLD it is out of the order (the variation stays) */
+static void var_poll(uint32_t keys)
+{
+    uint32_t k, p, tk = song.sel % NTRK, now = fm1_ms, hold = HOLD_MS[settings_hold % 4u];
+    char b[16] = "PLACE 1 ";
+    if ((fm1_in.buttons >> panel.btn[B_EDIT]) & 1u) {
+        if (!lys.ed) {
+            lys.ed = 1;
+            lys.ed_t0 = now;
+        }
+    } else {
+        if (lys.ed == 1u && now - lys.ed_t0 < hold) {
+            lys.wr = !lys.wr;
+            lys.pl = lys.gap = 0;
+            ui.force = 1;
+        }
+        lys.ed = 0;
+    }
+    for (k = 0; k < 27u; k++) {
+        uint32_t bit;
+        if (!key_black(k) || (p = key_place(k)) >= ORD_N)
+            continue;
+        bit = 1u << p;
+        b[6] = (char)('1' + p);
+        if ((keys >> k) & 1u) {
+            if (p < ord_len(tk) && ord_len(tk) > 1u) {
+                lys.bk_dn |= (uint8_t)bit;
+                lys.bk_t0[p] = now;
+            } else
+                ui_message(ord_len(tk) > 1u ? "NO SUCH PLACE" : "NO PLAY ORDER YET");
+        } else if (!(lys.bk_dn & bit))
+            continue;
+        else if (p >= ord_len(tk))
+            lys.bk_dn &= (uint8_t)~bit;
+        else if (!((kb_layer >> k) & 1u)) {
+            lys.bk_dn &= (uint8_t)~bit;
+            ord_mute(tk, p);
+            str_cpy(b + 8, ord_off(tk, p) ? "MUTED" : "ON", 8);
+            ui_message(b);
+        } else if (now - lys.bk_t0[p] >= hold) {
+            lys.bk_dn = 0;                              /* (the ones after it move up: any other held is no longer it) */
+            lys.pl = lys.gap = 0;
+            ord_cut(tk, p);
+            str_cpy(b + 8, "OUT", 8);
+            ui_message(b);
+        }
+    }
 }
 
 /* GLO's white keys F3 .. G4 (the keys, their LEDs, the solo bits): SOLO T1..T6 on F3..D4, then E4 ALL, F4 FILL,
@@ -672,6 +834,8 @@ static void layer_keys(uint32_t keys)
     for (k = 0; keys && k < 27u; k++)
         if ((keys >> k) & 1u)
             layer_key(l, k);
+    if (l == LAYER_VAR)
+        var_poll(keys);
     lys.solo &= kb_layer;
     for (k = 0; k < 27u; k++)
         if ((lys.solo >> k) & 1u)
@@ -710,11 +874,11 @@ static void layer_knob(uint32_t k, int32_t s)
         throw_turn(song.sel, k, accel(EN_K1 + k, s, d->max - d->min));
         ui.hot_col = (uint8_t)k;
         ui.hot_t = 40;
-    } else if (l == LAYER_VAR) {                        /* (Skipp) KNOB 3 left: the PLAY ORDER's last place off; 4: LAUNCH */
-        if (k == 2u && s < 0)
-            ord_drop(song.sel);
-        else if (k == 3u)
+    } else if (l == LAYER_VAR) {                        /* (Skipp) PLAYING, NEXT, MOVE, LAUNCH */
+        if (k == 3u)
             launch_turn(s);
+        else
+            (k == 0u ? var_play : k == 1u ? var_set : var_move)(song.sel % NTRK, s > 0 ? 1 : -1);
     } else if (l == LAYER_REC) {                        /* CLICK, COUNT-IN, LEVEL, (Skiff) FEEL */
         if (k < 3u)
             rec_set(k, (uint32_t)clamp((int32_t)rp_get(RL_F[k]) + s, 0, 2));
@@ -893,6 +1057,9 @@ static uint32_t layer_leds(uint32_t *br)
         } else if (l == LAYER_VAR && !b && p < BANK_SLOTS) {   /* (Skiff) the slot playing and the one staged lit, */
             on = p == bank_cur(song.sel) || p == bank_next(song.sel);   /* the other kept ones breathe */
             can = ent_on(song.sel, p);                   /* ((#28) a REST too: the track drops out) */
+        } else if (l == LAYER_VAR && b && p < ORD_N && ord_len(song.sel) > 1u) {   /* (Skipp) the PLAY ORDER's places: */
+            on = p < ord_len(song.sel) && !ord_off(song.sel, p);   /* lit, a muted one breathes */
+            can = p < ord_len(song.sel);
         } else if (l == LAYER_REC && !b && p < 4u) {    /* a setting on (LEVEL: the click on) lit, the rest breathe; */
             on = p == 1u ? rp_get(RP_CLICK) != 0u : p == 2u ? rp_get(RP_COUNTIN) != 0u :   /* CLEAR: something to */
                  p == 3u && rp_get(RP_CLICK) != 0u;    /* clear */
@@ -1151,11 +1318,27 @@ static void layer_var(void)
         key_tile(PT_X(p % 8u), 2 + 34 * (int32_t)(p / 8u), 31, s,
                  p == cur ? PC_ON : p == nx ? PC_NEXT : ent_on(k, p) ? PC_KEPT : PC_EMPTY, c);
     }
-    cv_text(6, 76, &AF_S, "PLAY ORDER", T_MID);
-    cv_text_r(234, 76, &AF_S, n > 1u ? "ROUND AND ROUND" : "PRESS KEYS IN TURN", T_DIM, T_BG);
-    for (p = 0; p < ORD_N; p++) {
-        char s[2] = {(char)(p < n && n > 1u ? 'A' + lists.ord[k][1u + p] : 0), 0};
-        key_tile(PT_X(p), 94, 31, s, !s[0] ? PC_EMPTY : p == ord_pos[k] && lists.ord[k][1u + p] == cur ? PC_ON : PC_KEPT, c);
+    if (lys.wr) {                                       /* (write mode: said, and its row framed) */
+        cv_rect(2, 74, 236, 17, T_REC);
+        cv_text_on(6, 76, &AF_S, "WRITING THE ORDER", T_INK, T_REC);
+        cv_text_r(234, 76, &AF_S, "WHITE KEYS IN TURN", T_INK, T_REC);
+        cv_frame(2, 91, 236, 37, T_REC);
+    } else {
+        cv_text(6, 76, &AF_S, "PLAY ORDER", T_MID);
+        cv_text_r(234, 76, &AF_S, n > 1u ? "BLACK: MUTE, HOLD: OUT" : "TAP EDIT TO WRITE", T_DIM, T_BG);
+    }
+    for (p = 0; p < ORD_N; p++) {                       /* (KNOB 2's place framed) */
+        uint32_t v = var_at(k, p), at = n < 2u ? 0u : ord_pos[k] + (uint32_t)(var_gap(k) && ord_pos[k] >= var_place(k));
+        char s[2] = {v == BK_NONE ? 0 : var_name(v), 0};
+        uint32_t own = p - (uint32_t)(var_gap(k) && p > var_place(k)), off = s[0] && n > 1u && ord_off(k, own);
+        int here = s[0] && p == at && (n < 2u || ord_here(k));
+        key_tile(PT_X(p), 94, 31, s, !s[0] ? PC_EMPTY : here ? off ? PC_NEXT : PC_ON : off ? PC_EMPTY : PC_KEPT, c);
+        if (off)                                        /* (muted: struck out) */
+            cv_rect(PT_X(p) + 4, 109, PT_W - 8, 2, here ? c : T_MID);
+        if (p == var_place(k)) {
+            cv_frame(PT_X(p), 94, PT_W, 31, T_TEXT);
+            cv_frame(PT_X(p) + 1, 95, PT_W - 2, 29, T_TEXT);
+        }
     }
 }
 /* what the PERFORM and VARIATIONS maps show of the tracks and the scenes (draw_layer: redrawn when it changes) */
@@ -1171,6 +1354,8 @@ static uint32_t perf_sig(void)
         for (p = 0; p <= ORD_N; p++)
             h = (h ^ lists.ord[k][p]) * 16777619u;
     }
+    h = (h ^ (lys.wr | (uint32_t)ord_here(song.sel % NTRK) << 2)) * 16777619u;
+    h = (h ^ (var_place(song.sel % NTRK) | (uint32_t)var_gap(song.sel % NTRK) << 8)) * 16777619u;
     for (m = 0, p = 0; p < BANK_SLOTS; p++)
         m |= (uint32_t)scene_used(p) << p;
     return (h ^ m) * 16777619u;
@@ -1336,14 +1521,24 @@ static void layer_cards(uint32_t l)
             draw_column(c, c ? TL[c] : d->label, val, "", out ? VR_ACCENT : VR_LIVE, 500 + o * 500 / (r ? r : 1),
                         param_icon(d, TSEL->p[id]));
         }
-    } else if (l == LAYER_VAR) {                        /* (Skipp) NOW NEXT, the PLAY ORDER's places, LAUNCH */
-        uint32_t cur = bank_cur(song.sel), nx = bank_next(song.sel), n = ord_len(song.sel);
-        char s[2] = {(char)('A' + cur), 0};
-        draw_column(0, "PLAYING", cur < NENT ? s : "--", "", cur < NENT ? VR_LIVE : VR_DIM, -1, ICON_NONE);
-        s[0] = (char)('A' + nx);
-        draw_column(1, "NEXT", nx < NENT ? s : "--", "", nx < NENT ? VR_LIVE : VR_DIM, -1, ICON_NONE);
-        fmt_int(val, (int32_t)n);
-        draw_column(2, "ORDER", n > 1u ? val : "OFF", "", n > 1u ? VR_LIVE : VR_DIM, -1, ICON_NONE);
+    } else if (l == LAYER_VAR) {                        /* (Skipp) PLAYING (> the one launched), the framed place: what
+                                                         * it plays; MOVE: the one KNOB 3 moves; LAUNCH */
+        uint32_t k = song.sel % NTRK, cur = bank_cur(k), sel = var_sel(k), p = var_place(k), v = var_at(k, p);
+        char s[8] = {cur < NENT ? (char)('A' + cur) : '-', 0}, lb[8] = "PLACE 1";
+        if (user_staged(k) && bank_next(k) < NENT) {
+            str_cpy(s + 1, " > ", 4);
+            s[4] = (char)('A' + bank_next(k));
+            s[5] = 0;
+        }
+        draw_column(0, "PLAYING", s, "", cur < NENT ? VR_LIVE : VR_DIM, -1, ICON_NONE);
+        lb[6] = (char)('1' + p);
+        s[0] = var_name(v);
+        s[1] = 0;
+        draw_column(1, p == var_next(k) ? "NEXT" : lb, v == BK_NONE ? "--" : v == ORD_RND ? "RANDOM" : s, "",
+                    v == BK_NONE ? VR_DIM : VR_LIVE, -1, ICON_NONE);
+        str_cpy(s, "< A >", sizeof s);
+        s[2] = (char)('A' + sel);
+        draw_column(2, "MOVE", sel < NENT ? s : "--", "", sel < NENT ? VR_LIVE : VR_DIM, -1, ICON_NONE);
         draw_column(3, "LAUNCH", LAUNCH_NAME[launch_mode()], "", VR_LIVE, -1, ICON_NONE);
     } else if (l == LAYER_REC) {                        /* CLICK COUNT-IN LEVEL, (Skiff) FEEL */
         for (c = 0; c < 3u; c++) {
@@ -1432,8 +1627,8 @@ static void draw_layer(void)
         if (rs) {                                       /* ((2.0) FX's macros, a throw out: LET GO .., OCT+: KEEP) */
             ret_hints(rs, foot_line_y());
         } else if (l == LAYER_PERF || l == LAYER_VAR) {   /* (Skiff) as the B mockup: what the keys do, on the names' line */
-            const char *r = l == LAYER_PERF ? "[SAVE] + WHITE: STORE" : "[EDIT] + WHITE: DELETE";
-            cv_free_hint(8, foot_line_y(), l == LAYER_PERF ? "WHITE: SCENE" : "WHITE: PLAY, COPY", T_MID, T_BG, 110);
+            const char *r = l == LAYER_PERF ? "[SAVE] + WHITE: STORE" : lys.wr ? "TAP [EDIT]: DONE" : "[EDIT] + WHITE: DELETE";
+            cv_free_hint(8, foot_line_y(), l == LAYER_PERF ? "WHITE: SCENE" : lys.wr ? "WHITE: ADD" : "WHITE: PLAY, COPY", T_MID, T_BG, 110);
             cv_free_hint(232 - head_hint_w(r, 120), foot_line_y(), r, T_MID, T_BG, 120);
         } else {
             const khint_t *ft = l == LAYER_FX && perf_latch_on ? FX_LATCH_FOOT

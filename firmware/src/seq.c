@@ -1553,6 +1553,9 @@ static uint32_t flam_at(const track_t *t, uint32_t period)
 /* seq_hold 3: a SLIDE note held on through its TIEs; its chain's last step holds it into the next note, as the piano
  * roll draws the slide there (ui_graph.c) */
 #define SEQ_HOLD_SLIDING 3u
+/* (Skipp) the tracks on a muted place of their PLAY ORDER (bank.c; bit k: track k): their steps go by, no note starts;
+ * the keys still play. Set at the swap (launch.c), by the main loop else */
+static volatile uint8_t ord_sil __attribute__((section(".pool")));
 static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint32_t period, uint32_t skip)
 {
     uint32_t i, j, gate = period * (uint32_t)t->p[P_SGATE] / 128u, full = t->p[P_SGATE] >= TP[P_SGATE].max;
@@ -1577,6 +1580,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
     uint32_t qseq = (t->p[P_QUANT] == QN_SEQ || t->p[P_QUANT] == QN_SEQT) && !(e->keys && e->keys(t, 0) >= 0);
     int32_t qtrn = qseq && t->p[P_QUANT] == QN_SEQT ? t->p[P_TRANS] : 0;
+    if (((ord_sil >> k) & 1u) && song.playing) {
+        t->rat_left = 0;
+        seq_release(t);
+        return;
+    }
     if (!(skip & SEQ_REP)) {
         t->rat_left = 0;
         if ((skip & SEQ_MISS) ||

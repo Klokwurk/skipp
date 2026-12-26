@@ -96,7 +96,10 @@ int main(void)
           srec.state == SR_TAKE && nor_erases == erases && !memcmp(before, nor, sizeof nor), 0);
     press(B_HOME);
     frames(500);
-    check("HOME drops the take: the bank as it was", !sample_modal && !usr_nz[0] &&
+    check("HOME on a take not saved asks first", sample_modal && srec.confirm == 2u, 0);
+    press(B_HOME);
+    frames(500);
+    check("HOME again drops it: the bank as it was", !sample_modal && !usr_nz[0] &&
           !memcmp(before + 0xA0000u, nor + 0xA0000u, 3u * 0x14000u), 0);
 
     sampler_open();

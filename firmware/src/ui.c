@@ -66,7 +66,20 @@ static void entry_ui(uint32_t e);
 static int entry_go(uint32_t k, uint32_t e);
 static uint32_t ord_len(uint32_t k);              /* (Skipp) the PLAY ORDER (bank.c) */
 static int ord_add(uint32_t k, uint32_t e);
-static void ord_drop(uint32_t k);
+#define BK_NONE 0xFFu                             /* no entry (bank.c) */
+static void ord_clear(uint32_t k);
+static uint32_t ord_at(uint32_t k, uint32_t i);
+static int ord_put(uint32_t k, uint32_t i, uint32_t e);
+static void ord_cut(uint32_t k, uint32_t i);
+static int ord_off(uint32_t k, uint32_t i);
+static void ord_set(uint32_t k, uint32_t i, uint32_t e);
+static void ord_mute(uint32_t k, uint32_t i);
+static int ord_here(uint32_t k);
+static void ord_jump(uint32_t k, int32_t d, uint32_t e);
+#define ORD_JUMP 0x40u                            /* ord_to: the place staged by ord_jump */
+static uint8_t ord_to[NTRK] __attribute__((section(".pool")));
+static int user_staged(uint32_t k);
+static int ent_swap(uint32_t k, uint32_t e, uint32_t f);
 static uint8_t ord_pos[NTRK] __attribute__((section(".pool")));
 static uint32_t pool_len(uint32_t id);         /* (Skiff phase 5) SAVE > PATTERNS, the pool view (bank.c) */
 static uint32_t pool_refs(uint32_t id);
@@ -141,12 +154,12 @@ static uint32_t up_gen;                      /* bumped on every user bank change
 /* (Skiff #27, @tradiuz) MENU > DISPLAY > THEME CUSTOM: the user's colours from the web editor (editor_preferences.c
  * COLORS, after Felucca 1.6's CUSTOM palette, Leo Kuroshita), eleven: BG SURF TEXT THEME ACCENT and the six tracks',
  * RGB565 low byte first, in the favourites row of engine 14 (reserved: Skiff's DRUM-X; [14][8..29]); CPAL_BYTE bit 0 a set stored, bit 1
- * in use, bits 2..5 its look (the THEME whose drawing it wears). In use, settings.palette is the look. ((2.0)
+ * in use, bits 2..5 its look (the THEME whose drawing it wears, by the number it is stored under: gfx.c palette_of_id). In use, settings.palette is the look. ((2.0)
  * SKS1's cpal and cpal_cols: settings_persist.c; another firmware's bytes there never read as a set) */
 #define CPAL_BYTE (favorites.factory[15][14])
 #define CPAL_COLS (&favorites.factory[14][8])          /* (22 bytes: 5 + UI_NTRK colours) */
 static uint32_t cpal_bits(void) { return CPAL_BYTE; }
-#define CPAL_LOOK (cpal_bits() >> 2 & 15u)
+#define CPAL_LOOK palette_of_id(cpal_bits() >> 2 & 15u)
 #define cpal_stored() (cpal_bits() & 1u)
 #define cpal_on() ((cpal_bits() & 3u) == 3u)
 static void theme_apply(void)                  /* settings.palette, and over it the user's colours while in use */

@@ -374,6 +374,21 @@ static void graph_tiles(const track_t *t, uint16_t c)
             cv_frame(2 + 29 * a, top + TL_P * (int32_t)i - 2, 29 * (b - a) + TL_W + 4, TL_H + 4, T_TEXT);
     }
 }
+/* (Skipp) st's notes cut down to those going on into ns, the step after it: 1 there are some */
+static int pr_goes_on(step_t *st, const step_t *ns)
+{
+    uint32_t k, n = 0;
+    if (ns->time == ST_TIE)
+        return 1;
+    for (k = 0; ns->time == ST_NOTE && k < st->n; k++) {
+        int32_t j = note_at(ns, st->note[k]);
+        if (j >= 0 && step_tied(ns, (uint32_t)j))
+            st->note[n++] = st->note[k];
+    }
+    st->n = (uint8_t)n;
+    st->hit = 0;
+    return n != 0u;
+}
 static void graph_roll(const track_t *t, uint16_t c)
 {
     uint32_t i, k, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, ncol, mask = scale_mask(t), held = pr_held();
@@ -463,9 +478,12 @@ static void graph_roll(const track_t *t, uint16_t c)
                             b < NSTEP && (t->step[b].flags & SF_ACCENT), &y, 1u);
                 }
             }
-            if (s == si)                              /* ((Skiff) where it plays: its NUDGE, inside the grid) */
-                pr_bars(&pk, clamp(x + 2 + st->nudge * PR_CW / 64, PR_X0 + 1, PR_X0 + gw - 10), 9, col,
-                        (st->flags & SF_ACCENT) != 0u, &y, step_ratchet(st));
+            if (s == si) {                            /* ((Skiff) where it plays: its NUDGE, inside the grid) */
+                int32_t x0 = clamp(x + 2 + st->nudge * PR_CW / 64, PR_X0 + 1, PR_X0 + gw - 10);
+                pr_bars(&pk, x0, 9, col, (st->flags & SF_ACCENT) != 0u, &y, step_ratchet(st));
+                if (si + 1u < len && pr_goes_on(&pk, &t->step[si + 1u]) && x0 + 9 < x + 11)   /* ((Skipp) started */
+                    pr_bars(&pk, x0 + 9, x + 2 - x0, col, (st->flags & SF_ACCENT) != 0u, &y, 1u);   /* early, held */
+            }                                         /* on: one bar up to the next step's) */
             else                                      /* a TIE: the bars on through the gap before */
                 pr_bars(&pk, x - 1, si + 1u < len && t->step[si + 1u].time == ST_TIE ? 12 :   /* ((Skipp) the last */
                                     3 + (int32_t)tie_frac(&t->step[si]) * 9 / 64, col,        /* to its end) */

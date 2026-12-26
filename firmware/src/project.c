@@ -1079,7 +1079,7 @@ static int proj_unpack4(project_t *q, const uint8_t *b)
         memcpy(q->ord, b + pos + 1u, sizeof q->ord);
         for (t = 0; t < NTRK; t++)
             for (e = 0, n = 0; e <= ORD_N && !n; e++)
-                if ((n = q->ord[t][e] > (e ? NENT - 1u : ORD_N)) != 0)
+                if ((n = (q->ord[t][e] & (e ? 255u ^ ORD_OFF : 255u)) > (e ? ORD_RND : ORD_N)) != 0)
                     memset(q->ord[t], 0, sizeof q->ord[t]);
     }
     pos += 1u + PROJ_DX_KIT;                 /* (a kit of Skiff's DRUM-X there: gone with it) */

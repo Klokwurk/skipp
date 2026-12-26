@@ -69,7 +69,7 @@ static int sample_record_load(void)
     if (srec.slices)
         for (uint32_t i = 0; i < 16u; i++)
             sr_ranges[i + 1u] = (sr_range_t){h->zone[i].ls, h->zone[i].n};
-    srec.fault = srec.confirm = 0;
+    srec.fault = srec.confirm = srec.fresh = 0;
     srec.state = SR_TAKE;
     return 0;
 }
@@ -218,7 +218,7 @@ static int sample_record_pad_load(void)
         /* Legacy takes start at 0/0, with the saved state at the cut instead. */
         srec.seed[0] = z->ls ? 0 : z->pred;
         srec.seed[1] = z->ls ? 0 : z->idx;
-        srec.peak_known = srec.pad_dirty = srec.fault = 0;
+        srec.peak_known = srec.pad_dirty = srec.fault = srec.fresh = 0;
         srec.pad_gain = bank->gain[i] <= SMP_NORM_MAX ? bank->gain[i] : 0;
         srec.normalize = srec.pad_gain != 0;
         sr_ranges[0] = (sr_range_t){z->ls, z->le + 1u};

@@ -815,7 +815,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
-       S_NOTES_PART, S_SAMPLE_PART, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -849,7 +849,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "sample_part", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1232,6 +1232,21 @@ static void setup(int s)
     case S_EDIT_DIGITAL: eng(E_FM); go_title("EDIT 1"); break;
     case S_OP_ENV: eng(1); go_title("OP1 ENV"); break;
     case S_EDIT_WHEEL: eng(7); go_title("EDIT 1"); ui.hot_col = 1; ui.hot_t = 30; break;
+    case S_NOTES_EARLY:                             /* (Skipp) step 19, START -32, 2 STEPS: one bar; the header 2.1 */
+        roll_scene(S_ROLL_EMPTY);
+        track_defaults_steps(TSEL);
+        TSEL->p[P_SLEN] = 32;
+        TSEL->step[16] = (step_t){{60}, 1, ST_NOTE, 0, 100};
+        TSEL->step[18] = (step_t){{62, 65}, 2, ST_NOTE, 0, 100};
+        TSEL->step[24] = (step_t){{64}, 1, ST_NOTE, 0, 100};
+        go_page(GR_ROLL); song.playing = 0;
+        (void)len_set(TSEL, 18, 0, LEN_STEPS);
+        (void)len_set(TSEL, 24, 0, LEN_STEPS + 1);
+        TSEL->step[18].nudge = -32;
+        TSEL->step[24].nudge = 24;
+        cursor_set(18);
+        ui.hot_col = 1; ui.hot_t = 30; ui.msg_t = 0;
+        break;
     case S_NOTES_PART: {                            /* (Skipp) START between the steps, LENGTH 2.25 STEPS; a quarter one */
         uint32_t i;
         roll_scene(S_ROLL_EMPTY);
@@ -1600,6 +1615,8 @@ static void setup(int s)
         break;
     case S_PERF_LAYER:                              /* (Skiff) PERFORM: A F P kept (P 64 steps), C playing (saved */
     case S_VAR_LAYER:                               /* (Skipp) VARIATIONS, OCT+ held: the same T1, its PLAY ORDER */
+    case S_VAR_MUTED:                               /* (.. a place muted, the one playing too) */
+    case S_VAR_WRITE:                               /* (.. EDIT tapped: write mode) */
     case S_SIX_PERF:                                /* last), F staged for the next bar. ((phase 6) six_perform: the */
         song.playing = 0;                           /* last track but one selected, as design/mock_p6.py perform) */
         keep_as(0, 0); keep_as(0, 5);
@@ -1626,10 +1643,24 @@ static void setup(int s)
         song.playing = 1;
         go_home(); ui.layer = LAYER_PERF;
         if (s == S_VAR_LAYER) {
-            static const uint8_t o[6] = {5, 0, 2, 2, 5, 15};
+            static const uint8_t o[6] = {5, 0, 2, 2, 5, ORD_RND};
             memcpy(lists.ord[0], o, sizeof o);
             ord_pos[0] = 2;
             ui.layer = LAYER_VAR;
+        }
+        if (s == S_VAR_MUTED || s == S_VAR_WRITE) {
+            static const uint8_t o[6] = {5, 0, 2, 2, 5, ORD_RND};
+            memcpy(lists.ord[0], o, sizeof o);
+            ord_pos[0] = 2;
+            ui.layer = LAYER_VAR;
+            if (s == S_VAR_MUTED) {
+                lists.ord[0][2] |= ORD_OFF;             /* (C playing silent, the first C too; F sounds) */
+                lists.ord[0][3] |= ORD_OFF;
+            } else {
+                lys.wr = 2;
+                lys.pl = 5;
+                lys.pl_trk = 0;
+            }
         }
         break;
     case S_PLAY_GATE:                               /* (Skiff) notes on 1 3 5 7, 3 its own GATE 25 % ((2.0) NOTES' LENGTH
@@ -2368,8 +2399,7 @@ int main(int argc, char **argv)
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     char path[600];
     uint32_t p, s;
-    static const char *const SHOW[] = {"SKIPP", "HI-CON", "PAPER", "SAPPHIRE", "REEF", "PIRATE", "KELP", "DUSK",
-                                       "HORIZON", "ATARDECER", "SUNSET", "CALM"};   /* ((Skiff, R1) THEME's) */
+    static const char *const SHOW[] = {"SKIPP", "HI-CON", "PAPER", "REEF", "KELP", "DUSK", "SUNSET", "CALM"};   /* ((Skiff, R1) THEME's) */
     snprintf(path, sizeof path, "%s/report.txt", out);
     rep = fopen(path, "w");
     if (!rep) { fprintf(stderr, "cannot write %s\n", path); return 1; }
