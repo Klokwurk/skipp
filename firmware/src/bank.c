@@ -15,7 +15,8 @@
  *   584..631   their NUDGE (core.h nudge_pack)
  *   632..887   the motion, 64 x (step (bit 6: the id's bit 7), id (bit 7: a lock), value low, value high)
  *              (Skipp 0.9.2) and from its end down, in the places its events leave, the notes of a chord with a START or
- *              LENGTH of their own (bk_fine_put): 887 how many, 3 bytes each before it. 0 in every record written
+ *              LENGTH of their own (bk_fine_put): 887 how many, 3 bytes each before it; (0.9.3) + 128: the drum
+ *              lanes' own lengths, 8 bytes, between 887 and those. 0 in every record written
  *              before; firmware before reads past them (the notes start and end with their chord)
  * (Skiff 1.3) A record whose motion names an id from 128 on (P_COUNT passed 127: only one written with r[1] = P_COUNT,
  * a parameter added since phase 9 named) is version 2 (BK_VER2), its ids' bit 7 in bit 6 of their step byte; every
@@ -1141,7 +1142,7 @@ static int q_empty(const launch_t *q)               /* the pattern in q: no step
  * project load drops them: launch.c launch_drop). (#29) What went out changed and no waiting slot free (playing: they
  * are written stopped): it waits in q (done 2: nothing staged for the track meanwhile, stage_entry), the track counted
  * on the entry it left, until stopped (a chunk written then to make room) */
-/* (Skipp) PLAY ORDER: the variations written in OCT+'s write mode (ui_layer.c var_key), or set by its KNOB 2: the track
+/* (Skipp) PLAY ORDER: the variations written in OCT+'s write mode (ui_layer.c var_key), or set by its knobs: the track
  * plays them in that turn, one pass each, round and round, on from two places. lists.ord[k]: how many, then the entries
  * (ORD_RND any, ORD_OFF the place muted); ord_pos the place playing, ord_to the one staged, + 1 (0 none), ORD_JUMP too: by
  * ord_go, not as its next. SONG on: the song's list instead */

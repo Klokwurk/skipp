@@ -120,8 +120,13 @@ static void ec_cards(void)
     uint64_t acc, h;
     int even;
     char val[12];
-    if (drum_track(t))
+    if (drum_track(t)) {
         lane_follow(&ui.lane);
+    } else if (last_note != lane_seen) {               /* (a sample grid's pad) */
+        lane_seen = last_note;
+        if (sample_grid_lane(last_note) < NLANE)
+            ui.lane = (uint8_t)sample_grid_lane(last_note);
+    }
     l = ui.lane % NLANE;
     n = ring_len(t, l);
     h = ec_read(t, l, n, &acc);

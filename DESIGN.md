@@ -134,13 +134,11 @@ screen.
 **Write mode** (0.9, Jason's pick; `lys.wr`): EDIT tapped while OCT+ is held. The white keys are then the order's places in turn,
 the first over the order there was; that one alone just loops. An empty one is not copied. EDIT again, or OCT+ let go, ends it.
 Its row is framed in the record colour and says WRITING THE ORDER.
-**Its knobs** (0.9, Jason's ask: each a clear job; `ui_layer.c` `var_play` `var_set` `var_move`): KNOB 1 PLAYING, the next or last
-variation there is, launched; in an order a place on or back, and the order stays (muted places passed over). KNOB 2 NEXT, what
-comes after the one playing: -- (nothing: the place is out), each variation there is, RANDOM (`ORD_RND`: any but the one
-playing, drawn as it is staged). The first turn makes the order, the one playing before it; in write mode it sets the last place
-written. Its place is framed. KNOB 3 MOVE (Jason's pick): the variation KNOB 1 picked trades places with the one beside it, an
-empty one too (`ent_swap`: the PLAY ORDER, the scenes, what plays and is staged keep their loops; a chain's part stays). KNOB 4
-LAUNCH. None of them deletes a variation.
+**Its knobs** (0.9.3, Jason's ask: MOVE changes the order, one clear job each; `ui_layer.c` `var_place` `var_set` `var_move`): KNOB 1
+PLACE picks a place of the PLAY ORDER, framed, the one playing first. KNOB 2 PLAYS says what plays there: each variation there is,
+RANDOM (`ORD_RND`: any but the one playing, drawn as it is staged) or -- (the place is out); past the last place it adds one. KNOB 3
+MOVE takes that place earlier or later in the order (`ord_move`); the variations keep their letters. KNOB 4 LAUNCH. Playing a
+variation is its white key's alone. None of the knobs deletes a variation.
 **PERFORM** (ARP held) keeps mutes, throws and the scenes, on the white keys always (KEYS is gone).
 
 Add a combo here before adding it to the code. Every SHIFT combo has to appear on the SHIFT map.
@@ -204,6 +202,13 @@ curve.
 - On a range, every step where notes start takes it (any has it: out of all); an empty range: one note through all of it.
 - REC off, or armed and stopped, or playing with REC off. While a take records, the keys record as ever. OCT-'s map has it (KEYS: CHORD, in LOCK's place on that page), and with OCT- held the chord's keys are lit while playing too.
 - A full chord editor on SEL was built first and dropped before release: Jason preferred this. SEL stays SCALE.
+
+**EUCLID** (Skipp 0.9.3, Jason's ask, the look after JIANT's orbit view; `ui_euclid.c`, `fine.c` `ring_*`, tests/euclid_test.c): SEQ's page after PATTERN, on a DRUM or SAMPLE track. Each lane is a ring round one centre, lane 1 outermost, a dot a step, its hits larger, where it is now white; beside them the lanes' hits / steps. KNOB 1 HITS, KNOB 2 STEPS, KNOB 3 ROTATE, KNOB 4 or PRESETS LANE (a pad played picks its own). All of it live; a run of one knob is one undo.
+- Nothing is generated: HITS spreads that many hits as evenly as they go, and nothing changes unless a knob is turned.
+- It writes the same steps the NOTES grid shows. A lane put in by hand is a ring as it is (HITS says BY HAND): ROTATE turns it, accents along, STEPS leaves its steps; HITS spreads it anew.
+- **A lane's own length** (`core.h` `fine_t.len`): STEPS other than the pattern's LEN (OWN). Its steps 1 .. STEPS go round by themselves, always forward and on the grid, from PLAY or from where the pattern came in; NUDGE, RATCHET, conditions and locks stay the pattern's. STEPS at LEN: =LEN, it follows the pattern again. The grid ends such a lane where it does and marks its own place under it.
+- REC puts a hit into its lane's own round. TAKES and SEQ TOOLS that work by LEN (SHIFT, REVERSE, DOUBLE, HALF, COOK) leave those lanes; CLEAR, RANDOM, BEAT and a FREE TAKE put them back to LEN.
+- Kept in 9 bytes of the pattern's record that were empty (`bank.c` `bk_fine_put`): firmware before 0.9.3 plays all lanes at LEN.
 
 **A NOTE'S OWN START AND LENGTH** (Skipp 0.9.2, Jason's ask; `fine.c`, `ui_input.c` `sel_start`, `sel_length`): on NOTES, with some notes of a chord picked (their keys), KNOB 2 and KNOB 3 move and stretch only those, as finely as START BY and LENGTH BY say. Before, a step had one start and one length for the whole chord.
 - The step's NUDGE and GATE stay the chord's; a picked note's difference from them is an entry beside the steps. The whole chord moved with none picked: every note keeps its own difference. LENGTH with none picked makes all of them alike again.
