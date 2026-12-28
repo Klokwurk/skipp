@@ -2107,7 +2107,7 @@ function makeMockDevice(opt = {}) {
           }
         } else if (op === 9) rc = sndPut(k, e, a.slice(3));
         else if (op === 5) { if (!L[k][e][0] || (!v && e === 15)) rc = 1; else L[k][e][1] = v ? v - 1 : 16; }   /* ((2.0) 0: */
-        else if (op === 6) st.song = k;                                                                       /* CHAIN) */
+        else if (op === 6) { if (opt.skipp && k) rc = 1; else st.song = k; }   /* (Skipp 0.9.4: always OFF) */                                                                   /* CHAIN) */
         else if (op === 7) {                           /* ((2.0) NEW: the first free number) */
           const n = st.pool.findIndex((x) => !x);
           if (n < 0) rc = 4; else { st.pool[n] = st.tracks[k].p[29] || 16; L[k][e][0] = n + 1; if (st.cur[k] === e) rc = entryGo(k, e); }
@@ -3138,7 +3138,7 @@ async function readSong(d = dev, pool = true, poll = false) {
 }
 /* (2.0, INFO 58 01) the device has LIST2 (SONG ONCE, the chains), NEW, COPY+ and the pool's EMPTY, CLEAR UNUSED; a LIST
    request as LIST2 then */
-/* (Skipp) VARIATIONS in place of SONG: no song to switch, no REPS, a JOIN; a Skiff unit still gets Skiff's own controls */
+/* (Skipp) VARIATIONS in place of SONG: no song to switch (0.9.4 has none; a build before it, in a project from Skiff: shown to switch it off), no REPS, a JOIN; a Skiff unit still gets Skiff's own controls */
 const isSkipp = () => /skipp/i.test((dev && dev.info && dev.info.version) || "");
 const song2 = () => !!(dev && dev.info && dev.info.song2 & 1);
 const lreq = (op, k, e, v) => req.list(op, k, e, v, song2());

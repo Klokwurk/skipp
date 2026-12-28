@@ -1105,6 +1105,12 @@ async function editorLists() {
   ok(!p.rc && !p.tracks[0].muted, "song: RECALL the scene (its mutes)");
   ok(E.parse[C.PERFORM](await rq(E.req.perform(5, 2))).launch === 2 && E.parse[C.LIST](await rq(E.req.list(6, 1))).song,
      "song: LAUNCH BEAT, SONG on");
+  {
+    const n = attachMock({ skipp: true }), song = async (v) => E.parse[C.LIST2](await n.rq(E.req.list(6, v, 0, 0, true)), true);
+    const on = await song(1), off = await song(0);
+    ok(on.rc === 1 && !on.song && !off.rc && !off.song, "song: (Skipp 0.9.4) SONG 1 refused, 0 taken: always OFF");
+    n.done();
+  }
   ok(E.req.list(6, 0)[1].join() === "6,0" && E.req.list(1, 2, 3, 9)[1].join() === "1,2,3,9" && E.req.list(3, 2, 3)[1].join() === "3,2,3" &&
      E.req.perform(4)[1].join() === "4" && E.req.pool()[1].length === 0 && E.req.pool(7)[1].join() === "1,7", "song: the requests' bytes");
   done();

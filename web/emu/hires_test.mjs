@@ -103,7 +103,7 @@ const SCREENS = [
   ["mixer", (d) => d.tap(B.GLO)],
   ["shift", (d) => d.hold(B.HOME, 900)],            // (HOME held: SHIFT's map; let go: MENU)
   ["menu", (d) => d.letGo(), (d) => d.tap(B.HOME)],
-  ["insert", (d) => { d.tap(B.FX); d.tap(B.FX); }],  // (FX's second page: PRESETS' card, a knob's ring)
+  ["insert", (d) => { d.tap(B.FX); d.tap(B.FX); d.tap(B.FX); }],  // (FX's third page: PRESETS' card, a knob's ring)
 ];
 
 // ---- off until asked for; the frame the same with it on
