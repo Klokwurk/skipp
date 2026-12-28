@@ -517,6 +517,7 @@ static void tl_cook_notes(track_t *t, uint32_t len, uint32_t g)
 static struct { uint8_t on, hits, steps, rot, trk; } eu;
 static int tl_eu_on(void) { return eu.on != 0; }          /* (EUCLID open: ui_input.c, fine.c fine_tidy) */
 static step_t eu_from[NSTEP] __attribute__((section(".pool")));   /* the steps as EUCLID opened (the pool: .bss is tight) */
+static uint8_t eu_len[NLANE];                              /* .. and the lanes' own lengths (the lane it writes: LEN) */
 static track_t *eu_track(void) { return &trk[eu.trk % NTRK]; }
 static int eu_hit(uint32_t i)                           /* step i (0..) of the cycle repeated, turned by rot */
 {
@@ -536,7 +537,9 @@ static void eu_render(track_t *t)                       /* (t: ignored, EUCLID's
     t = eu_track();
     uint32_t len = tl_len(t), i, l = ui.lane % NLANE;
     memcpy(t->step, eu_from, sizeof t->step);
+    memcpy(fine[trk_index(t)].len, eu_len, NLANE);
     if (drum_track(t)) {
+        fine[trk_index(t)].len[l] = 0;
         for (i = 0; i < len; i++)
             grid_hit(t, i, l, eu_hit(i));
         return;
@@ -586,6 +589,7 @@ static void eu_open(track_t *t)
 {
     tl_undo_take(t, TL_UNDO[TL_EUCLID]);
     memcpy(eu_from, t->step, sizeof eu_from);
+    memcpy(eu_len, fine[trk_index(t)].len, NLANE);
     eu.trk = (uint8_t)trk_index(t);
     if (!eu.steps) {                                    /* (the first since the power came: 4 / 16) */
         eu.hits = 4;
@@ -631,6 +635,7 @@ static void eu_close(track_t *t, int apply)
         return;
     }
     memcpy(t->step, eu_from, sizeof t->step);
+    memcpy(fine[trk_index(t)].len, eu_len, NLANE);
 }
 
 /* ------------------------------------------------------- DOUBLE, HALF --- */
@@ -724,6 +729,8 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     int drum = drum_track(t);
     const char *msg = 0;
     l %= NLANE;
+    if (p >= TL_LCLR && p <= TL_LRND)
+        len = ring_len(t, l);                           /* ((Skipp) the lane's own) */
     if ((p == TL_DOUBLE || p == TL_HALF) && !tl_resize_ok(t, p, len))
         return 0;
     if (p == TL_COOK) {                                 /* (nothing there: nothing to cook, no undo copy) */
@@ -737,6 +744,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     tl_undo_take(t, TL_UNDO[p % TL_N]);
     switch (p) {
     case TL_CLEAR:
+        memset(fine[trk_index(t)].len, 0, NLANE);       /* ((Skipp) the lanes' own lengths too) */
         for (i = 0; i < len; i++)
             step_clear(&t->step[i]);
         msg = "SEQUENCE CLEARED";
@@ -746,6 +754,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     case TL_RIGHT: tl_shift(t, len, 1u); msg = "SHIFTED RIGHT"; break;
     case TL_RANDOM:
         if (drum) {
+            memset(fine[trk_index(t)].len, 0, NLANE);
             for (i = 0; i < len; i++)
                 step_clear(&t->step[i]);
             for (i = 0; i < NLANE; i++)
@@ -767,9 +776,11 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     case TL_HALF:
         str_cpy(b, p == TL_DOUBLE ? "DOUBLED: " : "HALVED: ", sizeof b);
         fmt_int(b + str_len(b), (int32_t)(p == TL_DOUBLE ? tl_double(t, len) : tl_half(t, len)));
+        ring_keep(ring_lanes(t), t->step, undo.step);               /* ((Skipp) a lane with a length of its own: as it was) */
         str_cpy(b + str_len(b), " STEPS", sizeof b - str_len(b));
         return b;                                       /* (nothing emptied inside the new LEN: no unlock) */
     case TL_BEAT:                                       /* four on the floor, the backbeat, 8th hats */
+        memset(fine[trk_index(t)].len, 0, NLANE);
         for (i = 0; i < len; i++) {
             step_clear(&t->step[i]);
             if (i % 4u == 0u) grid_hit(t, i, DV_KICK, 1);
@@ -802,6 +813,8 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         msg = b;
         break;
     }
+    if (p < TL_BEAT)
+        ring_keep(ring_lanes(t), t->step, undo.step);               /* ((Skipp) .. here too: these go by the pattern's LEN) */
     tl_unlock(t, was, len);
     return msg;
 }

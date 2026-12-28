@@ -553,9 +553,9 @@ static const page_t *page_over;   /* a quick layer's own four knobs (ui_layer.c)
 static const page_t *cur_page(void) { return page_over ? page_over : &PAGES[ui.page]; }
 
 /* (FM6 LAB) a sheet: a page whose four knobs are a window over a table, SELECT moving it before the pages beside it
- * (FM6's OPERATOR and ALL OPS: ui_input.c SHEETS). sheet_of: the page's, or 0 */
+ * (FM6's OPERATOR and ALL OPS, (Skipp) SEQ > EUCLID with one window: ui_input.c SHEETS). sheet_of: the page's, or 0 */
 typedef struct {
-    uint8_t graph, eng, nwin, *win;              /* the page (GR_*), the engine it is for, its windows, the one shown */
+    uint8_t graph, eng, nwin, *win;              /* the page (GR_*), the engine it is for (EUCLID: page_visible), its windows, the one shown */
     void (*knob)(uint32_t k, int32_t s);
     void (*cards)(void);
     uint32_t (*sig)(void);                       /* what the cards and the panel show (ui_graph.c graph_signature) */
@@ -685,6 +685,8 @@ static int page_visible(uint32_t i)
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const sheet_t *sh = sheet_of(PAGES[i].graph);
     uint32_t id = PAGES[i].id[0];
+    if (PAGES[i].graph == GR_EUCLID)
+        return ring_track(TSEL);
     if (PAGES[i].graph == GR_SAMPLE_GRID)
         return sample_grid_track(TSEL);
     if (sh)
@@ -1662,7 +1664,7 @@ static uint32_t fnv(uint32_t h, const void *p, uint32_t n)
 static uint32_t steps_sig(const track_t *t)
 {
     const fine_t *f = &fine[trk_index(t)];
-    return fnv(fnv(2166136261u, t->step, sizeof t->step), f->e, f->n * sizeof f->e[0]);
+    return fnv(fnv(fnv(2166136261u, t->step, sizeof t->step), f->e, f->n * sizeof f->e[0]), f->len, sizeof f->len);
 }
 static uint32_t track_sig(const track_t *t)      /* the sound (an FM6 track's patch), the steps */
 {
@@ -2030,6 +2032,7 @@ static void track_defaults_steps(track_t *t)
 {
     uint32_t i;
     motion_reset(t);
+    fine[trk_index(t)] = FINE_NONE;
     for (i = 0; i < NSTEP; i++)
         step_clear(&t->step[i]);
 }

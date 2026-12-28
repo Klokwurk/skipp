@@ -574,7 +574,10 @@ static void graph_grid(const track_t *t, uint16_t c)
         pad[1] += (char)l;
         cv_text_on(10, y - 1, &AF_S, sample ? pad : drum_lane_abbr(t, l),
                    !sample && ((drum_mute[trk_index(t)] >> l) & 1u) ? T_DIM : sel ? T_ACCENT : T_MID, row);
-        for (i = 0; i < 16u && base + i < len; i++) {
+        uint32_t own = fine[trk_index(t)].len[l], at = ring_pos(t, l);   /* (Skipp) its own length: its steps end */
+        if (own && at < len && at / 16u == ui.bank)                       /* there, where it is marked under it */
+            cv_rect(40 + (int32_t)(at % 16u) * 12, y + 13, 10, 1, T_TEXT);
+        for (i = 0; i < 16u && base + i < len && (!own || base + i < own); i++) {
             const step_t *st = &t->step[base + i];
             uint32_t b = 1u << l;
             int32_t x = 40 + (int32_t)i * 12, hx = clamp(x + st->nudge * 12 / 64, 40, 220);   /* ((Skiff) its NUDGE) */
@@ -959,6 +962,10 @@ static uint32_t steps_hash(const track_t *t)
     for (i = 0; i < fine[trk_index(t)].n; i++) {    /* ((Skipp) the roll draws them) */
         const fine_note_t *e = &fine[trk_index(t)].e[i];
         h = (h ^ (e->step | (uint32_t)e->note << 8 | (uint32_t)(uint8_t)e->start << 16 | (uint32_t)e->end << 24)) * 16777619u;
+    }
+    for (i = 0; i < NLANE; i++) {                   /* .. the lanes' own lengths, where they are */
+        uint32_t l = fine[trk_index(t)].len[i];
+        h = (h ^ (l ? l | ring_pos(t, i) << 8 : 0u)) * 16777619u;
     }
     return h;
 }
@@ -2510,6 +2517,7 @@ static void draw_graph(void)
             break;
         case GR_FMOP:
         case GR_FMALL:
+        case GR_EUCLID:
             cv_oy = 0;
             sheet_of(pg->graph)->draw(t, c);
             break;

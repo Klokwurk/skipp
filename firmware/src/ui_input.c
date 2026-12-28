@@ -150,14 +150,20 @@ static uint32_t oct_leds(void)
     return (song.octave < 0 ? 1u : 0u) | (song.octave > 0 ? 2u : 0u);
 }
 
+/* (Skipp) lane l's steps the grid shows: the pattern's, or fewer with a length of its own (EUCLID) */
+static uint32_t lane_vis(const track_t *t, uint32_t l)
+{
+    uint32_t len = (uint32_t)t->p[P_SLEN], n = ring_len(t, l);
+    return n < len ? n : len;
+}
 /* the key LEDs on the grid, bit k = key k: the white keys show where the selected lane hits on the page
  * shown (its accents while ACC is held), the step playing inverted (a light walks over them); the black keys
  * the lane selected, ACC while held, the page keys while there is more than one page */
 static uint32_t grid_leds(void)
 {
     const track_t *t = TSEL;
-    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], b = 1u << ui.lane, acc = (uint32_t)black_held(GK_ACC);
-    uint32_t ph = song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank ? t->seq_idx % 16u : 0xFFu;
+    uint32_t k, m = 0, len = lane_vis(t, ui.lane), b = 1u << ui.lane, acc = (uint32_t)black_held(GK_ACC);
+    uint32_t at = ring_pos(t, ui.lane), ph = song.playing && at < len && at / 16u == ui.bank ? at % 16u : 0xFFu;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k), on;
         if (!key_black(k)) {
@@ -165,7 +171,7 @@ static uint32_t grid_leds(void)
             on = i < len && ((acc ? grid_accents(t, &t->step[i]) : grid_lanes(t, &t->step[i])) & b) != 0u;
             on ^= (uint32_t)(p == ph);
         } else {
-            on = p < NLANE ? p == ui.lane : p == GK_ACC ? acc : len > 16u;
+            on = p < NLANE ? p == ui.lane : p == GK_ACC ? acc : t->p[P_SLEN] > 16;
         }
         m |= on << k;
     }
@@ -180,8 +186,8 @@ static uint32_t grid_leds(void)
 static uint32_t grid_beats(void)
 {
     const track_t *t = TSEL;
-    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], b = 1u << ui.lane, acc = (uint32_t)black_held(GK_ACC);
-    uint32_t ph = song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank ? t->seq_idx % 16u : 0xFFu;
+    uint32_t k, m = 0, len = lane_vis(t, ui.lane), b = 1u << ui.lane, acc = (uint32_t)black_held(GK_ACC);
+    uint32_t at = ring_pos(t, ui.lane), ph = song.playing && at < len && at / 16u == ui.bank ? at % 16u : 0xFFu;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k), i = ui.bank * 16u + p;
         if (key_black(k) || p % 4u || i >= len || p == ph)
@@ -1092,7 +1098,7 @@ static int fine_set(track_t *t, fine_t *f, uint32_t i, uint32_t p, int32_t start
     if (!e) {
         if (!start && !end)
             return 1;
-        if (f->n >= FINE_N || !fine_room(motion_count(t), f->n + 1u)) {
+        if (f->n >= FINE_N || !fine_room(motion_count(t), f->n + 1u, ring_mask(f))) {
             ui_message("FINE NOTES FULL");
             return 0;
         }
@@ -3161,6 +3167,7 @@ timeout:
     ui_message("SETUP CANCELLED");
 }
 
+#include "ui_euclid.c"                                  /* (Skipp) SEQ > EUCLID */
 #include "ui_fm6.c"                                     /* (FM6 LAB) EDIT > OPERATOR, ALL OPS: FM6's patch */
 
 /* (FM6 LAB) the sheets (ui.c sheet_t): their pages' every hook (the knobs, cards, panel, header, PRESETS, SELECT,
@@ -3170,6 +3177,7 @@ static const sheet_t SHEETS[] = {
      "OPERATOR"},
     {GR_FMALL, ENGI_FM6, FM_NWIN, &fm_ui[2], fm_all_knob, fm_all_cards, fm_sig, graph_fm_all, fm_all_title, fm_op_turn,
      "OPERATOR"},
+    {GR_EUCLID, 0, 1, &ec.win, ec_knob, ec_cards, ec_sig, graph_euclid, ec_title, ec_pick, "LANE"},
 };
 static const sheet_t *sheet_of(uint32_t g)
 {

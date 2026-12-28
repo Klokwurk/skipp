@@ -182,7 +182,7 @@ static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uin
     f = motion_guard();
     for (i = 0; i < motion.count; i++)
         if (motion.event[i].place == (k << 6 | step) && MOTION_ID(&motion.event[i]) == id) break;
-    if (i == MOTION_MAX || (i == motion.count && !fine_room(motion_count(t) + 1u, fine[k].n))) {   /* ((Skipp) fine.c) */
+    if (i == MOTION_MAX || (i == motion.count && !fine_room(motion_count(t) + 1u, fine[k].n, ring_mask(&fine[k])))) {   /* ((Skipp) fine.c) */
         motion_full = 1;
         motion_unguard(f);
         return 2;

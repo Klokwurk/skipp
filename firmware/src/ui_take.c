@@ -216,6 +216,7 @@ static struct {
     int16_t bpm0, len0, div0;                           /* the tempo, LEN and DIV it opened with */
 } fr;
 static step_t fr_from[NSTEP] __attribute__((section(".pool")));   /* the steps as it opened */
+static uint8_t fr_len[NLANE];                          /* .. the lanes' own lengths */
 static uint16_t fr_on[FR_NON] __attribute__((section(".pool")));  /* the phrase's onsets: ms / 2 after its first */
 #define FE_T(e) ((e) & 0x7FFFu)
 #define FE_NOTE(e) (((e) >> 15) & 127u)
@@ -412,6 +413,7 @@ static void fr_render(void)
     if (own)
         ed_close(t, tmp, len, 0);                       /* (folded: TIEs where they can be; it writes steps 1..LEN) */
     fm1_irq_off();                                      /* the audio ISR must not see half a pattern */
+    memset(fine[trk_index(t)].len, 0, NLANE);           /* ((Skipp) by LEN, every lane) */
     memcpy(t->step, tmp, sizeof tmp);                   /* (own: the same 1..LEN again; past LEN: empty) */
     fm1_irq_on();
     t->p[P_SLEN] = (int16_t)len;
@@ -444,6 +446,7 @@ static int free_open(uint32_t k)
     }
     tl_undo_take(t, "FREE TAKE");                       /* (one undo: SAVE held) */
     memcpy(fr_from, t->step, sizeof fr_from);
+    memcpy(fr_len, fine[trk_index(t)].len, NLANE);
     fr.len0 = t->p[P_SLEN];
     fr.div0 = t->p[P_SDIV];
     fr.bpm0 = song.g[G_BPM];
@@ -483,6 +486,7 @@ static void fr_close(int keep)
     if (!keep && trk_pat(fr.trk) == fr.pat) {          /* (another pattern on it meanwhile: left as it is) */
         fm1_irq_off();
         memcpy(t->step, fr_from, sizeof fr_from);
+        memcpy(fine[trk_index(t)].len, fr_len, NLANE);
         t->p[P_SLEN] = fr.len0;
         t->p[P_SDIV] = fr.div0;
         fm1_irq_on();
@@ -560,6 +564,7 @@ static void take_commit(uint32_t k)
             ed_close(t, tmp, len, 0);                 /* (folded: TIEs where they can be; at once, the IRQ off) */
             t->seq_active = 1;
         } else {
+            ring_keep(ring_lanes(t), tmp, t->step);               /* ((Skipp) a lane with a length of its own: not a take's) */
             fm1_irq_off();                            /* the audio ISR must not see half a pattern */
             memcpy(t->step, tmp, sizeof tmp);
             t->seq_active = 1;

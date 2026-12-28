@@ -25,9 +25,20 @@ static uint32_t dir_now(const track_t *t);
 static int dir_open(uint32_t d);
 static uint32_t seq_after(uint32_t d, uint32_t i, uint32_t down, uint32_t len);
 static uint32_t step_samples(const track_t *t, uint32_t period, uint32_t idx);
+static int rec_put(track_t *t, step_t *s, uint32_t note, uint32_t vel);
 
-/* a record's room for n entries beside m motion events (bank.c: its 64 places of 4 bytes) */
-static int fine_room(uint32_t m, uint32_t n) { return !n || m * 4u + 3u * n + 1u <= MOTION_MAX * 4u; }
+/* the lanes of f with a length of their own, bit l */
+static __attribute__((noinline)) uint32_t ring_mask(const fine_t *f)
+{
+    uint32_t l, m = 0;
+    for (l = 0; l < NLANE; l++)
+        m |= (uint32_t)(f->len[l] != 0u) << l;
+    return m;
+}
+/* n entries' bytes in a record (rings: lanes with a length too), their room beside m motion events (bank.c: its 64 places
+ * of 4 bytes) */
+static uint32_t fine_size(uint32_t n, uint32_t rings) { return n || rings ? 3u * n + (rings ? NLANE : 0u) + 1u : 0u; }
+static int fine_room(uint32_t m, uint32_t n, uint32_t rings) { return m * 4u + fine_size(n, rings) <= MOTION_MAX * 4u; }
 static fine_note_t *fine_in(fine_t *f, uint32_t i, uint32_t p)
 {
     uint32_t j;
@@ -165,15 +176,117 @@ static __attribute__((noinline)) void fine_cut(track_t *t, uint32_t note)   /* n
         if (fine_v[trk_index(t)][v].st == 2u && fine_v[trk_index(t)][v].note == note)
             fine_end(t, v);
 }
+/* ---- the lanes with a length of their own ---- */
+/* Their hits are the first len of the lane's in the steps; they go round forward whatever the track's DIR, a step with
+ * each of the track's (its DIV and SWING), from PLAY or from where the pattern came in. A step's CHANCE, velocity and
+ * accent count; NUDGE, RATCH, conditions and locks are the pattern's steps'. seq_step passes these lanes over */
+static uint32_t ring_cnt[NTRK];                        /* steps since then; ~0: the first is next */
+static uint32_t ring_off[NTRK];                        /* what sounds of them (ring_on, bit l) ends after this */
+static uint8_t ring_on[NTRK], ring_skip[NTRK];         /* ring_skip: recorded ahead into their next step, heard already */
+static const uint8_t *grid_lane_notes(const track_t *t);
+static int drum_track(const track_t *t);
+static int sample_grid_track(const track_t *t);
+static uint32_t step_chance(const step_t *s);
+static int ring_track(const track_t *t) { return drum_track(t) || sample_grid_track(t); }
+static uint32_t ring_lanes(const track_t *t) { return ring_track(t) ? ring_mask(&fine[trk_index(t)]) : 0u; }
+/* a lane's steps: its own length, or the pattern's */
+static uint32_t ring_len(const track_t *t, uint32_t l)
+{
+    uint32_t n = fine[trk_index(t)].len[l % NLANE];
+    return n ? n : t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
+}
+/* the step of lane l playing (NSTEP: none) */
+static uint32_t ring_pos(const track_t *t, uint32_t l)
+{
+    uint32_t c = ring_cnt[trk_index(t)];
+    if (!song.playing)
+        return NSTEP;
+    if (!fine[trk_index(t)].len[l % NLANE])
+        return t->seq_idx;
+    return c == ~0u ? NSTEP : c % ring_len(t, l);
+}
+static __attribute__((noinline)) void ring_end(track_t *t)
+{
+    uint32_t l, k = trk_index(t), on = ring_on[k];
+    const uint8_t *nn = grid_lane_notes(t);
+    ring_on[k] = 0;
+    for (l = 0; l < NLANE; l++)
+        if ((on >> l) & 1u)
+            trk_note_off(t, nn[l]);
+}
+/* the track goes on a step (seq_tick); sil: its place in the PLAY ORDER is muted */
+static __attribute__((noinline)) void ring_step(track_t *t, uint32_t period, uint32_t sil)
+{
+    uint32_t k = trk_index(t), l, c = ++ring_cnt[k], m = ring_lanes(t), skip = ring_skip[k], on = 0;
+    const uint8_t *nn = grid_lane_notes(t);
+    ring_skip[k] = 0;
+    if (sil || !m) {
+        ring_end(t);
+        return;
+    }
+    for (l = 0; l < NLANE; l++) {
+        const step_t *s = &t->step[c % ring_len(t, l) % NSTEP];
+        if (!((m >> l) & 1u) || s->time != ST_NOTE || !((s->hit >> l) & 1u) || ((skip >> l) & 1u))
+            continue;
+        if (step_chance(s) < 100u && rng() % 100u >= step_chance(s))
+            continue;
+        if (!on)
+            ring_end(t);
+        on |= 1u << l;
+        trk_note_on(t, nn[l], (s->flags & SF_ACCENT) || ((s->acc >> l) & 1u) ? 127u : s->vel ? s->vel : 96u);
+    }
+    if (on) {
+        ring_on[k] = (uint8_t)on;
+        ring_off[k] = period * (uint32_t)t->p[P_SGATE] / 128u;
+    }
+}
+/* a drum note played while recording: into its lane's own round (rec_note), the next step past the middle of this one
+ * (late). 0: not on such a lane */
+static __attribute__((noinline)) int ring_rec(track_t *t, uint32_t note, uint32_t vel, uint32_t late)
+{
+    uint32_t k = trk_index(t), l, c = ring_cnt[k] + late, m = ring_lanes(t);
+    const uint8_t *nn = grid_lane_notes(t);
+    for (l = 0; l < NLANE && nn[l] != note; l++)
+        ;
+    if (l == NLANE || !((m >> l) & 1u))
+        return 0;
+    (void)rec_put(t, &t->step[c == ~0u ? 0u : c % ring_len(t, l) % NSTEP], note, vel);
+    if (late)
+        ring_skip[k] |= (uint8_t)(1u << l);
+    return 1;
+}
+/* the main loop: lanes m (those) of steps to as from has them (a tool or a take went by the pattern's LEN) */
+static void ring_keep(uint32_t m, step_t *to, const step_t *from)
+{
+    uint32_t i;
+    for (i = 0; m && i < NSTEP; i++) {
+        uint32_t h = from[i].time == ST_NOTE ? from[i].hit & m : 0u;
+        if (to[i].time != ST_NOTE) {
+            if (!h)
+                continue;
+            to[i] = (step_t){{0}, 0, ST_NOTE};
+        }
+        to[i].hit = (uint8_t)((to[i].hit & ~m) | h);
+        if (to[i].hit)                                 /* (without hits: acc holds a chord's ties) */
+            to[i].acc = (uint8_t)((to[i].acc & ~m) | (from[i].acc & h));
+        if (!to[i].hit && !to[i].n)
+            to[i] = (step_t){{0}, 0, ST_REST};
+    }
+}
+
 static __attribute__((noinline)) void fine_stop(track_t *t)
 {
     uint32_t v;
+    ring_end(t);
     for (v = 0; v < FINE_VOICES; v++)
         fine_end(t, v);
 }
 static __attribute__((noinline)) void fine_tick(track_t *t, uint32_t n)
 {
     uint32_t v, k = trk_index(t);
+    ring_off[k] = ring_off[k] > n ? ring_off[k] - n : 0u;
+    if (ring_on[k] && !ring_off[k])
+        ring_end(t);
     for (v = 0; v < FINE_VOICES; v++) {
         uint32_t s = fine_v[k][v].st;
         if (!s)

@@ -155,6 +155,8 @@ static __attribute__((noinline)) void launch_swap(track_t *t)
             q->step[i] = s;
         }
         fine_swap(&fine[k], &q->fine);
+        ring_cnt[k] = ~0u;                         /* (its own lanes from their first step) */
+        ring_skip[k] = 0;
         for (i = 0; i < 5u; i++) {
             int16_t v = t->p[LAUNCH_TIME[i]];
             t->p[LAUNCH_TIME[i]] = q->time[i];

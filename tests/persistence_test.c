@@ -397,7 +397,7 @@ static int autosave_test(void)
     song.g[G_BPM] = 97;
     str_cpy(proj_name, "MY TUNE", sizeof proj_name);
     trk[0].step[9] = (step_t){.note = {60, 64}, .n = 2, .time = ST_NOTE};   /* (Skipp) one note's own start (fine.c) */
-    fine[0] = (fine_t){1, {{9, 64, 12, 20}}};
+    fine[0] = (fine_t){.n = 1, .e = {{9, 64, 12, 20}}};
     as_run(70000u);
     memcpy(st, trk[0].step, sizeof st);
     b0 = as_erases;

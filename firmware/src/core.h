@@ -457,7 +457,9 @@ static const char *const TC_NAME[TC_COUNT] = {"--", "FILL", "!FILL", "1:2", "2:2
 #define FINE_N 32u
 #define FINE_FAR 63                                    /* a note's start: at most this far from its step's */
 typedef struct { uint8_t step, note; int8_t start; uint8_t end; } fine_note_t;
-typedef struct { uint8_t n; fine_note_t e[FINE_N]; } fine_t;
+/* .. and, on the drum and sample grids, a lane's own length (EUCLID's STEPS, Jason's): 0 the pattern's LEN (every older
+ * pattern), else its steps 1 .. len go round by themselves beside the others (fine.c ring_step) */
+typedef struct { uint8_t n, len[NLANE]; fine_note_t e[FINE_N]; } fine_t;
 typedef struct {                 /* a step as formats 1..4 (projects to FUN4) stored it: no hits */
     uint8_t note[4];
     uint8_t n, time, flags, vel;

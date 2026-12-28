@@ -221,14 +221,21 @@ static int bk_write(uint32_t c)
 
 /* (Skipp) the notes with a START or LENGTH of their own (core.h fine_t) in record r, in what its motion leaves of its 64
  * places (0 in every record before, not read by the firmware that wrote those: it plays the pattern without them), from
- * the end down: the last byte how many, then 3 bytes each: step | the note's place in its chord << 6 | start + 64 << 8 |
+ * the end down: the last byte how many (+ 128: then the lanes' own lengths, 8 bytes, lane 1's first; Skipp 0.9.2 reads
+ * neither those nor the notes'), then 3 bytes each: step | the note's place in its chord << 6 | start + 64 << 8 |
  * end << 15. No room can't be (fine_room: where a motion event or an entry is added); if it is, none */
 static void bk_fine_put(uint8_t *r, const step_t *st, const fine_t *fn)
 {
     uint32_t i, n = 0, c, w;
     uint8_t *b = r + BK_REC - 1u;
-    if (!fine_room(r[7] & 127u, fn->n) || (r[7] & 127u) == MOTION_MAX)
+    uint32_t rings = ring_mask(fn);
+    if (!fine_room(r[7] & 127u, fn->n, rings) || (r[7] & 127u) == MOTION_MAX)
         return;
+    if (rings) {
+        *b = 128u;
+        b -= NLANE;
+        memcpy(b, fn->len, NLANE);
+    }
     for (i = 0; i < fn->n; i++) {
         const fine_note_t *e = &fn->e[i];
         for (c = 0; c < st[e->step].n && st[e->step].note[c] != e->note; c++)
@@ -241,15 +248,21 @@ static void bk_fine_put(uint8_t *r, const step_t *st, const fine_t *fn)
         b[1 - (int32_t)(3u * n)] = (uint8_t)(w >> 8);
         b[2 - (int32_t)(3u * n)] = (uint8_t)(w >> 16);
     }
-    *b = (uint8_t)n;
+    r[BK_REC - 1u] |= (uint8_t)n;
 }
 static void bk_fine_get(fine_t *fn, const step_t *st, const uint8_t *r)
 {
     const uint8_t *b = r + BK_REC - 1u;
-    uint32_t i, m = r[7] & 127u, n = m < MOTION_MAX ? *b : 0u;
+    uint32_t i, m = r[7] & 127u, n = m < MOTION_MAX ? *b & 127u : 0u, rings = m < MOTION_MAX && *b >> 7;
     fn->n = 0;
-    if (n > FINE_N || !fine_room(m, n))
+    memset(fn->len, 0, NLANE);
+    if (n > FINE_N || !fine_room(m, n, rings))
         return;
+    if (rings) {
+        b -= NLANE;
+        for (i = 0; i < NLANE; i++)
+            fn->len[i] = b[i] <= NSTEP ? b[i] : 0u;
+    }
     for (i = 1; i <= n; i++) {
         uint32_t w = b[-(int32_t)(3u * i)] | (uint32_t)b[1 - (int32_t)(3u * i)] << 8 | (uint32_t)b[2 - (int32_t)(3u * i)] << 16;
         uint32_t s = w & 63u, c = (w >> 6) & 3u, end = (w >> 15) & 127u;
@@ -809,8 +822,10 @@ static __attribute__((noinline)) void take_part(uint32_t k, uint32_t j, uint32_t
     undo.keep = 0;
     memcpy(undo.p, t->p, sizeof undo.p);
     undo.pid = (uint8_t)(id + 1u);
-    if (!bk_pack_raw(bk_rec, k, tmp, v, &ms, (ms.on >> k) & 1u, &fn) || pat_decode(t, id, undo.step, v, &undo.motion_backup, &undo.fine) ||
-        pat_keep_rec(id, bk_rec)) {
+    i = (uint32_t)pat_decode(t, id, undo.step, v, &undo.motion_backup, &undo.fine);
+    if (!i)
+        ring_keep(ring_track(t) ? ring_mask(&fn) : 0u, tmp, undo.step);   /* ((Skipp) as take_commit) */
+    if (i || !bk_pack_raw(bk_rec, k, tmp, v, &ms, (ms.on >> k) & 1u, &fn) || pat_keep_rec(id, bk_rec)) {
         undo.trk = 0;                              /* (not kept: nothing to undo) */
         return;
     }
@@ -831,9 +846,9 @@ static __attribute__((noinline)) void take_part(uint32_t k, uint32_t j, uint32_t
 static void rec_motion_of(uint8_t *r, uint32_t id)  /* pattern id's stored automation into record r (motion_lost) */
 {
     if (!pat_read(id, bk_buf)) {
-        uint32_t n = (r[7] & 127u) < MOTION_MAX ? r[BK_REC - 1u] : 0u, tail = n ? 1u + 3u * n : 0u;   /* ((Skipp) r's */
-        if (!fine_room(bk_buf[7] & 127u, n))                                                          /* own notes' starts */
-            tail = 0;                                                                                 /* stay: bk_fine_put) */
+        uint32_t n = (r[7] & 127u) < MOTION_MAX ? r[BK_REC - 1u] : 0u, tail = fine_size(n & 127u, n >> 7);
+        if (!fine_room(bk_buf[7] & 127u, n & 127u, n >> 7))       /* ((Skipp) r's own notes' starts, lanes' lengths */
+            tail = 0;                                             /* stay: bk_fine_put) */
         r[7] = bk_buf[7];
         memcpy(r + BK_MOT, bk_buf + BK_MOT, (bk_buf[7] & 127u) * 4u);
         memset(r + BK_MOT + (bk_buf[7] & 127u) * 4u, 0, BK_REC - BK_MOT - (bk_buf[7] & 127u) * 4u - tail);
@@ -1365,7 +1380,7 @@ static int stage_entry(uint32_t k, uint32_t e, uint32_t m, uint32_t adv, uint32_
         for (i = 0; i < 5u; i++)                   /* ((2.0.2) GATE the default, as ent_go's) */
             q->time[i] = BK_TIME[i] == P_SGATE ? TP[P_SGATE].def : motion_base_value(t, BK_TIME[i]);
         memset(&q->motion, 0, sizeof q->motion);
-        q->fine.n = 0;
+        q->fine = FINE_NONE;
         id = PAT_NONE;
     } else if (id == PAT_NONE || pat_decode(t, id, q->step, q->time, &q->motion, &q->fine))
         return 1;

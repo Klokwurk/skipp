@@ -875,6 +875,10 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
     /* past its middle: the next step, (Skiff) the next in its direction (RAND: unknown, so the playing one) */
     uint32_t next = t->seq_pos > step_samples(t, period, t->seq_idx) / 2u && !dir_open(dir_now(t));
     step_t *s;
+    if (ring_rec(t, note, vel, t->seq_pos > step_samples(t, period, t->seq_idx) / 2u)) {   /* (Skipp) fine.c */
+        t->seq_active = 1;
+        return;
+    }
     if (next)
         idx = seq_peek(t, len);
     s = &t->step[idx];
@@ -1374,6 +1378,8 @@ static void seq_start(void)
         t->seq_cnt = 0;                            /* (Skiff) a run starts: its direction's first step */
         seq_dm[i] = 0;                             /* (Skipp) P_DIR's own, the matrix's DIR from the step after */
         seq_dph[i] = (uint32_t)t->p[P_LPHASE] << 25;
+        ring_cnt[i] = ~0u;                         /* (Skipp) the lanes with a length of their own (fine.c) */
+        ring_skip[i] = 0;
         t->nud = 0;                                /* (Skiff) no NUDGE pending */
         t->rskip_n = 0;
         t->rh_n = 0;
@@ -1686,8 +1692,9 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     if (m && !miss && !(skip & SEQ_REP))
         fol_step(t, nn, m);                         /* ((2.1) its chord now, for the tracks following it) */
     const uint8_t *lanes = grid_lane_notes(t);
+    uint32_t own = s->hit && song.playing ? ring_lanes(t) : 0u;   /* (Skipp) (ring_step's) */
     for (i = 0; i < NLANE; i++)
-        if ((s->hit >> i) & 1u) {
+        if (((s->hit & ~own) >> i) & 1u) {
             nn[m] = lanes[i];
             vv[m] = (uint8_t)((s->acc >> i) & 1u ? 127u : vel);
             sk |= ((skip >> (8u + i)) & 1u) << m;
@@ -1937,7 +1944,7 @@ static __attribute__((noinline)) void seq_on(track_t *t, uint32_t period, uint32
 static void seq_tick(track_t *t, uint32_t n)
 {
     uint32_t period, len;
-    if (fine_live[trk_index(t)])
+    if (fine_live[trk_index(t)] | ring_on[trk_index(t)])
         fine_tick(t, n);                            /* (Skipp) the notes with a start or an end of their own */
     if (t->seq_n && !t->seq_hold) {
         if (t->seq_off > n)
@@ -1972,6 +1979,7 @@ static void seq_tick(track_t *t, uint32_t n)
         seq_on(t, period, ln);
         rec_hold(t, t->seq_idx, ln);
         seq_enter(t, period, ln);                   /* (Skiff) it plays: now, later or already (NUDGE) */
+        ring_step(t, period, (ord_sil >> trk_index(t)) & 1u);   /* (Skipp) the lanes with a length of their own */
     }
     if (t->nud)
         seq_nudge(t, period, len ? len : 1u);

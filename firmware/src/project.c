@@ -1546,7 +1546,7 @@ static int project_restore_runtime(const project_t *input)
             t->p[i] = (int16_t)param_fit(d, s->p[i]);
         }
         t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset >= PROJ_DEF_KEEP ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
-        fine[k].n = 0;                                  /* (Skipp) (the patterns hold them) */
+        fine[k] = FINE_NONE;                            /* (Skipp) (the patterns hold them) */
 #if FELUCCA_LEGACY
         memcpy(t->step, s->step, sizeof t->step);
         proj_steps(t->step);
@@ -1793,6 +1793,7 @@ static uint32_t autosave_sig(void)
         h = as_mix(h, &t->user, 1);                   /* ((2.0, #20) the user sound it is on: SKF4 holds it) */
         h = as_mix(h, t->step, sizeof t->step);
         h = as_mix(h, fine[i].e, fine[i].n * sizeof fine[i].e[0]);   /* (Skipp) */
+        h = as_mix(h, fine[i].len, sizeof fine[i].len);
         h = as_mix(h, fm6_patch[i], sizeof fm6_patch[i]);
     }
     for (i = 0; i < G_COUNT; i++)                       /* ((Skiff U3) not the unit's CLOCK MIDI IN TUNE, ui.c) */

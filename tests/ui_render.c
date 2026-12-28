@@ -709,6 +709,7 @@ static void drum(uint32_t kit)
         if (i == 0u) s->hit |= 128u, s->acc |= 128u;
     }
     trk[3].p[P_SLEN] = 32;
+    fine[3] = FINE_NONE;
 }
 static void eng(uint32_t e) { set_engine_of(TSEL, e); }
 /* (Skiff phase 5) track k's steps saved into its entry e as a pattern of their own (the pattern it was on untouched) */
@@ -815,7 +816,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
-       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_SAMPLE_ENV, S_SAMPLE_ENV_PART, S_CHORD_KEY, S_CHORD_MAP, S_NOTE_FINE, S_MOD_DIR, S_PATTERN_PING2, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_EUCLID, S_EUCLID_LONG, S_DRUM_OWN, S_SAMPLE_ENV, S_SAMPLE_ENV_PART, S_CHORD_KEY, S_CHORD_MAP, S_NOTE_FINE, S_MOD_DIR, S_PATTERN_PING2, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -849,7 +850,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "sample_env", "sample_env_part", "chord_key", "chord_map", "note_fine", "mod_dir", "pattern_ping2", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "euclid", "euclid_long", "drum_own", "sample_env", "sample_env_part", "chord_key", "chord_map", "note_fine", "mod_dir", "pattern_ping2", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -886,6 +887,7 @@ static void mock_state(int s)
         if (i == 0u) st->hit |= 128u, st->acc |= 128u;
     }
     trk[3].p[P_SLEN] = 32;
+    fine[3] = FINE_NONE;
     switch (s) {
     case S_MOCK_HOME: ui.home = 1; ui.hot_col = 1; ui.hot_t = 30; break;
     case S_MOCK_PRESETS: go_page(GR_BROWSE); break;
@@ -1315,7 +1317,7 @@ static void setup(int s)
         TSEL->p[P_VOICE] = V_POLY;
         track_defaults_steps(TSEL);
         TSEL->step[4] = (step_t){.note = {57, 60, 64}, .n = 3, .time = ST_NOTE, .vel = 100};
-        fine[1] = (fine_t){2, {{4, 60, 12, 0}, {4, 64, -16, 60}}};
+        fine[1] = (fine_t){.n = 2, .e = {{4, 60, 12, 0}, {4, 64, -16, 60}}};
         go_page(GR_ROLL);
         ui.cursor = 4;
         nsel.picked = 1;
@@ -1327,6 +1329,29 @@ static void setup(int s)
         go_page(GR_MOD);
         break;
     case S_PATTERN_PING2: TSEL->p[P_DIR] = DIR_PING2; go_page(GR_STEPS); break;
+    case S_EUCLID: case S_EUCLID_LONG: case S_DRUM_OWN: {   /* (Skipp) the lanes as rings: 5 against 16; the grid then */
+        static const uint8_t HITS[NLANE] = {4, 2, 3, 11, 2, 5, 3, 0}, ROT[NLANE] = {0, 4, 0, 0, 2, 1, 0, 0};
+        uint32_t i;
+        drum(0);
+        track_defaults_steps(TSEL);
+        TSEL->p[P_SLEN] = 16;
+        for (i = 0; i < NLANE; i++) {
+            if (i == 2u || i == 5u || i == 6u)
+                fine[3].len[i] = i == 2u ? 5 : i == 5u ? 12 : 7;
+            ec.rot[3][i] = 0;
+            ec_write(TSEL, i, ring_len(TSEL, i), ec_spread(HITS[i], ring_len(TSEL, i), ROT[i]), i == 3u ? 0x111u : 0u);
+        }
+        ui.lane = 2;
+        lane_seen = last_note; lane_hits = last_hits;
+        if (s == S_EUCLID_LONG) {
+            fine[3].len[0] = 64; fine[3].len[7] = 64; fine[3].len[5] = 33;
+            ui.lane = 0;
+        }
+        song.playing = 1;
+        TSEL->seq_idx = 9; ring_cnt[3] = 57;
+        go_page(s == S_DRUM_OWN ? GR_ROLL : GR_EUCLID);
+        break;
+    }
     case S_SAMPLE_ENV:                              /* (Skipp) ENV over a SAMPLE track's sound; .. a part of it */
     case S_SAMPLE_ENV_PART: {
         uint32_t i;

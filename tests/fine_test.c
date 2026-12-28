@@ -212,8 +212,8 @@ int main(void)
         bad += check("  a project saved and loaded: there", ok);
         for (ok = 1, i = 0; i < FINE_N + 4u; i++)       /* room: FINE_N at most; automation and they share the record */
             fine_set(t, &f1, 16u + i, 60, 5, 0);
-        ok &= f1.n == FINE_N && str_eq(ui.msg, "FINE NOTES FULL") && fine_room(39, FINE_N) && !fine_room(40, FINE_N) &&
-              fine_room(MOTION_MAX, 0) && !fine_room(MOTION_MAX, 1);
+        ok &= f1.n == FINE_N && str_eq(ui.msg, "FINE NOTES FULL") && fine_room(39, FINE_N, 0) && !fine_room(40, FINE_N, 0) &&
+              fine_room(MOTION_MAX, 0, 0) && !fine_room(MOTION_MAX, 1, 0);
         bad += check("  32 a pattern at most, less when it is full of automation: said", ok);
         for (i = 0; i < FINE_N; i++) {                  /* a full one through the record */
             st[i] = (step_t){.note = {60, 62}, .n = 2, .time = ST_NOTE};
