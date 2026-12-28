@@ -64,7 +64,7 @@ const E = vm.runInNewContext(proto + `
    PAL_BUILTIN, PAL_ROLES, colorWarnings, customTokens, hex565, from565hex, mix565, luma565,
    MENU: typeof MENU === "undefined" ? null : MENU, MENU_TABS: typeof MENU_TABS === "undefined" ? null : MENU_TABS,
    readDeviceMenu: typeof readDeviceMenu === "undefined" ? null : readDeviceMenu,
-   knownLayout, LAYOUT, layoutExtra, G_SKIP, rowLabel, P_LANES })`,
+   knownLayout, LAYOUT, layoutExtra, G_SKIP, rowLabel, P_LANES, trackOwn })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console });
 
 async function editorMock() {
@@ -75,25 +75,25 @@ async function editorMock() {
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
   ok(info.nengines === 15 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "SLICE" && info.engines[14] === "-"
- && info.engines[5] === "VOICE" && info.engines[6] === "TRIO" && info.engines[7] === "WHEEL" && info.engines[8] === "GRAIN" && info.engines[9] === "PHYS" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 148 && info.pe0 === 140 && info.engines[4] === "SAMPLE",
-    "editor: INFO ((2.5) P_COUNT 148, P_E0 140 from its wide-ids tag)");
+ && info.engines[5] === "VOICE" && info.engines[6] === "TRIO" && info.engines[7] === "WHEEL" && info.engines[8] === "GRAIN" && info.engines[9] === "PHYS" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 152 && info.pe0 === 144 && info.engines[4] === "SAMPLE",
+    "editor: INFO ((Skipp 0.9.5) P_COUNT 152, P_E0 144 from its wide-ids tag)");
   {
     /* (Skiff 1.3) wide ids: a track id from 128 on ((2.0) E0..E7 since P_E0 135, after the lane pans 127..134; (2.1) P_E0
-       138, after the chord follow 135..137; (2.5) P_E0 140, after STRUM DIR 138, 139) goes as scope 2 and comes back whole
+       138, after the chord follow 135..137; (2.5) P_E0 140, after STRUM DIR 138, 139; (Skipp 0.9.5) P_E0 144, after SEL's 140..143) goes as scope 2 and comes back whole
        (GET, SET, DESC), in TRACK_PARAM's track byte (bit 6) and in a MOTION record's step byte (bit 6); 127 (a lane's PAN)
        is still scope 0. The ids: E3 (SET / GET), E7 (DESC: ANALOG's KEYTRK), E2 (TRACK_PARAM), E4 (MOTION) */
-    const v0 = E.parse[E.CMD.GET](await rq(E.req.get(0, 143))).value;
-    const a = E.req.set(0, 143, 10), s = E.parse[E.CMD.SET](await rq(a)), g = E.parse[E.CMD.GET](await rq(E.req.get(0, 143)));
-    const d = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 147)));
-    const tp = E.parse[E.CMD.TRACK_PARAM](await rq(E.req.trackParam(3, 142)));
+    const v0 = E.parse[E.CMD.GET](await rq(E.req.get(0, 147))).value;
+    const a = E.req.set(0, 147, 10), s = E.parse[E.CMD.SET](await rq(a)), g = E.parse[E.CMD.GET](await rq(E.req.get(0, 147)));
+    const d = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 151)));
+    const tp = E.parse[E.CMD.TRACK_PARAM](await rq(E.req.trackParam(3, 146)));
     const e0 = E.req.get(0, 127);
-    const mo = E.parse[E.CMD.MOTION](await rq(E.req.motion(0, 3, { step: 5, param: 144, value: 9 }, info.ntrk)));
-    ok(a[1][0] === 2 && a[1][1] === 15 && s.scope === 0 && s.id === 143 && s.value === 10 && g.id === 143 && g.value === 10 &&
-       d.scope === 0 && d.id === 147 && d.label === "KEYTRK" && tp.track === 3 && tp.id === 142 && e0[1][0] === 0 && e0[1][1] === 127 &&
-       mo.events.some((e) => e.step === 5 && e.param === 144 && e.value === 9),
-       "editor: wide ids: SET / GET 143 and DESC 147 as scope 2, TRACK_PARAM 142 (bit 6), a motion record of 144; 127 scope 0");
+    const mo = E.parse[E.CMD.MOTION](await rq(E.req.motion(0, 3, { step: 5, param: 148, value: 9 }, info.ntrk)));
+    ok(a[1][0] === 2 && a[1][1] === 19 && s.scope === 0 && s.id === 147 && s.value === 10 && g.id === 147 && g.value === 10 &&
+       d.scope === 0 && d.id === 151 && d.label === "KEYTRK" && tp.track === 3 && tp.id === 146 && e0[1][0] === 0 && e0[1][1] === 127 &&
+       mo.events.some((e) => e.step === 5 && e.param === 148 && e.value === 9),
+       "editor: wide ids: SET / GET 147 and DESC 151 as scope 2, TRACK_PARAM 146 (bit 6), a motion record of 148; 127 scope 0");
     await rq(E.req.motion(0, 2, {}, info.ntrk));
-    await rq(E.req.set(0, 143, v0));
+    await rq(E.req.set(0, 147, v0));
   }
   let descs = 0;
   for (let i = 0; i < info.pcount; i++) if (E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))).label) descs++;
@@ -170,6 +170,19 @@ async function editorMock() {
     ok(sk.p[138] === 40 && sk.p[139] === 2 && sk.preset === 3, "editor: a factory preset keeps STRUM and DIR (the track's)");
     await rq(E.req.set(0, 138, 0));
     await rq(E.req.set(0, 139, 0));
+    /* (Skipp 0.9.5) SEL's TRACKS PATTERN STEPS DEGREE (core.h P_SHARE P_PLAY P_CSTEP P_CDEG = 140..143, just before P_E0 144) */
+    const qd = [];
+    for (let i = 140; i < 144; i++) qd.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
+    ok(qd.map((d) => d.label).join() === "TRACKS,PATTERN,STEPS,DEGREE" && qd[1].names.join() === "AS IS,FOLLOWS,LEAD" && qd[3].min === 1 && qd[3].max === 7,
+      "editor: (Skipp 0.9.5) TRACKS PATTERN STEPS DEGREE 140..143 over DESC");
+    await rq(E.req.set(0, 141, 2));
+    await rq(E.req.set(0, 143, 6));
+    await rq(E.req.preset(0, 2));
+    const qk = E.parse[E.CMD.DUMP](await rq(E.req.dump()), info);
+    ok(qk.p[141] === 2 && qk.p[143] === 6 && [140, 141, 142, 143].every((i) => E.trackOwn(i, 144)) && !E.trackOwn(140, 140),
+      "editor: a factory preset keeps PATTERN and DEGREE (the track's)");
+    await rq(E.req.set(0, 141, 0));
+    await rq(E.req.set(0, 143, 1));
     /* the DRUM lane levels (core.h P_LN0..P_LN7 = 83..90, just before P_E0 91): percents, 100 % by default; the sound's,
        a factory preset sets them back */
     const lanes = [];
@@ -343,7 +356,7 @@ async function editorMock() {
   }
   await rq(E.req.uiSet(3, 0));
   const scale = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 26)));
-  const scaleNames = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
+  const scaleNames = ["CHROMA", "MAJOR", "MINOR", "DORIAN", "MIXO", "PENTA", "MIN PEN", "HARMONIC", "PHRYGIAN", "LYDIAN", "LOCRIAN", "MELODIC", "BLUES", "WHOLE", "DIM H-W", "DIM W-H"];
   ok(scale.label === "SCALE" && scale.max === 15 && eq(scale.names, scaleNames), "editor: all 16 scale names exposed");
   const scaleSet = E.parse[E.CMD.SET](await rq(E.req.set(0, scale.id, 15)));
   ok(scaleSet.value === 15, "editor: new scale selection is not clamped to the old range");
@@ -1294,7 +1307,7 @@ async function editorLive() {
   const dump = E.parse[C.DUMP](await pend, info);
   const ch = ev.pushes.find((f) => f.cmd === C.CHANGED);
   const cv = ch && E.parse[C.CHANGED](ch.a);
-  ok(dump.p.length === 148 && ch && ch.pending === C.DUMP && cv.scope === 0 && cv.id === 9 && cv.value === kn.value && !ev.unknown.length,
+  ok(dump.p.length === 152 && ch && ch.pending === C.DUMP && cv.scope === 0 && cv.id === 9 && cv.value === kn.value && !ev.unknown.length,
     "live: CHANGED while DUMP waits -> push handler, reply still matched");
   const rl = m.sim.reload();
   m.sim.step(3);
@@ -1376,7 +1389,7 @@ async function preferenceReplies() {
   link.close();
 }
 
-/* (2.5 on) the Sound tab's grouped layout with what the devices report (2.7.2's P_COUNT 148, P_E0 140, G_COUNT 28,
+/* (2.5 on) the Sound tab's grouped layout with what the devices report (Skipp 0.9.5's P_COUNT 152, P_E0 144; 2.7.2's 148, 140; G_COUNT 28,
    the FM-1's and the MPC core's alike): the layout, not the plain list (whose note only that branch shows); for every
    engine each value the track's engine uses placed exactly once (or on purpose not on the Sound tab: NOT_HERE), a
    newer firmware's at the end; a value taken out of the groups fails */
@@ -1407,14 +1420,14 @@ function layoutCover(info, pdesc, gdesc, eng, layout = E.LAYOUT(info.pe0, eng)) 
   return bad;
 }
 async function soundLayout() {
-  for (const [what, opt] of [["an FM-1 (2.7.2)", {}]]) {
+  for (const [what, opt] of [["an FM-1 (Skipp 0.9.5)", {}]]) {
     const { rq, done } = attachMock(opt);
     const C = E.CMD, info = E.parse[C.INFO](await rq(E.req.info())), pdesc = [], gdesc = [];
     for (let i = 0; i < info.pcount; i++) pdesc.push(E.parse[C.DESC](await rq(E.req.desc(0, i))));
     for (let i = 0; i < info.gcount; i++) gdesc.push(E.parse[C.DESC](await rq(E.req.desc(1, i))));
     done();
-    ok(info.pcount === 148 && info.pe0 === 140 && info.gcount === 28 && E.knownLayout(info),
-       `Sound: ${what} (P_COUNT 148, P_E0 140, G_COUNT 28): the grouped layout, not the plain list's note`);
+    ok(info.pcount === 152 && info.pe0 === 144 && info.gcount === 28 && E.knownLayout(info),
+       `Sound: ${what} (P_COUNT 152, P_E0 144, G_COUNT 28): the grouped layout, not the plain list's note`);
     const engs = info.engines.filter((e) => e && e !== "-"), bad = engs.flatMap((e) => layoutCover(info, pdesc, gdesc, e));
     bad.slice(0, 8).forEach((b) => console.log("  " + b));
     ok(engs.length >= 13 && !bad.length, `Sound: ${what}: every value each of ${engs.length} engines uses, exactly once`);
@@ -1446,8 +1459,11 @@ async function soundLayout() {
   }
   ok(E.rowLabel({ 101: { label: "WAVE" }, 83: { label: "KICK" } }, 101, 101) === "WAVE",
      "Sound: a firmware before the lanes' TUNE (P_E0 101): id 101 keeps its own label");
-  const newer = { pcount: 150, pe0: 142, gcount: 29 }, x = E.layoutExtra(newer);
-  ok(E.knownLayout(newer) && x.p.join() === "140,141" && x.g.join() === "28" &&
+  const sel = (pe0) => E.LAYOUT(pe0).find((g) => g.t === "SCALE").pages.map(([t, , ids]) => t + " " + ids.join()).join("; ");
+  ok(sel(144) === "SCALE 25,26,27,141; CHORD 81,82,143,142; SCALE 2 140,28,138,139; FOLLOW 135,136,137" &&
+     sel(140) === "SCALE 25,26,27,28; CHORD 81,82,138,139; FOLLOW 135,136,137", "Sound: SEL's four pages (Skipp 0.9.5); a unit before: its three");
+  const newer = { pcount: 154, pe0: 146, gcount: 29 }, x = E.layoutExtra(newer);
+  ok(E.knownLayout(newer) && x.p.join() === "144,145" && x.g.join() === "28" &&
      !E.knownLayout({ pcount: 120, pe0: 112, gcount: 27 }) && !E.knownLayout({ pcount: 148, pe0: 140, gcount: 26 }),
      "Sound: a newer firmware keeps the layout, its new values at the end; an unknown older one: the plain list");
 }

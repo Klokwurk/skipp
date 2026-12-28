@@ -122,7 +122,7 @@ const chapters = {
    
     d.turn("K3", 30); d.turn("K4", -30); d.wait(300); d.shot("sampling/trim");
     d.tap("SAVE"); d.wait(600); d.shot("sampling/save");
-    settle(d); d.tap("EDIT"); d.turn("SELECT", 1); settle(d);
+    d.tap("HOME"); settle(d); d.tap("EDIT"); d.turn("SELECT", 1); settle(d);
     d.turn("K2", 24); d.turn("K4", -16); settle(d); d.shot("sampling/tone");
     d.tap("ENV"); d.turn("K2", -12); d.turn("K3", -127); settle(d); d.shot("sampling/env");
     d.tap("HOME"); d.hold("HOME"); d.wait(800); d.free("HOME"); d.wait(300);
@@ -155,6 +155,19 @@ const chapters = {
     d.hold("SEQ"); d.wait(700); d.key("C4"); d.wait(200); d.turn("K1", 1); d.turn("K3", 2); d.wait(200); d.shot("variation/euclid"); d.tap("OCTDN"); d.free("SEQ"); settle(d);
     d.tap("FX"); d.wait(3000); d.turn("K3", 45); settle(d); d.shot("track-fx/fx");
     d.tap("FX"); d.turn("K1", 50); settle(d); d.shot("track-fx/drive");
+  },
+  async keys() {
+    const d = await unit();
+    d.turn("ALGO", 4); d.tap("OCTDN"); d.tap("SEL"); d.turn("K2", 2); settle(d); d.shot("keys/scale");
+    d.hold("SEL"); d.wait(700); d.key("A3"); d.wait(200); d.shot("keys/root"); d.free("SEL"); settle(d);
+    d.turn("K3", 2); settle(d); d.shot("keys/quantize");
+    d.tap("SEL"); d.turn("K1", 1); d.key("C4"); settle(d); d.shot("keys/chord");
+    d.turn("K2", 1); d.key("C4"); settle(d); d.shot("keys/voicing"); d.turn("K2", -1);
+    d.turn("SELECT", -1); d.turn("K3", 1); settle(d); d.shot("keys/solo");
+    d.turn("K3", 1); settle(d); d.shot("keys/skipp-chord");
+    d.turn("K3", -4); d.turn("K4", 2); settle(d); d.shot("keys/skipp-lead");
+    d.turn("SELECT", 2); settle(d); d.shot("keys/skipp-tracks");
+    d.turn("SELECT", -1); d.turn("K4", 1); settle(d); d.shot("keys/skipp-steps");
   },
   async euclid() {
     const d = await unit();

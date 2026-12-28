@@ -556,23 +556,22 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="keys/scale">
       <h3>A scale</h3>
-      <p>Tap <kbd>SEL</kbd> for SCALE: ROOT, SCALE, QUANTIZE and TRANSP. <kbd>KNOB 2</kbd> picks one of 16 scales, from CHR (all twelve
-        notes) and MAJ to the modes, the pentatonics, BLUES and the diminished ones; MIN is the natural minor. The keyboard on the screen
-        marks the scale's notes. On its own a scale changes nothing yet: QUANTIZE and the chord keys use it.</p>
+      <p>Tap <kbd>SEL</kbd> for SCALE: ROOT, SCALE, KEYS and PATTERN. <kbd>KNOB 2</kbd> picks one of 16 scales, from CHROMA (all twelve
+        notes) and MAJOR to the modes, the pentatonics, BLUES and the diminished ones; MINOR is the natural minor. The keyboard on the screen
+        shows the note each key plays, the scale's own lit. On its own a scale changes nothing yet: KEYS, PATTERN and the chord keys use it.</p>
     </li>
     <li class="step" id="keys/root">
       <h3>The root</h3>
       <p>Hold <kbd>SEL</kbd> for its <a href="#g-layer">layer</a> and tap a key: its note name becomes the ROOT, whatever the octave.
         <kbd>A3</kbd> makes it A minor, the bass line's key. The layer's knobs are ROOT, SCALE, CHORD and VOICING, its map shows the 16
-        scales, and <kbd>OCT−</kbd> puts back what you changed.</p>
+        scales, and <kbd>OCT−</kbd> puts back what you changed. In Skipp the root and the scale are <a href="#one-key">every track's</a>.</p>
     </li>
     <li class="step" id="keys/quantize">
       <h3>In key</h3>
-      <p><kbd>KNOB 3</kbd>, QUANTIZE. WHITE puts the scale on the white keys only: <kbd>C4</kbd> plays the root, each white key the next
-        note of the scale, up and down, and the black keys are silent, so every note is in key. SNAP keeps every key and rounds it down to
-        the scale; SEQ also bends the sequencer's notes to the scale as they play, and SEQ+T transposes them by TRANSP first.
-        <kbd>KNOB 4</kbd>, TRANSP, moves the keys by semitones. SOLO, the last one, is for two hands: see
-        <a href="#keys/solo">The black keys</a>.</p>
+      <p><kbd>KNOB 3</kbd>, KEYS (QUANTIZE in the video). WHITE puts the scale on the white keys only: <kbd>C4</kbd> plays the root, each white key the next
+        note of the scale, up and down, and the black keys are silent, so every note is in key. ALL plays every key as it is, and NEAREST moves each
+        to the scale's nearest note. SOLO is for two hands: see <a href="#keys/solo">The black keys</a>. CHORD plays the notes of
+        <a href="#one-chord">one chord</a>. What the pattern does with the scale has its own knob, <a href="#pattern-lead">PATTERN</a>.</p>
     </li>
     <li class="step" id="keys/chord">
       <h3>Chords</h3>
@@ -584,17 +583,17 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <h3>Voicing</h3>
       <p><kbd>KNOB 2</kbd>, VOICING, stacks the same notes another way: CLOSE, OPEN (the middle note an octave up), the inversions INV1
         and INV2, and +OCT, the root added an octave down.</p>
-      <p><kbd>KNOB 3</kbd>, STRUM, starts a chord's notes one after another instead of together, the last up to 100 ms after the
+      <p>STRUM and DIR are on the next page, SCALE 2: tap <kbd>SEL</kbd> again. <kbd>KNOB 3</kbd>, STRUM, starts a chord's notes one after another instead of together, the last up to 100 ms after the
         first (OFF: together). <kbd>KNOB 4</kbd>, DIR, is which way: DOWN from the lowest note, UP from the highest, ALT down and up
         by turns, a downstroke first from PLAY; at STRUM OFF it's dimmed. It strums the keys, MIDI IN's chords and the chords in
         patterns, on a POLY track. With STRUM on, the graph draws the chord's notes in time.</p>
     </li>
     <li class="step" id="keys/solo">
       <h3>The black keys</h3>
-      <p><kbd>SELECT</kbd> back to SCALE. <kbd>KNOB 3</kbd>, QUANTIZE, on to SOLO. The white keys stay as WHITE had them, chords too. The
+      <p><kbd>SELECT</kbd> back to SCALE. <kbd>KNOB 3</kbd>, KEYS, on to SOLO. The white keys stay as WHITE had them, chords too. The
         black keys now walk the same scale one note at a time: <kbd>C♯4</kbd> plays the root, <kbd>F♯3</kbd>, <kbd>G♯3</kbd> and
         <kbd>A♯3</kbd> the three scale notes below it, and the run goes up to <kbd>F♯5</kbd>, seven scale notes above. Every key is in
-        key. A Skiff before 2.1 opens a SOLO track as SEQ+T.</p>
+        key.</p>
     </li>
     <li class="step" id="keys/two-hands">
       <h3>Two hands</h3>
@@ -632,6 +631,32 @@ footer p { max-width: 1240px; margin: 6px auto; }
         HOLD on, both hands are free: here the latched arp plays on under a tune.</p>
     </li>
   </ol>
+  <div class="note-moves" id="one-key">
+    <img src="img/keys/skipp-tracks.png" alt="SCALE 2: TRACKS, TRANSP, STRUM and DIR" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: one key for all tracks</h3>
+    <p>Set ROOT and SCALE on one track and every track has them. To keep a track out, tap <kbd>SEL</kbd> on to SCALE 2 and turn <kbd>KNOB 1</kbd>, TRACKS,
+      to OWN; on ALL it takes the shared key again. Drum kits have no scale. An older project whose tracks are in different keys keeps them.</p>
+    <p><kbd>KNOB 2</kbd>, TRANSP, moves this track's keys by semitones.</p></div>
+  </div>
+  <div class="note-moves" id="one-chord">
+    <img src="img/keys/skipp-chord.png" alt="SCALE: KEYS on CHORD, each white key a note of A minor" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: the keys play one chord</h3>
+    <p>On SCALE, turn <kbd>KNOB 3</kbd>, KEYS, to CHORD. The white keys play only the notes of one chord, from <kbd>C4</kbd>, its root, up and down,
+      and the black keys are silent. On CHORD, <kbd>KNOB 3</kbd>, DEGREE, picks which note of the scale the chord is built on.</p></div>
+  </div>
+  <div class="note-moves" id="chord-steps">
+    <img src="img/keys/skipp-steps.png" alt="CHORD: STEPS ON" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: chords from single notes</h3>
+    <p>On CHORD, turn <kbd>KNOB 4</kbd>, STEPS, on. Each step with one note now plays the whole chord on it, so you can write a line of single notes and
+      turn CHORD and VOICING while it plays. Steps with more notes play as you wrote them. It works on POLY tracks.</p></div>
+  </div>
+  <div class="note-moves" id="pattern-lead">
+    <img src="img/keys/skipp-lead.png" alt="SCALE: PATTERN on LEAD" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: the pattern follows the scale</h3>
+    <p>On SCALE, <kbd>KNOB 4</kbd>, PATTERN, says what the recorded notes do. AS IS leaves them alone. FOLLOWS moves them by TRANSP and then onto the
+      scale as they play. LEAD does that too, and holding a key moves the whole pattern to it, in key. While the pattern plays, that key
+      makes no sound of its own. The steps keep what you wrote.</p></div>
+  </div>
 </section>
 
 <section class="chapter" id="steps" data-n="6" data-group="MAKE MUSIC" data-video="fmSvej3a170">
@@ -650,7 +675,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="steps/note">
       <h3>Pitch and start</h3>
-      <p><kbd>KNOB 1</kbd>, PITCH, moves the selection's notes through the track's scale, a semitone a detent on CHR: step 5's A3 down
+      <p><kbd>KNOB 1</kbd>, PITCH, moves the selection's notes through the track's scale, a semitone a detent on CHROMA: step 5's A3 down
         to G3. <kbd>KNOB 2</kbd>, START, moves them to another step, with the step's values: one detent, and the G3 starts on step 6
         (6 /16), a sixteenth later. On an empty step the cards read -- and the knobs write nothing there: notes go in with REC
         (<a href="#first-beat/write-steps">chapter 3</a>) or a paste (below). No REC needed to edit: the knobs change the
@@ -956,7 +981,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <p>Tap <kbd>HOME</kbd> and hold <kbd>SEQ</kbd>: the SEQ TOOLS on the white keys, on any page. <kbd>F3</kbd> CLEAR,
         <kbd>G3</kbd> REVERSE, <kbd>A3</kbd> and <kbd>B3</kbd> SHIFT the steps left or right, <kbd>C4</kbd> EUCLID,
         <kbd>D5</kbd> DOUBLE and <kbd>E5</kbd> HALF the length with its steps. On a drum track <kbd>C4</kbd> is BEAT (a basic beat), and
-        <kbd>G4</kbd>, <kbd>A4</kbd> and <kbd>B4</kbd> clear, reverse or fill the selected lane. Skiff's RANDOM and COOK, still in the video, aren't in Skipp. The knobs are the PATTERN page's. Here REVERSE, then
+        <kbd>G4</kbd>, <kbd>A4</kbd> and <kbd>B4</kbd> clear, reverse or fill the selected lane, on a SAMPLE track's pads too. Skiff's RANDOM and COOK, still in the video, aren't in Skipp. The knobs are the PATTERN page's. Here REVERSE, then
         SHIFT &gt;. Each tool is one undo (SAVE held, once SEQ is let go); OCT− puts back the track as it was when the layer
         opened. On notes that overlap REVERSE goes note by note, each starting where it ended.</p>
     </li>
@@ -1009,11 +1034,12 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="chord-follow/own-key">
       <h3>Its own key</h3>
       <p>The track that moves says what key it's written in. On track 1 hold <kbd>SEL</kbd> for its <a href="#g-layer">layer</a>, tap
-        <kbd>A3</kbd> for ROOT A, and turn <kbd>KNOB 2</kbd> to MIN. A line plays as written under the chord of its track's ROOT.</p>
+        <kbd>A3</kbd> for ROOT A, and turn <kbd>KNOB 2</kbd> to MINOR. In Skipp that sets every track's key, unless a track's
+        <a href="#one-key">TRACKS</a> is OWN. A line plays as written under the chord of its track's ROOT.</p>
     </li>
     <li class="step" id="chord-follow/follow">
       <h3>Follow</h3>
-      <p>Tap <kbd>SEL</kbd> three times: SCALE, CHORD, then FOLLOW. <kbd>KNOB 1</kbd>, FOLLOW, is OFF or the track whose chords this one
+      <p>Tap <kbd>SEL</kbd> four times: SCALE, CHORD, SCALE 2, then FOLLOW. <kbd>KNOB 1</kbd>, FOLLOW, is OFF or the track whose chords this one
         follows, never itself. T2: the bass goes to F, C and G with the pad. Only this track is set; the chord track needs nothing.</p>
     </li>
     <li class="step" id="chord-follow/page">
@@ -1031,7 +1057,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="chord-follow/scale">
       <h3>Scale</h3>
       <p>KEY keeps the line's shape, so notes can leave the key: under F the bass's C is A♭. <kbd>KNOB 2</kbd>, MODE SCALE, moves the notes
-        along the track's own SCALE by as many scale steps instead (T2 SCALE -2), and every note stays in A minor. On CHR, SCALE moves
+        along the track's own SCALE by as many scale steps instead (T2 SCALE -2), and every note stays in A minor. On CHROMA, SCALE moves
         as KEY does.</p>
     </li>
     <li class="step" id="chord-follow/note">
@@ -1062,7 +1088,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="chord-follow/tune">
       <h3>A tune above it</h3>
-      <p>On QUANTIZE SOLO (<a href="#keys/solo">chapter 5</a>) the black keys are a tune, not the chord: the following tracks stay on the
+      <p>With KEYS on SOLO (<a href="#keys/solo">chapter 5</a>) the black keys are a tune, not the chord: the following tracks stay on the
         white key's chord while your other hand plays. That holds for live keys only: recorded, a tune is steps like any others, and
         every step with notes is the chord track's chord. So record a tune on a track of its own. Drum kits neither follow nor lead,
         MIDI OUT sends the keys as pressed, and a Skiff before 2.1 ignores FOLLOW: the tracks play as written.</p>
@@ -1255,7 +1281,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="sampling/save">
       <h3>Keep it</h3>
-      <p><kbd>SAVE</kbd> writes it to the bank, and the track plays it: SAMPLE SAVED. Over a bank that's in use it asks for <kbd>SAVE</kbd> again. <kbd>HOME</kbd> asks first, NOT SAVED!, and <kbd>HOME</kbd> again leaves without it.</p>
+      <p><kbd>SAVE</kbd> writes it to the bank, and the track plays it: SAVED! The take stays open, so you can cut another piece from it: <kbd>KNOB 1</kbd> to another bank, trim, and <kbd>SAVE</kbd> again. <kbd>HOME</kbd> leaves. Over a bank that's in use it asks for <kbd>SAVE</kbd> again. With a take you haven't saved, <kbd>HOME</kbd> asks first, NOT SAVED!, and <kbd>HOME</kbd> again leaves without it.</p>
       <p>A bank stays on the unit with nothing plugged in. To trim it again later, hold <kbd>OCT−</kbd> and tap <kbd>EDIT</kbd>. To clear one, open the recorder, hold <kbd>OCT−</kbd> and tap <kbd>OCT+</kbd>.</p>
     </li>
     <li class="step" id="sampling/tone">
@@ -2231,7 +2257,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <tr data-ctrl="PRESETS"><th scope="row"><kbd>PRESETS</kbd></th><td>The track's sound. On NOTES and FEEL: the step cursor (OCT− + PRESETS: a range); on PATTERN: the direction; on GLO's DELAY page: the MODE; on INSERT: the MIX. In lists: the row.</td><td class="in"></td></tr>
       <tr data-ctrl="KNOB1"><th scope="row"><kbd>KNOB 1</kbd>–<kbd>KNOB 4</kbd></th><td>The four cards across the top of the page.</td><td class="in"></td></tr>
       <tr data-ctrl="FX"><th scope="row"><kbd>FX</kbd></th><td>Tap: the track's effects, SLICER and DUCK. Hold: the FX layer.</td><td class="in"></td></tr>
-      <tr data-ctrl="SEL"><th scope="row"><kbd>SEL</kbd></th><td>Tap: SCALE, CHORD and FOLLOW. Hold: a key sets the root.</td><td class="in"></td></tr>
+      <tr data-ctrl="SEL"><th scope="row"><kbd>SEL</kbd></th><td>Tap: SCALE, CHORD, SCALE 2 and FOLLOW. Hold: a key sets the root, for every track.</td><td class="in"></td></tr>
       <tr data-ctrl="ENV"><th scope="row"><kbd>ENV</kbd></th><td>The envelopes, ENV and ENV 2.</td><td class="in"></td></tr>
       <tr data-ctrl="LFO"><th scope="row"><kbd>LFO</kbd></th><td>Tap: LFO, LFO 2 and MOD, where the LFO and the envelope go. Hold: MOMENTARY.</td><td class="in"></td></tr>
       <tr data-ctrl="EDIT"><th scope="row"><kbd>EDIT</kbd></th><td>Tap: the engine's pages and the voices; on NOTES with REC armed, it clears the cursor step. Hold: the engines on the white keys. OCT− + EDIT on NOTES and FEEL: delete the selection; on VARIATIONS: delete the one shown.</td><td class="in"></td></tr>
