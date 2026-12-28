@@ -4,33 +4,33 @@
  * AUTOMATION). Included by ui_layer.c. (Skiff 1.3) EUCLID, DOUBLE and HALF from Felucca 1.5.5. The white keys from F3
  * (TL_*):
  *   F3 CLEAR  G3 REVERSE  A3 SHIFT <  B3 SHIFT >       the whole sequence
- *   C4 RANDOM D4 COOK     E4 BEAT (DRUM)  F4 EUCLID      new / a little changed (EUCLID: 1.5.5, below)
- *   G4 CLEAR  A4 REVERSE  B4 FILL  C5 RANDOM             the selected lane (DRUM: ui.lane, black keys 1..8 pick it)
+ *   C4 BEAT (DRUM), EUCLID (a melodic track: 1.5.5, below; a kit has SEQ > EUCLID)
+ *   G4 CLEAR  A4 REVERSE  B4 FILL                        the selected lane (DRUM: ui.lane, black keys 1..8 pick it)
  *   D5 DOUBLE E5 HALF                                    LEN x2 / half (1.5.5, below)
  * Each works on the selected track's steps 1..LEN (the steps past LEN stay) and is one undo: SAVE held swaps back
- * the copy taken just before it (ui.c undo, UNDO_PAT; unlike a load the track's automation stays), so after a few
- * COOKs SAVE held takes back the last one only; the layer's OCT- puts back the track as the layer opened (tl_put_back:
+ * the copy taken just before it (ui.c undo, UNDO_PAT; unlike a load the track's automation stays), the last one
+ * only; the layer's OCT- puts back the track as the layer opened (tl_put_back:
  * (2.0) from the undo copy its first change took, ui.c upin).
  * A step that held something and is empty after loses its locks (as EDIT's step clear); REVERSE and SHIFT move the
- * steps' automation and locks with them. RANDOM and COOK draw from libc.c rng(): no seed is kept, each press
- * differs. A sequence of ties reversed keeps its note first: N T T -> N T T at the mirrored place */
-enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_RANDOM, TL_COOK, TL_BEAT, TL_EUCLID, TL_LCLR, TL_LREV, TL_LFILL, TL_LRND,
-       TL_DOUBLE, TL_HALF, TL_N };
+ * steps' automation and locks with them. (Skipp 0.9.4, Jason's: RANDOM, COOK and the lane's RANDOM are out: they
+ * made the notes up.) A sequence of ties reversed keeps its note first: N T T -> N T T at the mirrored place */
+enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_NEW, TL_LCLR = 8, TL_LREV, TL_LFILL, TL_DOUBLE = 12, TL_HALF, TL_N };
 
 static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP); }
-static uint32_t tl_rnd(uint32_t n) { return n ? rng() % n : 0u; }
 static int tl_gate(const step_t *s) { return s->time == ST_NOTE && s->n && step_ties(s) != (1u << s->n) - 1u; }   /* ((2.0)
                                                     * a note starts there: one whose notes all go on is a tie) */
 static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> l) & 1u; }
-/* place p's action is there for this track (the lane row and BEAT: DRUM only) */
+/* place p's action is there for this track (the lane row: DRUM only; TL_NEW: BEAT there, EUCLID on a melodic one,
+ * none on a sample grid) */
 static int tl_cell(const track_t *t, uint32_t p)
 {
-    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t));
+    return p < TL_NEW || (p == TL_NEW && !sample_grid_track(t)) || p == TL_DOUBLE || p == TL_HALF ||
+           (p >= TL_LCLR && p <= TL_LFILL && drum_track(t));
 }
 
 /* the undo copy of t as it is now (ui.c load_begin, but the automation is copied and stays): one action, named */
-static const char *const TL_UNDO[TL_N] = {"CLEAR", "REVERSE", "SHIFT", "SHIFT", "RANDOM", "COOK", "BEAT", "EUCLID",
-    "LANE CLEAR", "LANE REVERSE", "LANE FILL", "LANE RANDOM", "DOUBLE", "HALF"};   /* (Skiff: the undo box) */
+static const char *const TL_UNDO[TL_N] = {"CLEAR", "REVERSE", "SHIFT", "SHIFT", "BEAT", 0, 0, 0,
+    "LANE CLEAR", "LANE REVERSE", "LANE FILL", 0, "DOUBLE", "HALF"};   /* (Skiff: the undo box) */
 static void tl_undo_take(track_t *t, const char *name)
 {
     uint32_t i = trk_index(t);
@@ -220,108 +220,12 @@ static void tl_shift(track_t *t, uint32_t len, uint32_t d)
 }
 
 /* ------------------------------------------------------------- drums --- */
-/* hits per 16 steps -> per len (at least one when any) */
-static uint32_t tl_per(uint32_t k16, uint32_t len) { return !k16 ? 0u : k16 * len < 16u ? 1u : (k16 * len + 8u) / 16u; }
-/* k hits spread evenly over len steps (euclidean: the first on step rot; mir: mirrored around it) into lane l */
-static void tl_euclid(track_t *t, uint32_t len, uint32_t l, uint32_t k, uint32_t rot, uint32_t mir)
-{
-    uint32_t i;
-    for (i = 0; k && i < len; i++)
-        if ((i * k) % len < k)
-            grid_hit(t, ((mir ? len - i : i) + rot) % len, l, 1);
-}
 static void tl_lane_clear(track_t *t, uint32_t len, uint32_t l)
 {
     uint32_t i;
     for (i = 0; i < len; i++)
         grid_hit(t, i, l, 0);
 }
-/* lane l at random, the drum machine way: the kick 3..5 a bar (one on step 1), the snare on beats 2 and 4, the
- * closed hat 8..12, the others sparse (any: they may stay empty, RANDOM; else at least one hit, RANDOM LANE) */
-static void tl_lane_rnd(track_t *t, uint32_t len, uint32_t l, int any)
-{
-    tl_lane_clear(t, len, l);
-    if (l == DV_KICK)
-        tl_euclid(t, len, l, tl_per(3u + tl_rnd(3), len), 0, tl_rnd(2));
-    else if (l == DV_SNARE)
-        tl_euclid(t, len, l, tl_per(2, len), 4u % len, 0);
-    else if (l == DV_HATC)
-        tl_euclid(t, len, l, tl_per(8u + tl_rnd(5), len), tl_rnd(2), 0);
-    else if (!any || !tl_rnd(l == DV_HATO ? 2u : 3u))
-        tl_euclid(t, len, l, tl_per(1u + tl_rnd(2), len), l == DV_HATO ? (2u + 4u * tl_rnd(4)) % len : tl_rnd(len), 0);
-    if (l == DV_SNARE && !tl_rnd(3))
-        grid_hit(t, tl_rnd(len), l, 1);                 /* (a ghost snare now and then) */
-}
-
-/* the lane hits of steps 1..len (n-th: its step and lane), the kick on step 1 not counted (it stays) */
-static uint32_t tl_hit_nth(const track_t *t, uint32_t len, uint32_t n, uint32_t *ip, uint32_t *lp)
-{
-    uint32_t i, l, c = 0;
-    for (i = 0; i < len; i++)
-        for (l = 0; l < NLANE; l++)
-            if (tl_lane(&t->step[i], l) && (i || l != DV_KICK) && c++ == n) {
-                *ip = i;
-                *lp = l;
-                return 1;
-            }
-    return c;
-}
-static uint32_t tl_lane_hits(const track_t *t, uint32_t len, uint32_t l)
-{
-    uint32_t i, c = 0;
-    for (i = 0; i < len; i++)
-        c += tl_lane(&t->step[i], l);
-    return c;
-}
-/* COOK on drums: 10..20 % of the hits (at least one) moved a step, or one added on a lane in use, or one taken
- * away (never a lane's last, never the kick on step 1). A try that cannot (the step taken, a lane's last hit) does
- * not count: another one is made (at most a few times as many) */
-static uint32_t tl_cook_hit(track_t *t, uint32_t len)
-{
-    uint32_t i = 0, l = 0, j, r = tl_rnd(4), n = tl_hit_nth(t, len, ~0u, &i, &l);   /* (n: the count) */
-    if (r == 2u || !n) {                                /* add: on a lane in use (none: the closed hat) */
-        uint32_t used = 0;
-        for (j = 0; j < len; j++)
-            used |= step_lanes(&t->step[j]);
-        for (l = DV_HATC, j = tl_rnd(NLANE); used && j < 2u * NLANE; j++)
-            if ((used >> (j % NLANE)) & 1u) {
-                l = j % NLANE;
-                break;
-            }
-        j = tl_rnd(len);
-        if (tl_lane(&t->step[j], l))
-            return 0;
-        grid_hit(t, j, l, 1);
-        return 1;
-    }
-    tl_hit_nth(t, len, tl_rnd(n), &i, &l);
-    if (r == 3u) {                                      /* take one away */
-        if (tl_lane_hits(t, len, l) < 2u)
-            return 0;
-        grid_hit(t, i, l, 0);
-        return 1;
-    }
-    j = (i + (tl_rnd(2) ? 1u : len - 1u)) % len;        /* move one a step on (or back) */
-    if (tl_lane(&t->step[j], l))
-        return 0;
-    r = (step_accents(&t->step[i]) >> l) & 1u;
-    grid_hit(t, i, l, 0);
-    grid_hit(t, j, l, 1);
-    if (r)
-        grid_acc(t, j, l, 1);
-    return 1;
-}
-static void tl_cook_drum(track_t *t, uint32_t len, uint32_t hits)
-{
-    uint32_t m = hits * (10u + tl_rnd(11)) / 100u, n, sig = steps_sig(t);
-    for (m = m ? m : 1u, n = 4u * m + 64u; n; n--) {
-        if (tl_cook_hit(t, len) && m)
-            m--;
-        if (!m && steps_sig(t) != sig)                  /* (a hit moved there and back: one more) */
-            break;
-    }
-}
-
 /* FILL LANE: each press the next of every step, every 2nd, every 4th, none (anything else: every step).
  * Returns the division now (0: cleared) */
 static uint32_t tl_fill(track_t *t, uint32_t len, uint32_t l)
@@ -340,175 +244,12 @@ static uint32_t tl_fill(track_t *t, uint32_t len, uint32_t l)
     return e;
 }
 
-/* ----------------------------------------------------------- melodic --- */
-static int32_t tl_in_scale(const track_t *t, int32_t n) { return (int32_t)((scale_mask(t) >> (uint32_t)((n - t->p[P_ROOT] + 120) % 12)) & 1u); }
-/* the next note of the scale above (d 1) or below (d -1) n */
-static int32_t tl_neigh(const track_t *t, int32_t n, int32_t d)
-{
-    uint32_t g = 12;
-    do
-        n += d;
-    while (g-- && !tl_in_scale(t, n));
-    return clamp(n, 0, 127);
-}
-/* (1.4.1, a YouTube report: "random notes only fill 16 notes on a 64-step sequence") a 16-step bar after the first, inside
- * LEN, with nothing in it takes the rhythm of the bar before it, its steps whole, so RANDOM's notes fill the whole
- * pattern, not only the bars a shorter one had (LEN turned up leaves the new ones empty) */
-static void tl_rhythm_fill(track_t *t, uint32_t len)
-{
-    uint32_t b, j, used;
-    for (b = 16u; b < len; b += 16u) {
-        for (used = 0, j = b; j < len && j < b + 16u; j++)
-            used |= t->step[j].time == ST_TIE || t->step[j].n || t->step[j].hit;
-        for (j = b; !used && j < len && j < b + 16u; j++)
-            t->step[j] = t->step[j - 16u];
-    }
-}
-/* RANDOM on a melodic track: the rhythm stays (the NOTE steps, their ties, accents and chance; (1.4.1) an empty bar takes
- * the one before: tl_rhythm_fill), the notes are new: a walk through the track's scale (ROOT, SCL) 9 semitones either
- * side of the pattern's middle (an empty pattern: around the root near C4, on an 8th-note rhythm with some rests). A
- * chord keeps its shape, each note snapped down into the scale */
-/* (2.0, #25) the notes starting at step i (its untied ones, bit k of m) to the pitches q[k] at once, each with its
- * per-note ties after it (a TIE holds whatever sounds); 0: two would meet on a step (nothing changed). Without
- * overlaps that is step i alone, as RANDOM and COOK wrote it before 2.0 */
-static int tl_chord_to(track_t *t, uint32_t len, uint32_t i, const uint8_t *q)
-{
-    step_t *s = &t->step[i];
-    uint8_t p[4], at[4];
-    fine_t fn;
-    uint32_t m = ((1u << s->n) - 1u) & ~step_ties(s), pass, alive, mv, j, k, y;
-    int32_t x;
-    for (k = 0; k < s->n; k++) {
-        p[k] = s->note[k];
-        at[k] = (uint8_t)k;
-        for (y = 0; y < k; y++)                         /* (two onto one pitch) */
-            if (((m >> k) & (m >> y) & 1u) && q[k] == q[y])
-                return 0;
-    }
-    for (pass = 0; pass < 2u; pass++)
-        for (alive = m, j = i; alive && j < len; j++) {
-            step_t *u = &t->step[j];
-            if (j > i && u->time == ST_TIE)
-                continue;
-            for (mv = 0, k = 0; k < s->n; k++)         /* (each one's place here, before any is changed) */
-                if ((alive >> k) & 1u) {
-                    if (j > i && ((x = note_at(u, p[k])) < 0 || !step_tied(u, (uint32_t)x)))
-                        alive &= ~(1u << k);
-                    else
-                        mv |= 1u << (at[k] = (uint8_t)(j > i ? x : (int32_t)k));
-                }
-            for (k = 0; k < s->n; k++) {
-                if (!((alive >> k) & 1u))
-                    continue;
-                for (y = 0; !pass && y < u->n; y++)    /* (onto a note staying here) */
-                    if (!((mv >> y) & 1u) && u->note[y] == q[k])
-                        return 0;
-                if (pass)
-                    u->note[at[k]] = q[k];
-            }
-        }
-    fn = fine[trk_index(t)];                            /* (Skipp) their own starts and lengths along */
-    for (k = 0; k < s->n; k++)
-        if ((m >> k) & 1u)
-            fine_move(&fn, i, p[k], i, q[k]);
-    fine_put(t, &fn);
-    return 1;
-}
-
-static void tl_random_notes(track_t *t, uint32_t len)
-{
-    uint8_t deg[20];
-    int32_t c = 0, lo, d, x;
-    uint32_t i, k, g = 0, nd = 0, at;
-    tl_rhythm_fill(t, len);
-    for (i = 0; i < len; i++)
-        if (tl_gate(&t->step[i])) {
-            c += t->step[i].note[0];
-            g++;
-        }
-    if (g) {
-        c /= (int32_t)g;
-    } else {                                            /* no rhythm: 8ths, a few rests, always step 1 */
-        c = 60 + t->p[P_ROOT] % 12;
-        c -= c > 66 ? 12 : 0;
-        for (i = 0; i < len; i++) {
-            step_clear(&t->step[i]);
-            if (i % 2u == 0u && (!i || tl_rnd(4))) {
-                t->step[i].time = ST_NOTE;
-                t->step[i].n = 1;
-                t->step[i].vel = 96;
-            }
-        }
-    }
-    for (lo = clamp(c - 9, 12, 100), x = lo; x <= lo + 18 && nd < sizeof deg; x++)
-        if (tl_in_scale(t, x))
-            deg[nd++] = (uint8_t)x;
-    if (!nd)
-        return;
-    at = nd / 2u + tl_rnd(5);
-    at = at >= 2u ? at - 2u : 0u;
-    for (i = 0; i < len; i++) {
-        step_t *s = &t->step[i];
-        uint8_t q[4];
-        uint32_t k0;
-        if (!tl_gate(s))
-            continue;
-        at = at >= nd ? nd - 1u : at;
-        for (k0 = 0; step_tied(s, k0); k0++)            /* ((2.0) the chord's root: its first note starting here) */
-            ;
-        d = (int32_t)deg[at] - s->note[k0];
-        for (k = 0; k < s->n && k < 4u; k++) {
-            x = clamp(s->note[k] + d, 1, 127);
-            while (!tl_in_scale(t, x) && x > 1)
-                x--;
-            q[k] = (uint8_t)(k == k0 ? deg[at] : (uint32_t)x);
-        }
-        (void)tl_chord_to(t, len, i, q);                /* ((2.0) its ties along; two meeting: as it was) */
-        if (!tl_rnd(6)) {                               /* a leap now and then, else a step or two */
-            at = tl_rnd(nd);
-        } else {
-            x = (int32_t)at + (int32_t)tl_rnd(5) - 2;
-            at = (uint32_t)(x < 0 ? -x : x >= (int32_t)nd ? 2 * ((int32_t)nd - 1) - x : x);
-        }
-    }
-}
-
-/* COOK on a melodic track: 15..25 % of the NOTE steps (at least one; more when they undid each other): a note to the
- * next scale note up or down (mostly) or an octave, an accent on / off, a chance of 50 / 75 % or back to 100 */
-static void tl_cook_notes(track_t *t, uint32_t len, uint32_t g)
-{
-    uint32_t m = g * (15u + tl_rnd(11)) / 100u, i, k, r, n, sig = steps_sig(t), tries = 64;
-    for (m = m ? m : 1u; tries-- && (m || steps_sig(t) == sig); m -= m != 0u) {   /* (undone again: one more) */
-        step_t *s;
-        n = tl_rnd(g);
-        for (i = 0; i < len && (!tl_gate(&t->step[i]) || n--); i++)
-            ;
-        s = &t->step[i % NSTEP];
-        r = tl_rnd(8);
-        if (r == 6u) {
-            s->flags ^= SF_ACCENT;
-        } else if (r == 7u) {
-            step_set_chance(s, step_chance(s) < 100u ? 100u : tl_rnd(2) ? 75u : 50u);
-        } else {
-            int32_t d = tl_rnd(2) ? 1 : -1, o = r == 5u ? d * 12 : 0;
-            uint8_t q[4];
-            for (k = 0; k < s->n && k < 4u; k++)       /* (an octave out of 24 .. 108: a scale step instead) */
-                if (s->note[k] + o < 24 || s->note[k] + o > 108)
-                    o = 0;
-            for (k = 0; k < s->n && k < 4u; k++)
-                q[k] = (uint8_t)(o ? s->note[k] + o : tl_neigh(t, s->note[k], d));
-            (void)tl_chord_to(t, len, i % NSTEP, q);    /* ((2.0) its ties along) */
-        }
-    }
-}
-
 /* ------------------------------------------------------------ EUCLID --- */
-/* 1.5.5 (#186): F4 EUCLID: HITS spread as evenly as they go over a cycle of STEPS, turned by ROT, repeated through
- * 1..LEN. F4 opens it on the selected track: the undo copy is taken (one undo for all of it) and the pattern is written
+/* 1.5.5 (#186): C4 EUCLID, a melodic track's (Skipp 0.9.4: a kit has SEQ > EUCLID, ui_euclid.c): HITS spread as evenly as they go over a cycle of STEPS, turned by ROT, repeated through
+ * 1..LEN. C4 opens it on the selected track: the undo copy is taken (one undo for all of it) and the pattern is written
  * at once (heard while playing); KNOB 1..3 HITS (0..STEPS) STEPS (1..LEN) ROT (0..STEPS - 1) rewrite it from that copy.
- * OCT+ (or F4 again, another tool, the layer let go) applies it, OCT- cancels it (the steps as they were; the layer's
- * own OCT- after that puts back the track as the layer opened). DRUM: the selected lane's hits (black keys 1..8 move it
- * to another lane), the other lanes and the step's own fields stay. Melodic: a hit keeps the step's own note (a NOTE
+ * OCT+ (or C4 again, another tool, the layer let go) applies it, OCT- cancels it (the steps as they were; the layer's
+ * own OCT- after that puts back the track as the layer opened). A hit keeps the step's own note (a NOTE
  * step as it is: its chord, accent, CHANCE, RATCH ..; a TIE: the note it holds), else the root (ROOT, near C4); the
  * other steps are emptied, but a TIE that holds a note on (its note's ties: the note keeps its length); the emptied
  * steps lose their locks when it is applied. The values stay for the next one (until the power goes). The track's steps
@@ -517,7 +258,6 @@ static void tl_cook_notes(track_t *t, uint32_t len, uint32_t g)
 static struct { uint8_t on, hits, steps, rot, trk; } eu;
 static int tl_eu_on(void) { return eu.on != 0; }          /* (EUCLID open: ui_input.c, fine.c fine_tidy) */
 static step_t eu_from[NSTEP] __attribute__((section(".pool")));   /* the steps as EUCLID opened (the pool: .bss is tight) */
-static uint8_t eu_len[NLANE];                              /* .. and the lanes' own lengths (the lane it writes: LEN) */
 static track_t *eu_track(void) { return &trk[eu.trk % NTRK]; }
 static int eu_hit(uint32_t i)                           /* step i (0..) of the cycle repeated, turned by rot */
 {
@@ -535,15 +275,8 @@ static const step_t *eu_src(uint32_t i)
 static void eu_render(track_t *t)                       /* (t: ignored, EUCLID's own track) */
 {
     t = eu_track();
-    uint32_t len = tl_len(t), i, l = ui.lane % NLANE;
+    uint32_t len = tl_len(t), i;
     memcpy(t->step, eu_from, sizeof t->step);
-    memcpy(fine[trk_index(t)].len, eu_len, NLANE);
-    if (drum_track(t)) {
-        fine[trk_index(t)].len[l] = 0;
-        for (i = 0; i < len; i++)
-            grid_hit(t, i, l, eu_hit(i));
-        return;
-    }
     for (i = 0; i < len; i++) {
         step_t *s = &t->step[i];
         const step_t *o = eu_src(i);
@@ -587,9 +320,8 @@ static void eu_say(void)                               /* "EUCLID 5/16" ("+2": t
 }
 static void eu_open(track_t *t)
 {
-    tl_undo_take(t, TL_UNDO[TL_EUCLID]);
+    tl_undo_take(t, "EUCLID");
     memcpy(eu_from, t->step, sizeof eu_from);
-    memcpy(eu_len, fine[trk_index(t)].len, NLANE);
     eu.trk = (uint8_t)trk_index(t);
     if (!eu.steps) {                                    /* (the first since the power came: 4 / 16) */
         eu.hits = 4;
@@ -615,12 +347,6 @@ static void eu_knob(track_t *t, uint32_t k, int32_t s)
     eu_render(t);
     eu_say();
 }
-static void eu_lane(track_t *t)                         /* DRUM: the lane moved (black keys 1..8): on that lane now */
-{
-    (void)t;
-    if (eu.on)
-        eu_render(t);
-}
 /* OCT+ (apply: the emptied steps lose their locks) or OCT- (cancel: the steps of the copy back) */
 static void eu_close(track_t *t, int apply)
 {
@@ -635,7 +361,6 @@ static void eu_close(track_t *t, int apply)
         return;
     }
     memcpy(t->step, eu_from, sizeof t->step);
-    memcpy(fine[trk_index(t)].len, eu_len, NLANE);
 }
 
 /* ------------------------------------------------------- DOUBLE, HALF --- */
@@ -726,21 +451,12 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     static char b[24];
     uint32_t len = tl_len(t), i, n = 0;
     uint64_t was = tl_used(t, len);
-    int drum = drum_track(t);
     const char *msg = 0;
     l %= NLANE;
-    if (p >= TL_LCLR && p <= TL_LRND)
+    if (p >= TL_LCLR && p <= TL_LFILL)
         len = ring_len(t, l);                           /* ((Skipp) the lane's own) */
     if ((p == TL_DOUBLE || p == TL_HALF) && !tl_resize_ok(t, p, len))
         return 0;
-    if (p == TL_COOK) {                                 /* (nothing there: nothing to cook, no undo copy) */
-        for (i = 0; i < len; i++)
-            n += drum ? (uint32_t)__builtin_popcount(step_lanes(&t->step[i])) : (uint32_t)tl_gate(&t->step[i]);
-        if (!n) {
-            ui_message("NOTHING TO COOK");
-            return 0;
-        }
-    }
     tl_undo_take(t, TL_UNDO[p % TL_N]);
     switch (p) {
     case TL_CLEAR:
@@ -752,26 +468,6 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     case TL_REV: tl_reverse(t, len); msg = "REVERSED"; break;
     case TL_LEFT: tl_shift(t, len, len - 1u); msg = "SHIFTED LEFT"; break;
     case TL_RIGHT: tl_shift(t, len, 1u); msg = "SHIFTED RIGHT"; break;
-    case TL_RANDOM:
-        if (drum) {
-            memset(fine[trk_index(t)].len, 0, NLANE);
-            for (i = 0; i < len; i++)
-                step_clear(&t->step[i]);
-            for (i = 0; i < NLANE; i++)
-                tl_lane_rnd(t, len, i, 1);
-            msg = "RANDOM BEAT";
-        } else {
-            tl_random_notes(t, len);
-            msg = "RANDOM NOTES";
-        }
-        break;
-    case TL_COOK:
-        if (drum)
-            tl_cook_drum(t, len, n);
-        else
-            tl_cook_notes(t, len, n);
-        msg = "COOKED";
-        break;
     case TL_DOUBLE:
     case TL_HALF:
         str_cpy(b, p == TL_DOUBLE ? "DOUBLED: " : "HALVED: ", sizeof b);
@@ -779,7 +475,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         ring_keep(ring_lanes(t), t->step, undo.step);               /* ((Skipp) a lane with a length of its own: as it was) */
         str_cpy(b + str_len(b), " STEPS", sizeof b - str_len(b));
         return b;                                       /* (nothing emptied inside the new LEN: no unlock) */
-    case TL_BEAT:                                       /* four on the floor, the backbeat, 8th hats */
+    case TL_NEW:                                        /* four on the floor, the backbeat, 8th hats */
         memset(fine[trk_index(t)].len, 0, NLANE);
         for (i = 0; i < len; i++) {
             step_clear(&t->step[i]);
@@ -802,18 +498,15 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
                     grid_acc(t, i, l, (step_accents(s) >> l) & 1u);
             }
             msg = " REVERSED";
-        } else if (p == TL_LFILL) {
+        } else {
             n = tl_fill(t, len, l);
             msg = n == 1u ? " EVERY STEP" : n == 2u ? " EVERY 2ND" : n ? " EVERY 4TH" : " CLEARED";
-        } else {
-            tl_lane_rnd(t, len, l, 0);
-            msg = " RANDOM";
         }
         str_cpy(b + str_len(b), msg, sizeof b - str_len(b));
         msg = b;
         break;
     }
-    if (p < TL_BEAT)
+    if (p < TL_NEW)
         ring_keep(ring_lanes(t), t->step, undo.step);               /* ((Skipp) .. here too: these go by the pattern's LEN) */
     tl_unlock(t, was, len);
     return msg;

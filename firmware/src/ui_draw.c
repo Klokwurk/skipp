@@ -659,8 +659,6 @@ static void draw_foot(void)
         sig += str_hash(str_hash(act_ready() ? 7u : 3u, ha), hb) + (uint32_t)ui.act2 * 7717u + (uint32_t)ui.ev_del * 1931u;
         if (pg->graph == GR_SONG)                      /* ((Skiff phase 5) SONG's: the whole of it, EDIT's; (2.0, #30) */
             sig += str_hash(5u, song_act_name()) + (uint32_t)bank_used(song.sel, sg.entry) * 6007u +   /* the entry's */
-                   ent_at48(song.sel % NTRK, sg.entry % NENT) * 13u +   /* ((2.5, 2B) its bars) */
-                   ent_len48(song.sel % NTRK, sg.entry % NENT) * ent_reps(song.sel % NTRK, sg.entry % NENT) * 7u +
                    (uint32_t)lists.snd[song.sel % NTRK][sg.entry % NENT][0] * 131u +                     /* sound */
                    (uint32_t)lists.snd[song.sel % NTRK][sg.entry % NENT][1] * 7u + up_gen * 0x3BD1u;
     }
@@ -700,21 +698,12 @@ static void draw_foot(void)
         uint32_t n = 1u;
         int32_t r = foot_hint_r(ti), w = kh_w(kh[0].key, kh[0].act);
         char sn[40], so[24];
-        uint32_t ek = song.sel % NTRK, ee = sg.entry % NENT, el = ent_len48(ek, ee) * ent_reps(ek, ee), ea;
+        uint32_t ek = song.sel % NTRK, ee = sg.entry % NENT;
         cv_key_row(8, 8 + w < r ? 8 + w : r, ly - KC_TY, kh, n,
                    (act_ready() ? 1u : 0u) | (bank_used(song.sel, sg.entry) ? 2u : 0u), T_BG);
         str_cpy(so, "SOUND ", sizeof so);              /* ((2.0, #30, the user's pick 2A) no pick: the entry's sound */
         esnd_name(lists.snd[ek][ee], so + 6);           /* named after it) */
         sn[0] = 0;
-        if (el && lists.song) {                         /* ((2.5, the user's 2B) its bars in the song, before it */
-            ea = ent_at48(ek, ee);
-            str_cpy(sn, "BARS ", sizeof sn);
-            fmt_int(sn + 5, (int32_t)(ea / 192u) + 1);
-            str_cpy(sn + str_len(sn), "-", sizeof sn - str_len(sn));
-            fmt_int(sn + str_len(sn), (int32_t)((ea + el + 191u) / 192u));
-            if (so[6])
-                str_cpy(sn + str_len(sn), "  ", sizeof sn - str_len(sn));
-        }
         if (so[6])
             str_cpy(sn + str_len(sn), so, sizeof sn - str_len(sn));
         if (!sn[0] && bank_used(song.sel, sg.entry))    /* (Skipp) .. nothing to say of it: how it goes (song_del) */
@@ -987,10 +976,7 @@ static void draw_columns(void)
         str_cpy(val, "TO A", sizeof val);                /* (Skipp) JOIN: a chain into the next one, a longer loop */
         val[3] = (char)('A' + (e + 1u) % NENT);
         draw_column(2, "JOIN", r > 16u ? val : "--", "", r > 16u ? VR_LIVE : VR_DIM, -1, ICON_LENGTH);
-        if (lists.song)                                  /* (a Skiff project's, the web editor's: a turn is off) */
-            draw_column(3, "SONG", lists.song == SONG_ONCE ? "ONCE" : "ON", "", VR_ACCENT, 1000, ICON_AUTO);
-        else
-            draw_column(3, "SWITCH", LAUNCH_NAME[launch_mode()], "", VR_LIVE, -1, ICON_TIME);
+        draw_column(3, "SWITCH", LAUNCH_NAME[launch_mode()], "", VR_LIVE, -1, ICON_TIME);
         return;
     }
     if (cur_page()->graph == GR_BANK) {                  /* (Skiff phase 5) the pool view: PATTERN, its LEN, how many
@@ -1184,7 +1170,7 @@ static void draw_columns(void)
         if (cur_page()->graph == GR_SLOTS && c == 2u) {   /* ((2.5, the user's 3A) KNOB 3: LOAD, NEW ((1.2.1, #6) */
             uint32_t a = proj_k3();                       /* an empty slot's first), CLEAR SONG, CLEAR TRACKS: */
             if (a >= PK3_SONG)                            /* CLEAR over what goes */
-                draw_column(2, "CLEAR", a == PK3_SONG ? "SONG" : "TRACKS", "", VR_ACCENT, -1, ICON_AUTO);
+                draw_column(2, "CLEAR", a == PK3_SONG ? "VARIANTS" : "TRACKS", "", VR_ACCENT, -1, ICON_AUTO);
             else
                 draw_act_column(2, a == PK3_LOAD ? "LOAD" : "NEW", VR_THEME, ICON_AUTO);
             continue;
@@ -1345,8 +1331,8 @@ static void confirm_text(char *a, char *b)
             b[0] = 0;
         break;
     case CF_CLEAR_SONG:                                 /* ((2.5, 3A) SAVE > PROJECT's KNOB 3) */
-        str_cpy(a, "CLEAR THE SONG?", 24);
-        str_cpy(b, "its lists; the patterns stay", 40);
+        str_cpy(a, "CLEAR VARIANTS?", 24);
+        str_cpy(b, "every track's; the patterns stay", 40);
         break;
     case CF_CLEAR_TRKS:
         str_cpy(a, "CLEAR ALL TRACKS?", 24);

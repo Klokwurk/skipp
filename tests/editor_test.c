@@ -1330,7 +1330,9 @@ static int song_cmds(void)
     a[0] = 2;
     ok &= request(ED_LIST, a, 3) && !host_wire[6] && (p3 = host_wire[11] - 1u) != p1 && pool_used(p3);   /* COPY A */
     a[0] = 6; a[1] = 1;
-    ok &= request(ED_LIST, a, 2) && host_wire[7] == 1 && lists.song;                        /* SONG ON */
+    ok &= request(ED_LIST, a, 2) && host_wire[6] == 1 && !host_wire[7];                      /* SONG ON: gone (0.9.4), */
+    a[1] = 0;
+    ok &= request(ED_LIST, a, 2) && !host_wire[6] && !host_wire[7];                          /* OFF: as it is */
     bad += check("LIST: SET, REPS (an empty entry's too: a rest), PLAY (at once stopped), COPY, SONG", ok);
     song.playing = 1;
     a[0] = 4; a[1] = 0; a[2] = 1;
@@ -1430,9 +1432,9 @@ static int song2_cmds(void)
     ok &= request(ED_LIST, a, 4) && host_wire[6] == 1 && !lists.ent[0][15][1];            /* nor P: none after it */
     lists.ent[0][15][0] = 0;
     a[0] = 6; a[1] = 2;
-    ok &= request(ED_LIST, a, 2) && host_wire[7] == 1 && lists.song == SONG_ONCE &&         /* SONG ONCE: 79 says on, */
-          request(ED_LIST2, 0, 0) && host_wire[7] == SONG_ONCE;                              /* 82 ONCE */
-    bad += check("(2.0) LIST REPS 0 CHAIN (not an empty entry, nor P), SONG 2 ONCE; LIST2 says them as kept, LIST as before",
+    ok &= request(ED_LIST, a, 2) && host_wire[6] == 1 && !host_wire[7] &&                   /* SONG ONCE: gone too */
+          request(ED_LIST2, 0, 0) && !host_wire[7];
+    bad += check("(2.0) LIST REPS 0 CHAIN (not an empty entry, nor P), SONG ON, ONCE refused (0.9.4), always OFF",
                  ok);
     a[0] = 7; a[1] = 0; a[2] = 2;
     ok = request(ED_LIST, a, 3) && !host_wire[6] && (c = host_wire[15]) != 0u && pool_used(c - 1u) && c - 1u != p1 &&
@@ -1494,7 +1496,6 @@ static int song2_cmds(void)
         lists.ent[4][0][0] = 0;
         up_put(3, 0);
     }
-    lists.song = 0;
     return bad;
 }
 

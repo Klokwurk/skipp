@@ -100,13 +100,13 @@ static int ed_song_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
                 uint8_t b[2] = {(uint8_t)(a[3] < 64u ? a[3] : 0x80u | (a[3] - 64u)), (uint8_t)(a[3] < 64u ? a[4] : 0u)};
                 rc = (uint32_t)song_snd_put(k, e, b);
             } else
-                lists.song = a[1];
+                rc = a[1] ? 1u : 0u;                   /* ((Skipp 0.9.4) SONG ON, ONCE: gone; always OFF) */
             bk.gen++;
             ui.force = 1;
         }
         ed_b(n ? a[0] : 0u);
         ed_b(rc);
-        ed_b(cmd == ED_LIST2 ? lists.song : lists.song != 0u);
+        ed_b(SONG_OFF);
         for (k = 0; k < NTRK; k++) {
             r = bank_cur(k);
             ed_b(r < NENT ? r : 127u);

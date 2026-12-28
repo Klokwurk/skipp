@@ -22,7 +22,6 @@ static void graph_delay(uint16_t c)
 {
     uint32_t tap = DLY_6TH[song.g[G_DTIME] % 13], win = tap * 4u > 96u ? tap * 4u : 96u, unit = win > 96u ? 96u : 24u;
     int32_t lvl = 1000, i, n = (int32_t)(win / unit), w = (int32_t)(tap * 208u / win) - 3;
-    int32_t send = cur_page()->graph == GR_FXDLY ? TSEL->p[P_DLY] : 127;   /* ((2.5) FX > DELAY: the track's echoes */
     char b[8];
     for (i = 0; i < n; i++) {                        /* the beats (bars), every one named up to 8, else every 4th */
         int32_t x = 14 + (int32_t)((uint32_t)i * unit * 208u / win);
@@ -38,7 +37,7 @@ static void graph_delay(uint16_t c)
         if (x + w > 228)
             break;
         cv_rect(x, 120 - h, w, h, i ? ux_mix(c, T_SURF, 15 + 50 * (i - 1) / 6) : T_TEXT);
-        lvl = i ? lvl * song.g[G_DFDBK] * 230 / 32768 : song.g[G_DMIX] * 1000 / 127 * send / 127;
+        lvl = i ? lvl * song.g[G_DFDBK] * 230 / 32768 : song.g[G_DMIX] * 1000 / 127;
     }
     pg_text(14, 16, "DRY", T_MID);
     pr_card(228, 3, "MODE", N_DMODE[(uint32_t)song.g[G_DMODE] % NELEM(N_DMODE)],   /* ((2.5, 5B) PRESETS' MODE: */
@@ -53,14 +52,12 @@ static void graph_reverb(uint16_t c)
     int32_t hall = song.g[G_RTYPE] == 2;
     int32_t i, x, e = 32768, len = (40 + song.g[G_RSIZE] * 144 / 127) * (hall ? 2 : 1), k = 32768 - 98304 / len;
     int32_t dim = 20 + song.g[G_RDAMP] * 60 / 127;   /* % of the tail's height dimmed */
-    int32_t amp = cur_page()->graph == GR_FXREV ? TSEL->p[P_REV] : 127, hmax = 84 * amp / 127;   /* ((2.5) FX >
-                                                      * REVERB: the track's reflections and tail, by its send) */
     for (i = 0; i < 5; i++) {
-        int32_t er = ER[i] * amp / 127;
+        int32_t er = ER[i];
         cv_rect(12 + i * 6, 126 - er, 3, er, T_TEXT);
     }
     for (x = 44; x <= 228; x++) {
-        int32_t h = hmax * e >> 15, top = h * dim / 100, t = (x - 44) * 100 / 184;
+        int32_t h = 84 * e >> 15, top = h * dim / 100, t = (x - 44) * 100 / 184;
         cv_rect(x, 126 - h, 1, top, ux_mix(c, T_SURF, 55 + t * 30 / 100));
         cv_rect(x, 126 - h + top, 1, h - top, ux_mix(c, T_SURF, t * 60 / 100));
         e = e * k >> 15;

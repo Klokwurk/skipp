@@ -60,7 +60,7 @@ Things to avoid:
 | GLO | MIXER, DELAY, REVERB, CHORUS, GLOBAL (U3: the buses, FX's before; SYSTEM gone) | GLO layer: mutes, solos, tap tempo; with SELECT: tempo | Lock |
 | SEL | SCALE, CHORD (1.2.1, #8: the button is printed SEL; the page was SCL) | SEL layer: root on the keys | Lock |
 | EDIT | EDIT pages, on every page (U2; on NOTES with REC armed it clears the cursor step, with a step held its locks) | EDIT layer: engine on the keys | Lock |
-| SEQ | SEQ pages | SEQ TOOLS, on every page (U2) | Lock |
+| SEQ | SEQ pages | SEQ TOOLS, on every page (U2; 0.9.4: C4 BEAT on a kit, EUCLID on a melodic track; RANDOM and COOK are out) | Lock |
 | REC | Arm, on the press (U2); on an armed track every track disarmed (1.4.1) | — | REC layer, locked: CLEAR (held), CLICK, COUNT-IN, LEVEL, FEEL |
 | HOME | HOME (a locked layer closes); on HOME, the tracks or the scope; with a layer's button held: locks that layer (1.2.1, #13) | MENU, at once (not over a dialog or NAME, U2) | — |
 | PLAY | Start / stop | — | — |
@@ -168,7 +168,7 @@ curve.
 - **How:** SAVE held goes one back. Then, while the undo box shows (2.7 s, `UNDO_WIN`), OCT− goes further back and OCT+ forward again. A new edit after undoing drops the redo.
 - **A copy belongs to its pattern:** taken while the track was on another pattern, SAVE held says UNDO NEEDS PATTERN 07 (its number) and changes nothing.
 - **What it says:** the box (BLOCKS) or the header names the act and its track (UNDO T1 TAKE) and how far back you are (2 OF 5 UNDONE). The keys dim when there is nothing more that way.
-- **The song's lists** (2.5, `UNDO_LISTS`): CLEAR SONG and SHIFT + EDIT's entry clear keep the lists in the copy's step room (`lists_undo`; a static assert checks they fit): SAVE held swaps them back, the tracks as they are.
+- **The song's lists** (2.5, `UNDO_LISTS`): CLEAR VARIANTS and SHIFT + EDIT's entry clear keep the lists in the copy's step room (`lists_undo`; a static assert checks they fit): SAVE held swaps them back, the tracks as they are.
 - **Not undoable:** project and user-sound saves, a project load, a scene stored over another (U2: its dialog), erasing a sound, clearing an entry (KNOB 2's CLEAR, which may erase its pattern) or a pattern. Their dialogs say CAN'T BE UNDONE. (U1) EDIT's step clear on NOTES and the grid takes a copy: a run of them (under 1.5 s apart, nothing else changed) is one. (U2) A recording pass is one: REC arming takes a copy (RECORDING), dropped again when it recorded nothing.
 
 **FLAM** (`seq.c`): RATCHET's fifth value on SEQ › FEEL (2.0; KNOB 2: X1–X4, then FLAM; SEQ › CHANCE's knob 3 before). The step plays a grace hit at 9/16 of its velocity, then the full hit 15 ms later (at most half the step). Chords and drum hits flam too; the chance is rolled once for both.
@@ -182,7 +182,7 @@ curve.
 - **SHIFT + OCT- / OCT+** copy and paste the selection: its notes (picked: those), each as long as it is, from the first one's step (two bars at most), with their steps' values; pasted at the cursor into what is there (the chords and the notes going on there: 4 a step, no pitch twice, no tie onto hits; a step with no start of its own takes the copied one's values); anything in the way: nothing, said. The paste is one undo and the selection after. **On a DRUM track's grid** (2.0, the user's ask) the copy is the LANE card's lane, its hits and their accents from its first hit (COPIED KICK 4 STEPS; none there: NO KICK TO COPY), and the paste puts them on the LANE shown then (PASTED ON CLAP: a figure moved from lane to lane); SHIFT + OCT- again on the same steps and lane copies every lane (COPIED ALL LANES), pasted where they were, and once more the lane. FEEL has no LANE card: every lane.
 - A note's own length within a chord, and notes that overlap, are a tie bit a note (#25: core.h `step_ties`, the pattern record's version 3). Velocity, chance, ratchet, nudge and type are a step's.
   On the DRUM grid, VELOCITY skips steps with no active hits, including CHANCE OFF. A remaining hit on any lane still uses the step's velocity.
-- **SEQ TOOLS on notes that overlap** (2.0, #25, `ui_tools.c`): REVERSE goes note by note when a per-note tie is anywhere in LEN: each note starts where it ended, its ties after it, with its step's values; a step's locks and automation go where its first note starts now (lane hits and steps with no start of their own mirror). Without overlaps REVERSE is as before (whole steps, a note's ties after it). RANDOM and COOK change only the notes starting on a step, each with the steps it goes on (`tl_chord_to`; two meeting on a step: that step as it was). SHIFT, DOUBLE and HALF keep a note beside its ties as they are.
+- **SEQ TOOLS on notes that overlap** (2.0, #25, `ui_tools.c`): REVERSE goes note by note when a per-note tie is anywhere in LEN: each note starts where it ended, its ties after it, with its step's values; a step's locks and automation go where its first note starts now (lane hits and steps with no start of their own mirror). Without overlaps REVERSE is as before (whole steps, a note's ties after it). SHIFT, DOUBLE and HALF keep a note beside its ties as they are.
 - **Recording overlaps** (2.0, #25, `seq.c` `rec_hold_mix`, `ui_take.c`): REC while playing on a POLY track going forward: a key held while another starts on a later step goes on as its own pitch, a per-note tie each step, beside what the step holds (4 notes a step; lane hits or no room: its hold ends there); let go before a step's middle, it is taken out of that step again. A note recorded into a TIE goes in beside the notes the TIE holds. MONO, LEGATO and UNISON, and the other directions, record as before 2.0: a new note on another step ends the hold, held notes write TIEs. TAKES merge the same way (above).
 - **On a chain** (2.0, #44, SEQ › SONG's CHAIN below): the parts are one pattern here too. The header names the chain and the part (A-B · 02), the title and START count the steps on through its parts (NOTES 71, START 71 /128), the DRUM grid its pages (PAGE 5/8). Stopped, PRESETS past the part's end puts the track on the next part (its first after its last), back past its start on the one before, step entry's cursor and the grid's page keys likewise (`bank.c` `chain_cursor`); what the track had is kept first, as at any switch. Playing, the cursor stays in the part playing and the pages follow it (a pattern in RAM a track, as ever).
   - **A note across the parts** (the user's report on the unit: notes couldn't span them): a note goes on from a part into the next as from a step into the next: its tail is the next part's first steps tying it on (`bank.c` `chain_tails`; the next part's pattern changed and kept, its copy staged to come in too). LENGTH past the part's end writes the tail (the card counts the whole note, NOTES' 16 steps at most); PITCH takes it along; an edit that leaves the note short of the part's end (deleting it, moving it, shortening it) takes the tail out. From the chain's last part it goes on into its first, as the chain loops. Not into a REST, nor into the same pattern again (PATTERN END there).
@@ -214,11 +214,13 @@ curve.
 - REC off, or armed and stopped, or playing with REC off. While a take records, the keys record as ever. OCT-'s map has it (KEYS: CHORD, in LOCK's place on that page), and with OCT- held the chord's keys are lit while playing too.
 - A full chord editor on SEL was built first and dropped before release: Jason preferred this. SEL stays SCALE.
 
+**What you play** (`ui_play.c`, `seq.c` `played_on`): the header names the note, the chord, the lane, slice or pad struck on the selected track by hand: the keys and MIDI IN (0.9.4, Jason's: never what the pattern plays; with an ARP on, the chord held, not its run). It stays 2 s after the last key.
+
 **EUCLID** (Skipp 0.9.3, Jason's ask, the look after JIANT's orbit view; `ui_euclid.c`, `fine.c` `ring_*`, tests/euclid_test.c): SEQ's page after PATTERN, on a DRUM or SAMPLE track. Each lane is a ring round one centre, lane 1 outermost, a dot a step, its hits larger, where it is now white; beside them the lanes' hits / steps. KNOB 1 HITS, KNOB 2 STEPS, KNOB 3 ROTATE, KNOB 4 or PRESETS LANE (a pad played picks its own). All of it live; a run of one knob is one undo.
 - Nothing is generated: HITS spreads that many hits as evenly as they go, and nothing changes unless a knob is turned.
 - It writes the same steps the NOTES grid shows. A lane put in by hand is a ring as it is (HITS says BY HAND): ROTATE turns it, accents along, STEPS leaves its steps; HITS spreads it anew.
 - **A lane's own length** (`core.h` `fine_t.len`): STEPS other than the pattern's LEN (OWN). Its steps 1 .. STEPS go round by themselves, always forward and on the grid, from PLAY or from where the pattern came in; NUDGE, RATCHET, conditions and locks stay the pattern's. STEPS at LEN: =LEN, it follows the pattern again. The grid ends such a lane where it does and marks its own place under it.
-- REC puts a hit into its lane's own round. TAKES and SEQ TOOLS that work by LEN (SHIFT, REVERSE, DOUBLE, HALF, COOK) leave those lanes; CLEAR, RANDOM, BEAT and a FREE TAKE put them back to LEN.
+- REC puts a hit into its lane's own round. TAKES and SEQ TOOLS that work by LEN (SHIFT, REVERSE, DOUBLE, HALF) leave those lanes; CLEAR, BEAT and a FREE TAKE put them back to LEN.
 - Kept in 9 bytes of the pattern's record that were empty (`bank.c` `bk_fine_put`): firmware before 0.9.3 plays all lanes at LEN.
 
 **A NOTE'S OWN START AND LENGTH** (Skipp 0.9.2, Jason's ask; `fine.c`, `ui_input.c` `sel_start`, `sel_length`): on NOTES, with some notes of a chord picked (their keys), KNOB 2 and KNOB 3 move and stretch only those, as finely as START BY and LENGTH BY say. Before, a step had one start and one length for the whole chord.
@@ -252,9 +254,9 @@ curve.
   - (2.0, design/TIER_B.md 10) The unit converts none of them any more: the web installer and the editor's Restore do (web/conv, the same code built with the old readers). A slot of an older format (FUN1..FUN9, Felucca's FUNA, SKF1, SKF2) shows **OLD FORMAT** as its name in SAVE › PROJECT and keeps its bytes: LOAD and NAME say OLD FORMAT, SAVE asks before writing over it, DELETE clears it, a backup takes it as it is. A user sound of versions 1–3 or DIGITAL: LOAD says OLD FORMAT and SAVE asks first, naming it so (SAVE › USER's list shows "--").
 - **Flash:** 20 sectors (the VM area's last two, the package's USR region; never the BTIF sector): 16 chunks of four patterns and 4 spare. A write puts a chunk whole into a spare sector, its commit record last; at power-on each chunk's newest intact copy wins, so a write cut off by a power loss leaves its patterns as they were. In the editor's full backup as objects 16–31.
 
-**SEQ › SONG** (`ui_graph.c` `graph_song`, `ui_input.c` `song_knob`, `bank.c` `song_*`), after PLAY. (U2: SEQ held is SEQ TOOLS on every page; SONG is reached as a page.)
+**SEQ › VARIATIONS** (Skiff's SONG page; `ui_graph.c` `graph_song`, `ui_input.c` `song_knob`, `bank.c` `song_*`), after PLAY. (U2: SEQ held is SEQ TOOLS on every page; SONG is reached as a page.)
 - **The rows** (the mockup's): a row per track, as on the PERFORM map: its number in its colour, then its 16 entries. An entry naming a pattern is the pattern's number in a tile, an empty one a dot. The entry the track is on is a tile of its colour; the one staged to come in (a launch, the song's next) is outlined; REPS past 1 put a tick each under the tile (three at most). The selected track's row is a band of its colour, everything on it INK; KNOB 1's entry is white. A REST (#28) is a tile like a pattern's with a dash for the number, in the track's colour while the track is on it (the user's pick B of design/mockups/rest_sheet.png); the rests between patterns stay a bare dash.
-- **Knobs:** 1 ENTRY (A–P), 2 PATTERN, 3 REPS (CHAIN, 1–16x), 4 SONG (OFF, ON, ONCE).
+- **Knobs:** 1 ENTRY (A–P), 2 PATTERN, 3 JOIN (CHAIN), 4 SWITCH (LAUNCH).
 - **KNOB 2 picks, OCT+ puts it in.** It runs through REST, the kept patterns, then NEW, COPY, COPY+ (2.0, the user's pick 1A of design/mockups/v2_songs.png), CLEAR, then (2.0, #30, the user's pick 2A of design/mockups/v2_feats.png) SOUND and, on an entry with a sound, NO SOUND; an empty entry's -- first, then NEW, then REST and the patterns. The footer says what OCT+ will do:
   - **SET 07:** the entry names 07. When the track is on that entry, 07 comes in as a launch does.
   - **SET REST** (#28): the entry is a REST, a rest wherever it is in the list (below). When the track is on that entry, it goes silent as a launch does.
@@ -266,40 +268,19 @@ curve.
   - OCT− drops the pick (CANCELLED); with none, a launch staged for the track (not the song's next).
 - **An entry's sound** (2.0, #30; design/TIER_B.md 11): when the track comes onto the entry it loads that sound as PRESETS or USER would, all but the track's own values (`param_kept`), not an undo step. Playing, the main loop prepares it when the entry is staged (`stage_entry`: `esnd_make`) and the swap puts it in with the pattern (`launch.c` `esnd_put`): the entry's first step plays it, an engine change fading from that block (2.9 ms). Stopped (`ent_go`), at once. A tile with a sound has its top right corner cut (a 4 px step to the ground), and with no pick the footer names the entry's sound after OCT+'s hint (OCT+: PLAY  SOUND STRINGS). COPY+ copies it with the entry, CLEAR takes it away. Projects keep it (SKF4's entry bytes).
 - **CLEAR clears the entry** (KNOB 2's last choice but SOUND's, after COPY and COPY+; U2: was EDIT), stopped (STOP TO CLEAR), after a dialog: CLEAR ENTRY C?, then what becomes of its pattern. It goes too when nothing else names it (erases pattern 07 too) or stays (pattern 07 stays: entry D uses it; entries D and T1 A use it; 3 entries use it; a saved project uses it). T2 goes empty when the track is on that entry: its steps and automation go with it. Can't be undone. A REST clears at once, playing too: nothing goes with it, so no dialog.
-- **SONG ON:** playing, each track moves to its next entry at its own pass end, once the entry's REPS are played, whatever LAUNCH says. An empty entry between the track's first and last pattern is a rest (1.2.1, #12): silence, for its REPS passes of the track's LEN (the timing the track has), on no pattern, so nothing is kept unless it is recorded into (then a new pattern names that entry). The empty entries after the last end the list; after the last, the first again. A list of one entry stays on it. On the rows a rest is a dash, lit while it plays, framed while staged, its repeats under it; KNOB 3 sets an empty entry's REPS too (were --). (2.0.3) The next entry is staged as the one before comes in; a change to the list after that (COPY+ into it, another pattern, a REPS, a sound) stages it again, so it is heard that round; the same pattern again goes on as the track has it, with its edits (#71).
-  - **A REST** (#28, KNOB 2) is such a rest wherever it is: the list runs from its first pattern or REST to its last, so a track can start later (a REST first) or end sooner (a REST after its last pattern), without an empty pattern. Its REPS count passes of the track's length (the pattern before it). GLO + PLAY starts a track on its REST. A PERFORM key on a REST makes the track drop out at its launch point; recorded into, a REST becomes a new pattern in that entry. Empty entries before the first pattern or after the last are still passed over, so the lists of before play as they did. The entry stores 65 (`PAT_REST`): firmware before this one refuses a project that holds a REST.
-  - PLAY goes on from the entry each track is on; GLO + PLAY starts every track from its first entry.
-  - A launch (a PERFORM key, a scene, SONG's PLAY) moves the track's place: the song goes on from there. PERFORM's OCT− leaves the song's next alone.
-  - SONG OFF: each track loops the entry it's on.
-  - **SONG ONCE** (2.0, #47, the user's pick 4A of design/mockups/v2_songs.png): PLAY starts every track from its first entry (or REST); each plays its list once, its last entry's REPS too, then goes silent (a rest on the empty entry after its last, on its last when all 16 are used); when the last track's end comes in, the transport stops and every track is on its first entry again. A launch of a track's own (a PERFORM key, a scene) after its end plays, and its list goes on from there. STOP mid-song, then PLAY: from the top. The web editor sets SONG as OFF, ON or ONCE (LIST2, INFO 58 01); an editor before shows ONCE as on.
+- **Skiff's song is out** (0.9.4, Jason's: a loop and its variations are enough, and a PLAY ORDER plays them in turn). SONG ON, SONG ONCE, the bars of a song and playing from an entry are gone. A project saved with SONG on loads with its lists as they were, and each track loops the entry it is on; the format keeps the byte, written 0. A change to an entry staged by a PLAY ORDER stages it again, so it is heard that round (2.0.3); the same pattern again goes on with its edits (#71).
+  - **A REST** (#28, KNOB 2): a launch onto it makes the track drop out at its launch point; recorded into, it becomes a new pattern in that entry. The entry stores 65 (`PAT_REST`).
 - **A chain** (2.0, #44, the user's pick 3A of design/mockups/v2_songs.png and A of v2_join.png, two patterns as one; `bank.c` `ent_block`): KNOB 3 below 1x is CHAIN (an entry with one after it): the entry goes on into the next, and entries on CHAIN with the one they end on are one pattern wherever the track plays them, each part (a pattern or a REST) with its own LEN, DIV and SWING, up to all 16 entries. An empty entry ends a chain. KNOB 3 right again: a number, the chain split.
-  - SONG OFF: the track loops the whole chain (its next part at each part's pass end, the first after the last).
-  - SONG ON and ONCE: the chain is one block, each part once, its last entry's REPS repeating the whole block (A and B on CHAIN, C 2x: A B C A B C), then the list goes on (ONCE: after it, the track's end).
+  - The track loops the whole chain (its next part at each part's pass end, the first after the last).
+  - In a PLAY ORDER the chain is one block, each part once, its last entry's TIMES repeating the whole block.
   - A launch (a PERFORM key, a scene, SONG's PLAY) onto any of its parts starts it from its first. LAUNCH LOOP while the track plays a chain comes in at the chain's end, as at a pattern's (until then the rows frame it as staged; PERFORM's OCT- drops it). A scene naming the chain a track plays leaves it be. PLAY from stopped starts a chain from its first part.
   - The rows put a chain's tiles on a box of their own (the user's pick A of design/mockups/v2_chainmark.png; the 2 px bar over them before hardly showed on the unit): the band's height and 2 px round the tiles, the track's colour dimmed (35 % of it on the ground), on the selected track's band too. The tiles on it are drawn as anywhere (the one playing, the one picked); a staged frame and the repeats' ticks on it take the track's colour. Two chains side by side keep a notch between them (each box ends 2 px inside its tile there); COPY+'s copies of a chain are on one too. Its parts on CHAIN have no ticks, its last's are the block's repeats.
   - Stored as the entry's REPS byte 16 (`REPS_CHAIN`): firmware before this one refuses a project holding one. The web editor draws a chain's box (the track's colour dimmed on the Song tab's ground, a notch between two side by side) and has CHAIN below 1x in REPS (LIST2); an editor before shows 1x, and a REPS it sets there splits the chain as KNOB 3 turned right.
-- **The header** (BLOCKS), in the selected track's colour before the title: SONG ON (SONG ONCE) on this page while the song plays; on the other SEQ pages, the pattern being edited: its entry, its number and, when more than one entry names it, how many (C · 06 · 2x); on a chain, its entries and the part's number (A-B · 02).
+- **The header** (BLOCKS), in the selected track's colour before the title, on the other SEQ pages: the pattern being edited: its entry, its number and, when more than one entry names it, how many (C · 06 · 2x); on a chain, its entries and the part's number (A-B · 02).
 
-**A song you can follow, and from any entry** (2.5; the user's picks 2B and 3A):
-- **Its bars** (2B; `bank.c` `ent_len48`, `ent_at48`, `song_at`): in 48ths of a quarter (`DIV_48`; a bar 192): an
-  entry one pass of its pattern's LEN steps of its DIV (`pool_div`, the pool's DIV beside its LEN); a REST, or an empty
-  entry inside the list, as long as the pattern before it (the track keeps its LEN and DIV over a rest: #97; one first
-  in the list counts the list's last pattern), an empty entry outside the list nothing; the song the longest list. Where the song is: the entries before the one the track is on, the
-  passes made there (`take_pass - take_p0`), the steps into this pass. With SONG on and playing, a line along the
-  header's foot shows where it is, notched at the entries; SONG's mark says BAR 9 OF 32 (in place of SONG ON), its
-  footer the entry's BARS 9-16. ponytail: a chain's REPS count per
-  part (`ent_at48`).
-- **SHIFT + PLAY** (`bank.c` `song_from`): the selected entry's start in the song puts each track with a list on the
-  entry its list is on then (the place modulo its list's length: a shorter list loops, SONG ONCE's end too), stopped
-  there by `ent_go`, and each track's place in it, in 48ths, goes to `seq.c` `sl_at` (a track without a list: as far
-  into its own pattern, as an SPP). The PLAY request that follows starts through `seq_go`: `seq_locate_at` (SPP's
-  locate, a place a track) instead of `seq_start`, the passes made counted (`take_pass`, so the song moves on after
-  the right REPS). `sl_on` is read only by `seq_go` (from `events_block` and the count-in's end, both kept in their
-  shape: tests/target_budget.py reads their loops from the layout); a PLAY press and `transport_stop_now` drop it.
-  External clock: refused (CLOCK EXTERNAL).
 - **SHIFT + EDIT** (`ui_input.c` `song_del`): the entry emptied (its pattern, sound bytes), the pattern left in the
-  pool, a track on it playing on to its end; `lists_undo` first (shared with CLEAR SONG).
-- **SAVE › PROJECT's KNOB 3** (3A; `ui.c` `proj_k3`): LOAD, NEW (any slot: the session left on no slot), CLEAR SONG
+  pool, a track on it playing on to its end; `lists_undo` first (shared with CLEAR VARIANTS).
+- **SAVE › PROJECT's KNOB 3** (3A; `ui.c` `proj_k3`): LOAD, NEW (any slot: the session left on no slot), CLEAR VARIANTS
   (`ui_input.c` `song_wipe`: the lists, their sounds, the entries the tracks are on and SONG emptied; the tracks'
   patterns and the scenes stay; undoable) and CLEAR TRACKS (`tracks_wipe`: stopped, every track's pattern kept in the
   pool first, then its steps and automation cleared, the sounds kept; no undo: its dialog says the patterns stay in
@@ -372,16 +353,15 @@ MODE (`G_DMODE`, GSID 27): MONO, STEREO, PING.
   +20..77 % on its estimate.
 - **Default:** STEREO for a new project (`params.c`); a project saved before 2.5 loads MONO, as it played
   (`proj_g_read27`, `proj_g_from_v2`, and SKF4's reader when the stored globals end before `G_DMODE`).
-- **PRESETS turns MODE** on GLO › DELAY and FX › DELAY (the PRESETS card, below).
+- **PRESETS turns MODE** on GLO › DELAY (the PRESETS card, below).
 
-**FX › DELAY and FX › REVERB** (2.5, the user's 1A; `params.c` `GR_FXDLY`, `GR_FXREV`): after FX's first page, the track's
-send on KNOB 1 beside the bus's own on KNOB 2-4 (GLO › DELAY's TIME, FEEDBACK, COLOR; GLO › REVERB's TYPE, SIZE,
-DAMP); the graphs as GLO's, scaled by the send. A knob's automation only for the track's own (a pointer into `t->p`):
-the buses' values are global. TIME turns in `DTIME_ORDER`, the dotted values in their place.
+**FX is a track's, GLO is everyone's** (0.9.4, Jason's): FX's DIST, CHORUS, DELAY and REVERB are how much of each the
+track gets; what the one delay and the one reverb sound like is GLO › DELAY and GLO › REVERB. Skiff's FX › DELAY and
+FX › REVERB showed GLO's knobs a second time, and are out.
 
 **The PRESETS card** (2.5, the user's 5B; `ui_graph.c` `pr_knob`, `pr_card`): where PRESETS does something special, an
 84 × 40 card top right: PRESETS with a small knob (the SMK's K4), the value in the graph's colour, the job dim. On
-GLO › DELAY and FX › DELAY (MODE), PATTERN (DIR; a 64-step pattern: one line under the rows, `PR_LINE`), INSERT (MIX,
+GLO › DELAY (MODE), PATTERN (DIR; a 64-step pattern: one line under the rows, `PR_LINE`), INSERT (MIX,
 `ui_pgraph.c` `pr_mix_card`). NOTES keeps its footer hint.
 
 **INSERT on one page, and FILTR** (2.5; the user's ask and 6B; `fx.c` `ins_filter`): INSERT 2 is gone, PRESETS turns

@@ -3,7 +3,7 @@
 /* Skiff 1.3: the features taken from Felucca 1.2 .. 1.6.1, on the real sources (with the stubs of tests/ui_test.c):
  *   LFO 2 (#16)  SYNC: a cycle per note value of the tempo; TRIG FREE: a note leaves the phase; POLARITY UNI: one
  *                side; PLAY puts a FREE + SYNC LFO on the bar; the page, RATE dim while SYNC is on
- *   SEQ TOOLS    F4 EUCLID (hits / steps / rotation, DRUM lane or notes, OCT+ applies, OCT- cancels, one undo),
+ *   SEQ TOOLS    C4 EUCLID (hits / steps / rotation, a melodic track, OCT+ applies, OCT- cancels, one undo),
  *                D5 DOUBLE, E5 HALF (LEN x2 / half, ties, locks and the steps' own fields with them, one undo)
  *   FOLLOW       the step pages show the playhead's bank on a melodic pattern over 16 steps while it plays; held on
  *                the cursor's by a cursor move or an edit, again after 3 s (from Felucca 1.6's tests)
@@ -195,12 +195,12 @@ static int euclid(void)
     go_page(GR_ROLL); frame();
     eu.steps = 0;                                      /* (the first EUCLID since the power came: 4 / 16) */
     btn_down(B_SEQ); frames(500);
-    tkey(7);                                         /* F4: EUCLID */
+    tkey(4);                                         /* C4: EUCLID */
     ok = eu.on && eu.hits == 4u && eu.steps == 16u && !eu.rot && msg_is("EUCLID 4/16") && eu_rest_but(t, 16, 4, 16, 0);
     ok &= t->step[0].note[0] == 60 && (t->step[0].flags & SF_ACCENT) && t->step[1].time == ST_TIE &&   /* C4 kept, its tie */
           t->step[4].note[0] == 60 && t->step[8].note[0] == 60 && t->step[4].n == 1u && !t->step[4].flags &&   /* the root */
           t->step[5].time == ST_REST && t->step[30].note[0] == 90;
-    bad += check("SEQ TOOLS EUCLID (F4): 4 / 16 at once: a NOTE step kept (C4, its accent and tie), the root on the new "
+    bad += check("SEQ TOOLS EUCLID (C4): 4 / 16 at once: a NOTE step kept (C4, its accent and tie), the root on the new "
                  "hits, the rest emptied; past LEN untouched", ok);
     kt(EN_K1, 1);
     ok = eu.hits == 5u && eu_rest_but(t, 16, 5, 16, 0) && msg_is("EUCLID 5/16");
@@ -222,7 +222,7 @@ static int euclid(void)
     oct_back();
     ok = !eu.on && !memcmp(t->step, ref, sizeof ref) && tl_lock_at5() && msg_is("EUCLID CANCELLED") && ui.layer == LAYER_SEQ;
     bad += check("  OCT-: cancelled, the steps as they were (the layer stays open)", ok);
-    tkey(7);
+    tkey(4);
     kt(EN_K1, 4);                                      /* (0 -> 4 hits) */
     ok = eu.hits == 4u && eu.on;
     oct_fwd();
@@ -233,42 +233,11 @@ static int euclid(void)
     bad += check("  SAVE held: one undo for all of it (the steps and the lock back)",
                  !memcmp(t->step, ref, sizeof ref) && tl_lock_at5());
     btn_down(B_SEQ); frames(500);
-    tkey(7);
+    tkey(4);
     ok = eu.on;
     btn_up(B_SEQ); frame();
     ok &= !eu.on && eu_rest_but(t, 16, 4, 16, 2) && !ui.layer;
     bad += check("  the layer let go with it open: applied", ok);
-    ui_power_on();                                     /* DRUM: the selected lane only */
-    sel_set(3);
-    set_engine_of(TSEL, ENGI_DRUM);
-    TSEL->engine = TSEL->eng_req;
-    track_defaults_steps(TSEL);
-    TSEL->p[P_SLEN] = 16;
-    for (i = 0; i < 16u; i += 8u)
-        grid_hit(TSEL, i, DV_KICK, 1);
-    grid_hit(TSEL, 4, DV_SNARE, 1);
-    grid_acc(TSEL, 4, DV_SNARE, 1);
-    memcpy(ref, TSEL->step, sizeof ref);
-    go_page(GR_ROLL); frame();
-    eu.steps = 0;
-    btn_down(B_SEQ); frames(500);
-    key_down(black(3)); frame(); key_up(black(3)); frame();   /* the closed hat */
-    tkey(7);
-    kt(EN_K1, 1);                                      /* 5 / 16 */
-    for (m = 0, i = 0; i < 16u; i++)
-        m |= ((step_lanes(&TSEL->step[i]) >> 3) & 1u) << i;
-    ok = ui.lane == 3u && m == 0x2491u;
-    for (i = 0; i < 16u; i++)
-        ok &= (step_lanes(&TSEL->step[i]) & 7u) == (step_lanes(&ref[i]) & 7u) &&
-              step_accents(&TSEL->step[i]) == step_accents(&ref[i]);
-    bad += check("  on DRUM: the selected lane (5 / 16), the other lanes and accents untouched", ok);
-    key_down(black(2)); frame(); key_up(black(2)); frame();   /* another lane: the hits go there */
-    for (m = 0, i = 0; i < 16u; i++)
-        m |= ((step_lanes(&TSEL->step[i]) >> 2) & 1u) << i | ((step_lanes(&TSEL->step[i]) >> 3) & 1u) << 16;
-    ok = m == 0x2491u;
-    oct_fwd();
-    btn_up(B_SEQ); frame();
-    bad += check("  another lane picked while open: the hits go to it, the first lane as it was", ok && !eu.on);
     return bad;
 }
 static int double_half(void)

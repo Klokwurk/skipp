@@ -1609,9 +1609,7 @@ static uint32_t graph_signature(void)
                   (uint32_t)(uint16_t)t->p[P_E1] * 2246822519u + (t->p[P_ESYNC] ? beat_samples() + 1u : 0u))) * 16777619u;
     if (pg->graph == GR_LFO)                         /* (Skiff) the LFO as it runs: a px of its 2 s (lfo_view_at) */
         h ^= (t->lfo_t / (LFO_WIN / 216u) + 1u) * 2654435761u;
-    if (pg->scope == SC_GLOBAL || pg->graph == GR_FXDLY || pg->graph == GR_FXREV)   /* (Skiff U5) GLO's buses and GLOBAL
-                                                      * draw the song's settings; (2.5) FX > DELAY, REVERB too (a track's
-                                                      * page: PRESETS' MODE card, the echoes, the tail) */
+    if (pg->scope == SC_GLOBAL)                    /* (Skiff U5) GLO's buses and GLOBAL draw the song's settings */
         for (i = 0; i < G_COUNT; i++)
             h = (h ^ (uint16_t)song.g[i]) * 16777619u;
     if (pg->graph == GR_VOICE2) {                    /* (Skiff U5) the voices sounding, the next one */
@@ -1958,8 +1956,6 @@ static void graph_song(void)
                     cv_rect(x + 9 + (int32_t)r, ty, 1, (int32_t)r + 1, gi);
             if (p == nx || cpy)                      /* staged: comes in at its launch point; ((2.0) COPY+'s: TEXT) */
                 cv_frame(x - 1, ty - 1, SG_W + 2, SG_TH + 2, cpy ? T_TEXT : mk);
-            for (r = 0; lists.song && r + 1u < reps && r < 3u; r++)
-                cv_rect(x + 1 + 3 * (int32_t)r, ty + SG_TH + 1, 2, 1, mk);
         }
     }
 }
@@ -2544,12 +2540,10 @@ static void draw_graph(void)
             graph_insert(t, c);
             break;
         case GR_DELAY:
-        case GR_FXDLY:                               /* ((2.5) FX > DELAY: GLO's, the track's send in it) */
             cv_oy = 0;
             graph_delay(c);
             break;
         case GR_REVERB:
-        case GR_FXREV:
             cv_oy = 0;
             graph_reverb(c);
             break;

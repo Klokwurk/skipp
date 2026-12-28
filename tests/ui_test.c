@@ -2130,7 +2130,7 @@ static int test_presets_knob(void)
                 n_cur++;
             } else if (g == GR_STEPS) {                /* ((2.0) PATTERN: DIR, FWD to RVRS) */
                 dir_ok = TSEL->p[P_DIR] == before.p[P_DIR] + 1 && same_steps && ui.cursor == 0u && ui.page == i;
-            } else if (g == GR_DELAY || g == GR_FXDLY) {   /* ((2.5) GLO > DELAY, FX > DELAY: its MODE, STEREO (new) to */
+            } else if (g == GR_DELAY) {                 /* ((2.5) GLO > DELAY: its MODE, STEREO (new) to */
                 mode_ok &= before_mode == DM_STEREO && song.g[G_DMODE] == DM_PING && same_snd && same_steps &&   /* PING */
                            ui.page == i && graph_signature() != gs;   /* (the card in the panel shows it at once) */
                 n_mode++;
@@ -2181,8 +2181,8 @@ static int test_presets_knob(void)
         kc_words(kb, sizeof kb, "[SAVE] > PATTERNS: CLEAR", 1);
         mode_ok &= str_eq(kb, "SAVE > PATTERNS: CLEAR");
     }
-    bad += check("(2.5) PRESETS on GLO > DELAY and FX > DELAY: the delay's MODE (MONO STEREO PING, to its ends); the sound "
-                 "and the steps stay", mode_ok && n_mode == 2u);
+    bad += check("(2.5) PRESETS on GLO > DELAY: the delay's MODE (MONO STEREO PING, to its ends); the sound "
+                 "and the steps stay", mode_ok && n_mode == 1u);
     bad += check("(2.5) PRESETS on FX > INSERT: its MIX (INSERT 2's page gone), no sound loaded", mix_ok && n_mix == 1u);
     bad += check("#94 PRESETS on USER, PATTERNS, PROJECT, AUTOMATION, SONG: the selection (KNOB 1's); nothing loaded", sel_ok);
     bad += check("#94 PRESETS elsewhere (EDIT, ENV, LFO, FX, SCL, ARP, MIXER, GLOBAL, ...): the next sound, the steps stay",
@@ -2457,8 +2457,8 @@ static int test_layer(void)
     bad += check("FX tap: nothing on press, the FX page when let go", ok && !ui.home && cur_page()->fam == FAM_FX);
     frames(320);                                       /* (not a double tap: #83) */
     press(B_FX);
-    bad += check("  a second tap: the next page of the family ((2.5) FX > DELAY)",
-                 str_eq(cur_page()->title, "DELAY") && cur_page()->graph == GR_FXDLY);
+    bad += check("  a second tap: the next page of the family (DRIVE)",
+                 str_eq(cur_page()->title, "DRIVE") && cur_page()->fam == FAM_FX);
     ui_power_on();
     btn_down(B_FX);
     for (flash = 0, i = 0; i < 22u; i++) { frame(); flash |= ui.layer; }      /* 0.35 s */
@@ -3565,7 +3565,7 @@ static int test_quick_layers(void)
     ok &= transport_req == 1u;
     btn_up(B_GLO); frame(); transport_req = 0;
     bad += check("GLO + PLAY: RESTART playing (from the top, not stopped); stopped: PLAY", ok);
-    {   /* (Skiff phase 5) SONG on: each track on its list's first entry (bank.c song_top), from the top */
+    {   /* (Skipp) a PLAY ORDER: PLAY from its first place */
         track_defaults_steps(&trk[0]);
         trk_pid[0] = 0;
         trk[0].step[0] = (step_t){{50}, 1, ST_NOTE, 0, 90};
@@ -3573,25 +3573,19 @@ static int test_quick_layers(void)
         trk[0].step[0].note[0] = 60;
         trk_pid[0] = 0;
         bank_put(0, 1, 0);
-        lists.song = 1;
-        song.playing = 1; transport_req = 0;
+        (void)ord_add(0, 0);
+        (void)ord_add(0, 1);
+        song.playing = 0; transport_req = 0;
         btn_down(B_GLO); frame(); press(B_PLAY);
         ok = bank_cur(0) == 0u && trk[0].step[0].note[0] == 50 && transport_req == 1u;
         btn_up(B_GLO); frame(); transport_req = 0;
-        lists.song = 0;
-        stop_transport();
-        bad += check("  SONG on: every track from its list's first entry (T1 on B: A), then PLAY", ok);
-        (void)ent_go(0, 1);                             /* ((2.0, #47) SONG ONCE: PLAY alone from the top; playing, */
-        lists.song = SONG_ONCE;                         /* a stop) */
+        (void)ent_go(0, 1);
         press(B_PLAY);
-        ok = bank_cur(0) == 0u && trk[0].step[0].note[0] == 50 && transport_req == 1u;
-        song.playing = 1; transport_req = 0;
-        press(B_PLAY);
-        ok &= transport_req == 2u && bank_cur(0) == 0u;
-        lists.song = 0;
+        ok &= bank_cur(0) == 0u && trk[0].step[0].note[0] == 50 && transport_req == 1u;
         transport_req = 0;
+        ord_clear(0);
         stop_transport();
-        bad += check("  SONG ONCE: PLAY from every track's first entry (T1 on B: A); playing, PLAY stops", ok);
+        bad += check("  a PLAY ORDER A B, T1 on B: GLO + PLAY, and PLAY alone, from A", ok);
     }
     usb.config = 0;
 
@@ -6054,36 +6048,12 @@ static void tl_melody(void)
 }
 static int tl_lock_at(uint32_t step) { int16_t v; return motion_lock_get(TSEL, step, P_REV, &v) && v == 50; }
 static void tl_key(uint32_t w) { key_down(white(w)); frame(); key_up(white(w)); frame(); }
-static uint32_t tl_count(const track_t *t, uint32_t l)
-{
-    uint32_t i, c = 0;
-    for (i = 0; i < (uint32_t)t->p[P_SLEN]; i++)
-        c += (step_lanes(&t->step[i]) >> l) & 1u;
-    return c;
-}
 static uint32_t tl_lanes_of(const track_t *t, uint32_t l)   /* lane l over steps 1..16, a bit each */
 {
     uint32_t i, m = 0;
     for (i = 0; i < 16u; i++)
         m |= ((step_lanes(&t->step[i]) >> l) & 1u) << i;
     return m;
-}
-static int tl_in_key(const track_t *t)                       /* every note of steps 1..LEN in the track's scale */
-{
-    uint32_t i, k;
-    for (i = 0; i < (uint32_t)t->p[P_SLEN]; i++)
-        for (k = 0; k < t->step[i].n; k++)
-            if (t->step[i].time == ST_NOTE && !tl_in_scale(t, t->step[i].note[k]))
-                return 0;
-    return 1;
-}
-static int tl_times_are(const track_t *t, const step_t *ref, uint32_t len)   /* the rhythm: the same NOTE / TIE / REST */
-{
-    uint32_t i;
-    for (i = 0; i < len; i++)
-        if (t->step[i].time != ref[i].time || (t->step[i].n != 0) != (ref[i].n != 0))
-            return 0;
-    return 1;
 }
 static void tl_drum(void)
 {
@@ -6097,9 +6067,9 @@ static int test_seq_tools(void)
 {
     static const uint8_t PG[4] = {GR_ROLL, GR_STEPS, GR_FEEL, GR_EVENTS};
     static const uint8_t NOT[4] = {GR_EVENTS, GR_TRK, GR_ADSR, 0};
-    int bad = 0, ok, okc, flash;
-    uint32_t i, k, a, b2, pg, seed;
-    step_t ref[NSTEP], mid[NSTEP];
+    int bad = 0, ok, flash;
+    uint32_t i, k, a, b2, pg;
+    step_t ref[NSTEP];
 
     /* where it opens: the SEQ pages that show the pattern; elsewhere SEQ held opens SONG as before */
     ok = 1;
@@ -6210,91 +6180,26 @@ static int test_seq_tools(void)
     bad += check("  (2.0) OCT- after more SHIFT > than the undo ring holds: the track as the layer opened; SAVE held: "
                  "the shifts again", ok);
 
-    /* RANDOM / COOK on a melodic track (fixed seeds): the rhythm stays, the notes in the scale, near the middle */
-    ok = okc = 1;
-    for (seed = 1; seed <= 40u; seed++) {
-        ui_power_on();
-        tl_melody();
-        TSEL->p[P_ROOT] = 2; TSEL->p[P_SCALE] = 2;
-        memcpy(ref, TSEL->step, sizeof ref);
-        go_page(GR_ROLL); frame();
-        rng_state = 0x9E3779B9u * seed;
-        btn_down(B_SEQ); frame();
-        tl_key(4);                                      /* C4: RANDOM */
-        ok &= msg_is("RANDOM NOTES") && tl_times_are(TSEL, ref, NSTEP) && tl_in_key(TSEL) && TSEL->step[20].note[0] == 72;
-        for (i = 0; i < 8u; i++)
-            if (TSEL->step[i].n)
-                ok &= TSEL->step[i].note[0] >= 54 && TSEL->step[i].note[0] <= 72;
-        for (k = 0; k < 12u; k++) {                     /* D4: COOK, again and again */
-            memcpy(mid, TSEL->step, sizeof mid);
-            tl_key(5);
-            okc &= tl_times_are(TSEL, ref, NSTEP) && tl_in_key(TSEL) && TSEL->step[20].note[0] == 72 &&
-                   memcmp(mid, TSEL->step, sizeof mid) != 0;
-        }
-        okc &= msg_is("COOKED 12");
-        btn_up(B_SEQ); frame();
-    }
-    bad += check("  C4 RANDOM (melodic): the rhythm kept, new notes in the scale near the middle (40 seeds)", ok);
-    bad += check("  D4 COOK x12: each press changes it, the rhythm and the scale kept, \"COOKED 12\"", okc);
-    hold(B_SAVE);
-    bad += check("  SAVE held after COOKs: the last one undone only", !memcmp(TSEL->step, mid, sizeof mid));
-    ui_power_on();                                      /* ((1.4.1, a YouTube report) a 16-step line, LEN turned up to 64 */
-    for (i = 0; i < NSTEP; i++)                         /* : RANDOM fills every bar, not the first only) */
-        step_clear(&TSEL->step[i]);
-    for (i = 0; i < 16u; i += 2u)
-        TSEL->step[i] = (step_t){{60}, 1, ST_NOTE, 0, 96};
-    TSEL->p[P_SLEN] = 64;
-    go_page(GR_ROLL); frame();
-    btn_down(B_SEQ); frame();
-    tl_key(4);
-    for (ok = msg_is("RANDOM NOTES"), i = 0; i < NSTEP; i++)
-        ok &= (TSEL->step[i].time == ST_NOTE && TSEL->step[i].n) == (i % 2u == 0u);
-    btn_up(B_SEQ); frame();
-    bad += check("  C4 RANDOM on a 16-step line with LEN 64: every bar gets the line's rhythm and new notes", ok);
+    /* (Skipp 0.9.4) RANDOM and COOK are out: C4 is EUCLID here, D4 E4 F4 and C5 do nothing */
     ui_power_on();
-    track_defaults_steps(TSEL);
-    TSEL->p[P_SLEN] = 16;
+    tl_melody();
+    memcpy(ref, TSEL->step, sizeof ref);
     go_page(GR_ROLL); frame();
-    rng_state = 12345u;
     btn_down(B_SEQ); frame();
-    tl_key(5);
-    ok = msg_is("NOTHING TO COOK") && !undo.trk;
+    for (i = 5; i < 12u; i++)
+        tl_key(i);
+    ok = !memcmp(TSEL->step, ref, sizeof ref) && !eu.on && !gates() && !undo.trk;
     tl_key(4);
-    for (k = 0, i = 0; i < 16u; i++) {
-        ok &= i % 2u ? TSEL->step[i].time == ST_REST : 1;
-        k += (uint32_t)tl_gate(&TSEL->step[i]);
-    }
-    ok &= tl_gate(&TSEL->step[0]) && k >= 3u && tl_in_key(TSEL);
+    ok &= eu.on;
+    oct_back();
+    ok &= !eu.on && !memcmp(TSEL->step, ref, sizeof ref);
     btn_up(B_SEQ); frame();
-    bad += check("  an empty pattern: COOK says NOTHING TO COOK; RANDOM writes 8ths with rests, in the scale", ok);
-
-    /* DRUM: RANDOM (kick 3..5 with one on step 1, snare 2 .. 3 on 2 and 4, closed hat 8..12), COOK keeps the 1 */
-    ok = okc = 1;
-    for (seed = 1; seed <= 60u; seed++) {
-        ui_power_on();
-        tl_drum();
-        go_page(GR_ROLL); frame();
-        rng_state = 0x2545F491u * seed;
-        btn_down(B_SEQ); frame();
-        tl_key(4);
-        a = tl_count(TSEL, DV_KICK); b2 = tl_count(TSEL, DV_SNARE);
-        ok &= msg_is("RANDOM BEAT") && a >= 3u && a <= 5u && (tl_lanes_of(TSEL, DV_KICK) & 1u) && b2 >= 2u && b2 <= 3u &&
-              (tl_lanes_of(TSEL, DV_SNARE) & 0x1010u) == 0x1010u && tl_count(TSEL, DV_HATC) >= 8u &&
-              tl_count(TSEL, DV_HATC) <= 12u;
-        for (k = 0; k < 10u; k++) {
-            memcpy(mid, TSEL->step, sizeof mid);
-            tl_key(5);
-            okc &= (tl_lanes_of(TSEL, DV_KICK) & 1u) && memcmp(mid, TSEL->step, sizeof mid) != 0 && tl_count(TSEL, DV_HATC);
-        }
-        btn_up(B_SEQ); frame();
-    }
-    bad += check("  DRUM RANDOM: kick 3..5 (one on 1), snare on 2 and 4 (+ a ghost), hat 8..12; 60 seeds", ok);
-    bad += check("  DRUM COOK x10: each press changes it, the kick on 1 stays", okc);
+    bad += check("  a melodic track: C4 EUCLID, D4 to C5 nothing", ok);
     ui_power_on();
     tl_drum();
     go_page(GR_ROLL); frame();
     btn_down(B_SEQ); frame();
-    tl_key(6);                                          /* E4: BEAT */
+    tl_key(4);                                          /* C4: BEAT */
     ok = msg_is("BASIC BEAT") && tl_lanes_of(TSEL, DV_KICK) == 0x1111u && tl_lanes_of(TSEL, DV_SNARE) == 0x1010u &&
          tl_lanes_of(TSEL, DV_HATC) == 0x5555u;
     key_down(black(2)); frame(); key_up(black(2)); frame();   /* black key 3: the CLAP lane */
@@ -6307,7 +6212,7 @@ static int test_seq_tools(void)
     ok &= tl_lanes_of(TSEL, DV_CLAP) == 0x1111u;
     tl_key(10);
     ok &= !tl_lanes_of(TSEL, DV_CLAP) && msg_is("CLAP CLEARED") && tl_lanes_of(TSEL, DV_KICK) == 0x1111u;
-    bad += check("  E4 BEAT: four on the floor, 2 and 4, 8th hats; black key 3 the lane, B4 FILL 1 / 2 / 4 / none", ok);
+    bad += check("  C4 BEAT: four on the floor, 2 and 4, 8th hats; black key 3 the lane, B4 FILL 1 / 2 / 4 / none", ok);
     ui.lane = DV_SNARE;
     grid_acc(TSEL, 4, DV_SNARE, 1);
     tl_key(9);                                          /* A4: REVERSE the lane */
@@ -6315,14 +6220,15 @@ static int test_seq_tools(void)
          !((step_accents(&TSEL->step[3]) >> DV_SNARE) & 1u) && tl_lanes_of(TSEL, DV_KICK) == 0x1111u;
     tl_key(8);                                          /* G4: CLEAR the lane */
     ok &= !tl_lanes_of(TSEL, DV_SNARE) && tl_lanes_of(TSEL, DV_HATC) == 0x5555u && msg_is("SNARE CLEARED");
+    memcpy(ref, TSEL->step, sizeof ref);
+    tl_key(5); tl_key(6); tl_key(7); tl_key(11);        /* D4 E4 F4 C5: nothing there */
+    ok &= !memcmp(TSEL->step, ref, sizeof ref) && !eu.on;
     ui.lane = DV_TOM;
-    rng_state = 77u;
-    tl_key(11);                                         /* C5: RANDOM the lane: at least one hit */
-    ok &= tl_count(TSEL, DV_TOM) >= 1u && tl_lanes_of(TSEL, DV_KICK) == 0x1111u;
-    bad += check("  A4 / G4 / C5: the lane reversed (its accents with it), cleared, at random; the others stay", ok);
+    bad += check("  A4 / G4: the lane reversed (its accents with it), cleared, the others stay; D4 E4 F4 C5: nothing", ok);
     a = leds_at(0); b2 = leds_at(250);
-    ok = ((a ^ b2) >> white(0)) & 1u && ((a ^ b2) >> white(11)) & 1u && ((a ^ b2) >> white(7)) & 1u &&   /* ((1.3)
-                                                         * F4 EUCLID, D5 DOUBLE, E5 HALF too) */
+    ok = ((a ^ b2) >> white(0)) & 1u && ((a ^ b2) >> white(10)) & 1u && ((a ^ b2) >> white(4)) & 1u &&   /* (C4
+                                                         * BEAT, B4 FILL, D5 DOUBLE, E5 HALF too; not D4 E4 F4 C5) */
+         !((a | b2) & (1u << white(5) | 1u << white(6) | 1u << white(7) | 1u << white(11))) &&
          ((a ^ b2) >> white(12)) & 1u && ((a ^ b2) >> white(13)) & 1u &&
          ((a & b2) >> black(DV_TOM)) & 1u && ((a ^ b2) >> black(0)) & 1u && !(((a | b2) >> black(8)) & 1u);
     btn_up(B_SEQ); frame();
@@ -6332,9 +6238,9 @@ static int test_seq_tools(void)
     btn_down(B_SEQ); frames(500);                       /* (the map: a peek) */
     memcpy(ref, TSEL->step, sizeof ref);
     a = leds_at(0); b2 = leds_at(250);
-    ok &= ((a ^ b2) >> white(5)) & 1u && !(((a | b2) >> white(6)) & 1u) && !(((a | b2) >> black(0)) & 1u) &&
-          ((a ^ b2) >> white(7)) & 1u;                 /* ((1.3) EUCLID: melodic too) */
-    tl_key(6); tl_key(10);
+    ok &= ((a ^ b2) >> white(3)) & 1u && !(((a | b2) >> white(6)) & 1u) && !(((a | b2) >> black(0)) & 1u) &&
+          ((a ^ b2) >> white(4)) & 1u;                 /* (EUCLID: a melodic track's) */
+    tl_key(8); tl_key(10);
     key_down(black(2)); frame(); key_up(black(2)); frame();
     ok &= !memcmp(TSEL->step, ref, sizeof ref) && ui.lane == 0u && !gates();
     btn_up(B_SEQ); frame();
@@ -8200,12 +8106,11 @@ static int test_drum_lane_copy(void)
 }
 
 /* (2.0, #25) SEQ TOOLS on notes that overlap: REVERSE note by note (each starting where it ended, its ties after it,
- * its step's velocity and lock along); RANDOM and COOK move a note with the steps it goes on */
+ * its step's velocity and lock along) */
 static int test_tools_overlap(void)
 {
     track_t *t;
     int bad = 0, ok;
-    uint32_t i, p, moved;
     int32_t x;
     ui_power_on();
     t = TSEL;
@@ -8230,17 +8135,7 @@ static int test_tools_overlap(void)
          tl_lock_at(4) && !tl_lock_at(0) && !tl_lock_at(7);
     bad += check("  REVERSE, notes overlapping: each from where it ended (C4 5-8, E4 6 beside it, G4 2-3), velocity and lock along",
                  ok);
-    for (ok = 1, moved = 0, i = 0; i < 8u; i++) {
-        tl_key(i % 2u ? 5u : 4u);                            /* C4 RANDOM, D4 COOK */
-        moved |= (p = t->step[4].note[0]) != 60u;
-        x = note_at(&t->step[5], p);
-        ok &= t->step[4].n == 1u && note_span(t, 4, 0) == 4u && x >= 0 && step_tied(&t->step[5], (uint32_t)x) &&
-              t->step[5].n == 2u && t->step[5].note[x ^ 1] != p && !step_tied(&t->step[5], (uint32_t)x ^ 1u) &&
-              t->step[6].n == 1u && t->step[6].note[0] == p && t->step[7].time == ST_TIE && t->step[2].time == ST_TIE;
-    }
     btn_up(B_SEQ); frame();
-    bad += check("  RANDOM and COOK x4 each: the long note's new pitch on every step it goes on, the one beside it apart",
-                 ok && moved);
     return bad;
 }
 
@@ -10206,13 +10101,10 @@ static int test_song_page(void)
     ok &= !lists.ent[song.sel][2][1];
     n = launch_mode();
     turn(EN_K4, 1);
-    ok &= launch_mode() == n + 1u && !lists.song;
+    ok &= launch_mode() == n + 1u;
     turn(EN_K4, -1);
-    ok &= launch_mode() == n && !lists.song;
-    lists.song = SONG_ON;                            /* (a Skiff project's) */
-    turn(EN_K4, 1);
-    ok &= !lists.song && launch_mode() == n && msg_is("SONG OFF: LOOP");
-    bad += check("VARIATIONS: KNOB 1 the entry, 3 JOIN, 4 SWITCH (LAUNCH), a project's SONG off by it; OCT+ plays the entry", ok);
+    ok &= launch_mode() == n;
+    bad += check("VARIATIONS: KNOB 1 the entry, 3 JOIN, 4 SWITCH (LAUNCH); OCT+ plays the entry", ok);
     turn(EN_K2, -1);                                 /* C's 02 -> 01: OCT+ puts A's pattern into C too */
     ok = song_pick() == a + 1u && str_eq(song_act_name(), "SET 01");
     press(B_OCTUP);
@@ -10266,11 +10158,9 @@ static int test_song_page(void)
     frame();
     ok &= !head_mark(mk);
     song.playing = 1;
-    lists.song = SONG_ON;
-    ok &= head_mark(mk) && !strncmp(mk, "BAR ", 4) && strstr(mk, " OF ") != 0;   /* ((2.5, 2B) where the song is) */
-    lists.song = SONG_OFF;
+    ok &= !head_mark(mk);
     song.playing = 0;
-    bad += check("  STEP's header: the entry, the pattern, the entries naming it (B 01 2x); SONG, playing: BAR n OF N", ok);
+    bad += check("  STEP's header: the entry, the pattern, the entries naming it (B 01 2x); not on VARIATIONS", ok);
     turn(EN_K1, 4);                                  /* (#28) E: empty, after D (the list's last) */
     turn(EN_K2, 1);                                  /* --, then ((2.0) NEW: an empty entry's first), REST */
     ok = sg.entry == 4u && song_pick() == SPICK_NEW;
@@ -10365,7 +10255,6 @@ static int test_song_page(void)
         bad += check("  a user sound: its slot on the entry; an empty entry: no SOUND to pick", ok);
         up_put(5, 0);
     }
-    lists.song = 0;
     return bad;
 }
 
@@ -10450,50 +10339,8 @@ static int test_song_chain(void)
     return bad;
 }
 
-/* (2.5, the user's 1A) FX > DELAY and FX > REVERB after FX: KNOB 1 the selected track's send, 2..4 the bus's own (GLO
- * > DELAY's TIME FEEDBACK COLOR, GLO > REVERB's TYPE SIZE DAMP); the bus's knobs touch nothing of the track's (no
- * automation of a global: the knob's motion is only a track's own) */
-/* (2.5, the user's 2B) a song's bars: the longest list's length, each entry's start and length (LEN steps of its DIV,
- * times its REPS; a REST a bar), where the song is (the entries before, the passes made, the steps into this one) */
-static int test_song_bars(void)
-{
-    int bad = 0, ok;
-    static uint8_t r[BK_REC];
-    uint32_t k, at, n;
-    ui_power_on();
-    song.playing = 0;
-    lists_clear();
-    TSEL->p[P_SLEN] = 16; TSEL->p[P_SDIV] = 2;      /* (01: a bar at 1/16) */
-    ok = bk_pack(r, TSEL); pool_put(0, r);
-    TSEL->p[P_SLEN] = 32;                            /* (02: two) */
-    ok &= bk_pack(r, TSEL); pool_put(1, r);
-    TSEL->p[P_SLEN] = 16; TSEL->p[P_SDIV] = 1;      /* (03: two, 16 steps at 1/8) */
-    ok &= bk_pack(r, TSEL); pool_put(2, r);
-    lists.ent[0][0][0] = 1; lists.ent[0][0][1] = 1;   /* T1: 01 x2, 02: 4 bars */
-    lists.ent[0][1][0] = 2;
-    lists.ent[1][0][0] = 3; lists.ent[1][0][1] = 2;   /* T2: 03 x3, a REST (03's two bars): 8 bars, the song */
-    lists.ent[1][1][0] = PAT_REST;
-    lists.ent[2][0][0] = 2; lists.ent[2][2][0] = 1;   /* T3: 02, an empty entry (a rest of 02's two bars), 01 */
-    lists.ent[3][0][0] = PAT_REST; lists.ent[3][1][0] = 2;   /* T4: a REST first (the list's last: 02), 02 */
-    lists.song = 1;
-    n = song_at(&k, &at);
-    ok &= n == 8u * 192u && k == 1u && ent_at48(0, 1) == 2u * 192u && ent_len48(0, 1) == 2u * 192u &&
-          ent_at48(1, 1) == 6u * 192u && ent_len48(1, 1) == 2u * 192u;
-    bad += check("(2.5, 2B) a song's bars: the longest list's (03 x3 at 1/8, a REST), each entry's start and length", ok);
-    ok = ent_len48(2, 1) == 2u * 192u && ent_at48(2, 2) == 4u * 192u && ent_len48(2, 3) == 0u &&
-         ent_len48(3, 0) == 2u * 192u && ent_at48(3, 1) == 2u * 192u;
-    bad += check("  (#97) a rest as long as the pattern before it (a REST, an empty entry in the list; first: the "
-                 "list's last), none after the list", ok);
-    lists.cur[1] = 0; take_p0[1] = 0; take_pass[1] = 2;   /* T2: its 2nd pass of 03, step 5 */
-    trk[1].p[P_SLEN] = 16; trk[1].p[P_SDIV] = 1; trk[1].seq_cnt = 5;
-    n = song_at(&k, &at);
-    ok = at == 16u * 24u + 4u * 24u && at / 192u + 1u == 3u;
-    bad += check("  where it is: the entries before, the passes made (take_p0), the steps into this one: BAR 3", ok);
-    return bad;
-}
 /* (2.5) SHIFT on SONG: + EDIT empties the selected entry at once, playing too, without a dialog (its pattern stays in
- * the pool; SAVE held brings it back); + PLAY plays the song from it: each track on the entry its list is on there,
- * part-way into it (seq.c seq_locate_at), at once; the SHIFT map says both. (Skipp) + PLAY gone */
+ * the pool; SAVE held brings it back); the SHIFT map says it */
 static int test_song_shift(void)
 {
     int bad = 0, ok;
@@ -10510,12 +10357,11 @@ static int test_song_shift(void)
     ok &= bk_pack(r, TSEL); pool_put(2, r);
     lists.ent[0][0][0] = 1; lists.ent[0][1][0] = 2; lists.ent[0][2][0] = 1;   /* T1: 01 02 01, a bar each */
     lists.ent[1][0][0] = 3; lists.ent[1][1][0] = 2;  /* T2: 03 (two bars), 02 */
-    lists.song = 1;
     go_page(GR_SONG); frame();
     shift_map(m);
     ok &= str_eq(m[0].key, "EDIT") && str_eq(m[0].job, "DELETE");
     bad += check("(2.5) VARIATIONS' SHIFT map: EDIT DELETE", ok);
-    lists.song = 0;                                  /* (Skipp) vary: T1's loop into the first empty after it */
+    /* (Skipp) vary: T1's loop into the first empty after it */
     ent_go(0, 0);
     TSEL->step[2] = (step_t){{61}, 1, ST_NOTE, 0, 90};
     song.playing = 1;
@@ -10601,11 +10447,11 @@ static int test_proj_k3(void)
         trk[k].step[0] = (step_t){{(uint8_t)(48 + k)}, 1, ST_NOTE, 0, 100};
     project_save(1);
     song.g[G_SLOT] = 2;
-    lists.ent[0][0][0] = 1; lists.ent[0][1][0] = 2; lists.ent[1][0][0] = 3; lists.ent[1][0][1] = 1; lists.song = 1;
+    lists.ent[0][0][0] = 1; lists.ent[0][1][0] = 2; lists.ent[1][0][0] = 3; lists.ent[1][0][1] = 1;
     go_page(GR_SLOTS); frame();
     turn(EN_K3, 1); ok = ui.act == 3u && str_eq(act_name(2), "LOAD");
     turn(EN_K3, 1); ok &= str_eq(act_name(2), "NEW");
-    turn(EN_K3, 1); ok &= str_eq(act_name(2), "CLEAR SONG");
+    turn(EN_K3, 1); ok &= str_eq(act_name(2), "CLEAR VARIANTS");
     turn(EN_K3, 1); ok &= str_eq(act_name(2), "CLEAR TRACKS");
     turn(EN_K3, 1); ok &= str_eq(act_name(2), "CLEAR TRACKS");
     turn(EN_K3, -4); ok &= !ui.act;
@@ -10622,7 +10468,7 @@ static int test_proj_k3(void)
     press(B_OCTUP);
     ok = ui.confirm == CF_CLEAR_SONG;
     press(B_OCTUP);
-    ok &= !ui.confirm && !lists.song && !lists.ent[0][0][0] && !lists.ent[0][1][0] && !lists.ent[1][0][0];
+    ok &= !ui.confirm && !lists.ent[0][0][0] && !lists.ent[0][1][0] && !lists.ent[1][0][0];
     for (k = 0; k < NTRK; k++)
         ok &= !memcmp(trk[k].step, s0[k], sizeof s0[k]);
     hold(B_SAVE);
@@ -10668,46 +10514,6 @@ static int test_sel_note(void)
     bad += check("(2.5, 4A) NOTES: a note or a hit in the selection (SHIFT + EDIT's to delete): the footer's hint", ok);
     return bad;
 }
-static int test_fx_bus_pages(void)
-{
-    int bad = 0, ok;
-    int16_t p0[P_COUNT];
-    ui_power_on();
-    go_page(GR_FXDLY); frame();
-    ok = cur_page()->fam == FAM_FX && str_eq(cur_page()->title, "DELAY") && str_eq(PAGES[ui.page - 1u].title, "FX");
-    memcpy(p0, TSEL->p, sizeof p0);
-    turn(EN_K1, 4);
-    ok &= TSEL->p[P_DLY] == p0[P_DLY] + 4;
-    memcpy(p0, TSEL->p, sizeof p0);
-    {
-        int16_t t0 = song.g[G_DTIME], f0 = song.g[G_DFDBK], c0 = song.g[G_DCOLOR];
-        uint32_t h = graph_signature();
-        turn(EN_K2, 1); turn(EN_K3, 3); turn(EN_K4, -2);
-        ok &= graph_signature() != h;                /* (the panel drawn again: the bus's settings) */
-        ok &= t0 == 1 && song.g[G_DTIME] == 11 &&    /* (1/8 -> 1/16D: TIME turns in its musical order, DTIME_ORDER) */
-              song.g[G_DFDBK] == f0 + 3 && song.g[G_DCOLOR] == c0 - 2 && !memcmp(p0, TSEL->p, sizeof p0);
-    }
-    bad += check("(2.5) FX > DELAY after FX: KNOB 1 the track's SEND, 2..4 TIME FEEDBACK COLOR, the track's own untouched",
-                 ok);
-    go_page(GR_FXREV); frame();
-    ok = str_eq(cur_page()->title, "REVERB") && PAGES[ui.page - 1u].graph == GR_FXDLY;
-    memcpy(p0, TSEL->p, sizeof p0);
-    {
-        int16_t s0 = song.g[G_RSIZE], d0 = song.g[G_RDAMP];
-        uint32_t h;
-        turn(EN_K1, 3);
-        h = graph_signature();
-        turn(EN_K2, 1); turn(EN_K3, 2); turn(EN_K4, -1);
-        ok &= graph_signature() != h;
-        ok &= TSEL->p[P_REV] == p0[P_REV] + 3 && song.g[G_RTYPE] == 1 && song.g[G_RSIZE] == s0 + 2 &&
-              song.g[G_RDAMP] == d0 - 1;
-        p0[P_REV] = TSEL->p[P_REV];
-        ok &= !memcmp(p0, TSEL->p, sizeof p0);
-    }
-    bad += check("  FX > REVERB: KNOB 1 the track's SEND, 2..4 TYPE SIZE DAMP", ok);
-    return bad;
-}
-
 /* (Skiff phase 9) FX > DRIVE after FX: KNOB 2 its TYPE, KNOB 3 its TONE; ENV 2 after ENV, hidden where ENV is
  * (DRUM's one-shots, FM6's own envelopes) */
 static int test_p9_pages(void)
@@ -10717,8 +10523,7 @@ static int test_p9_pages(void)
     ui_power_on();
     go_title("DRIVE"); frame();
     ok = cur_page()->fam == FAM_FX && cur_page()->id[0] == P_DIST && cur_page()->id[1] == P_DTYPE &&
-         cur_page()->id[2] == P_DTONE && PAGES[ui.page - 1u].graph == GR_FXREV &&   /* ((2.5) after FX's DELAY, REVERB) */
-         PAGES[ui.page - 2u].graph == GR_FXDLY && str_eq(PAGES[ui.page - 3u].title, "FX");
+         cur_page()->id[2] == P_DTONE && str_eq(PAGES[ui.page - 1u].title, "FX");   /* ((Skipp 0.9.4) no FX > DELAY, REVERB: GLO's) */
     turn(EN_K2, 2);
     turn(EN_K3, -5);
     bad += check("(phase 9) FX > DRIVE after FX: KNOB 2 TYPE (FOLD after two), KNOB 3 TONE",
@@ -11010,6 +10815,20 @@ static int test_play_now(void)
     midi_event(0x90, 0, 42, 100); ok &= play_is("CL HAT");
     midi_event(0x90, 0, 38, 100); midi_event(0x90, 0, 46, 100); ok &= play_is("SNARE +1");
     bad += check("PLAY: a kit's lanes, two at once", ok);
+    ui_power_on();                                     /* (0.9.4, Jason's) what the pattern plays says nothing */
+    sel_set(0);
+    trk[0].p[P_VOICE] = V_POLY;
+    track_defaults_steps(&trk[0]);
+    trk[0].step[0] = trk[0].step[1] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
+    memset(&play, 0, sizeof play);
+    transport_req = 1; events_block(CTL); mix_block((int32_t[2 * CTL]){0}, CTL);
+    ok = song.playing && trk[0].seq_n == 3u && play_is("");
+    midi_event(0x90, 0, 62, 100); ok &= play_is("D4");
+    midi_event(0x80, 0, 62, 0);
+    fm1_ms += PLAY_HOLD_MS + 100u;
+    ok &= play_is("");
+    stop_transport();
+    bad += check("PLAY: the pattern's playback says nothing, a key played over it does", ok);
     ui_power_on();
     return bad;
 }
@@ -11101,10 +10920,8 @@ int main(void)
     bad += test_song_page();                          /* Skiff phase 5: SEQ > SONG */
     bad += test_song_chain();                         /* (2.0, #44) a chain on SONG and NOTES */
     bad += test_duck_page();                          /* Skiff: FX > DUCK */
-    bad += test_fx_bus_pages();                       /* (2.5) FX > DELAY, FX > REVERB */
     bad += test_sel_note();                           /* (2.5) NOTES' delete hint */
     bad += test_proj_k3();                            /* (2.5) SAVE > PROJECT's KNOB 3 */
-    bad += test_song_bars();                          /* (2.5) a song you can follow */
     bad += test_song_shift();                         /* (2.5) SONG: SHIFT + EDIT, SHIFT + PLAY */
     bad += test_free_hint();                          /* (2.5) the stopped capture's hint */
     bad += test_p9_pages();                           /* (Skiff phase 9) FX > DRIVE, ENV 2 */

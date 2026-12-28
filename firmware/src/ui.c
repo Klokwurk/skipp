@@ -55,9 +55,6 @@ static int keep_poll(void);
 static uint32_t keep_waiting(void);
 static int pat_load(track_t *t, uint32_t id);
 static int pool_used(uint32_t id);
-static uint32_t ent_len48(uint32_t k, uint32_t e);   /* ((2.5, 2B) bank.c: a song's bars) */
-static uint32_t ent_at48(uint32_t k, uint32_t e);
-static uint32_t song_at(uint32_t *k, uint32_t *at);
 static uint32_t pool_alloc(void);
 static uint32_t pool_alloc_after(uint32_t orig);   /* ((2.0, #34) a copy's number: bank.c) */
 static uint32_t bank_cur(uint32_t k);
@@ -96,7 +93,6 @@ static void pool_empty(uint32_t id);
 static void pool_clear_unused(void);
 static void bank_poll(void);                   /* (Skiff) live switching (bank.c, launch.c) */
 static void song_poll(void);                   /* (Skiff phase 5) the song: each track's list in turn (bank.c) */
-static void song_top(void);
 /* (Skipp) the button that is SHIFT while held, and what the screens call it: OCT- (the SMK-37: KNOB BANK). sh_t0: its
  * press time | 1, | 2 once a combo used it, 0 not held (ui_input.c) */
 #if BOARD_SMK37
@@ -870,7 +866,6 @@ static void transport_stop_now(void)
     fm1_irq_off();
     seq_stop();
     transport_req = 0;
-    sl_on = 0;                                    /* ((2.5) no SONG entry's start left waiting: seq.c seq_go) */
     fm1_irq_on();
 }
 
@@ -1611,7 +1606,7 @@ static void undo_push(uint32_t what)                       /* a new copy: the ca
 static uint8_t undo_depth;       /* loads nest (an engine jump loads its first preset): the outer one counts;
                                   * felucca_init / project_load raise it to take no copy at all */
 /* (Skiff phase 5) each track's list (bank.c, DESIGN.md): NENT entries, byte 0 its pattern id + 1 (0: empty; (#28)
- * PAT_REST: a REST), byte 1 its repeats - 1; the entry each track is on; SONG on; the scenes (bank.c scene_*). A project
+ * PAT_REST: a REST), byte 1 its repeats - 1; the entry each track is on; the scenes (bank.c scene_*). A project
  * keeps the same bytes (SKF2). trk_pid: the pattern id + 1 the track's steps came from, where they are kept (0: none
  * yet, given an id when first kept). All 0 (power-on, a reset): nothing. ((2.0, #30) snd: each entry's sound, bank.c
  * esnd_make: 0 0 none, engine + 1 and its preset, 0x80 + a user slot and 0) */
@@ -1619,7 +1614,6 @@ static struct {
     uint8_t ent[NTRK][NENT][2];
     uint8_t snd[NTRK][NENT][2];
     uint8_t cur[NTRK];
-    uint8_t song;                /* SONG_* (core.h): off, on, ((2.0, #47) once through) */
     uint8_t scene[PROJ_SCENES];
     uint8_t ord[NTRK][1u + ORD_N];   /* (Skipp) each track's PLAY ORDER: how many places, then their entries (bank.c) */
 } lists __attribute__((section(".pool")));
@@ -2677,7 +2671,7 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
     if (cur_page()->graph == GR_SLOTS && c == 1u)
         return ui.act == 2u && ui.act2 ? "NAME" : "DELETE";   /* ((1.2.1, #6) DELETE, one step further NAME) */
     if (cur_page()->graph == GR_SLOTS && id == G_LOAD) {   /* ((2.5, 3A) KNOB 3: LOAD, NEW ((1.2.1, #6) an empty */
-        static const char *const K3[4] = {"LOAD", "NEW", "CLEAR SONG", "CLEAR TRACKS"};   /* slot's), CLEAR SONG, */
+        static const char *const K3[4] = {"LOAD", "NEW", "CLEAR VARIANTS", "CLEAR TRACKS"};   /* slot's), CLEAR SONG, */
         return K3[proj_k3()];                                                         /* CLEAR TRACKS */
     }
     if (cur_page()->graph == GR_BANK)

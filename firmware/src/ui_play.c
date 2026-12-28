@@ -1,15 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* (Skipp) What the selected track plays, for the header (ui_blocks.c): a note ("C#4"), a chord ("Cm7", over another
- * bass "C/E"; notes that make no chord Skiff names: the notes, "C D F#"), and on a track whose keys are no pitches what
- * they strike: a kit's lane ("KICK", with others at once "KICK +1"), a SLICE slice, a SAMPLE pad.
- * Read from the track's voices, so it follows whatever starts a note: keys, steps, MIDI IN, ARP, FOLLOW, QNT SEQ. It
- * changes when a voice starts or a held one moves (LEGATO), not as a chord's keys come up one by one, and stays
- * PLAY_HOLD_MS after the last note, so a pattern's rests don't make the header jump. Included by ui_draw.c */
+/* (Skipp) What is played on the selected track, for the header (ui_blocks.c): a note ("C#4"), a chord ("Cm7", over
+ * another bass "C/E"; notes that make no chord Skiff names: the notes, "C D F#"), and on a track whose keys are no pitches
+ * what they strike: a kit's lane ("KICK", with others at once "KICK +1"), a SLICE slice, a SAMPLE pad.
+ * (0.9.4, Jason's) By hand only: the keys (their chord, the chord an ARP runs through) and MIDI IN, never what the pattern
+ * plays. It changes when a note is struck, not as a chord's keys come up one by one, and stays PLAY_HOLD_MS after the last.
+ * Included by ui_draw.c */
 #define PLAY_HOLD_MS 2000u
 static struct {
-    uint32_t age, t;                                 /* the newest voice named; when a note last sounded */
-    uint16_t pc;                                     /* the notes named: their pitch classes, lowest, highest */
-    uint8_t lo, hi, sel;
+    uint32_t t;                                      /* when a note was last held or struck */
+    uint8_t sel, at;                                 /* the track; a MONO one: the note named + 1 */
     char s[16];                                      /* what the header says ("": nothing) */
 } play;
 
@@ -69,52 +68,59 @@ static void play_struck(const track_t *t, char *b, uint32_t note)
     note_name(b, note);
 }
 
-/* once a header: play.s as the voices are now */
+/* the notes held on track t, the selected one, by the panel's keys or by MIDI IN -> m (bit n: note n) */
+static void play_held(const track_t *t, uint32_t m[4])
+{
+    uint32_t k, i, n;
+    memset(m, 0, 16);
+    for (k = 0; k < KB_N; k++)
+        for (i = 0; kb_trk[k] == song.sel && i < kb_chn[k]; i++)
+            m[(kb_chord[k][i] & 127u) / 32u] |= 1u << (kb_chord[k][i] % 32u);
+    for (n = 0; n < 128u; n++)
+        m[n / 32u] |= (uint32_t)(midi_note_held(t, n) != 0) << (n % 32u);
+}
+/* once a header: play.s as the keys are now */
 static const char *play_now(void)
 {
     const track_t *t = TSEL;
-    uint32_t i, l, pc = 0, lo = 127, hi = 0, lanes = 0, top = play.age, last = 0, moved = 0, n = 0;
+    uint32_t hit[4], held[4], i, n, pc = 0, lo = 0, lanes = 0, last, top = 0, any = 0;
+    fm1_irq_off();
+    memcpy(hit, played.hit, sizeof hit);
+    memset(played.hit, 0, sizeof played.hit);
+    last = played.last;
+    if (played.trk != song.sel % NTRK)               /* (another track's: MIDI IN on its channel) */
+        memset(hit, 0, sizeof hit);
+    fm1_irq_on();
     if (play.sel != song.sel) {                      /* another track: from its next note */
         play.sel = song.sel;
         play.s[0] = 0;
-        for (i = 0; i < NVOICE; i++)
-            top = (int32_t)(t->v[i].age - top) > 0 ? t->v[i].age : top;
-        play.age = top;
-        play.pc = 0;
+        play.at = 0;
     }
-    for (i = 0; i < NVOICE; i++) {
-        const voice_t *v = &t->v[i];
-        uint32_t note = v->note & 127u;
-        int fresh = (int32_t)(v->age - play.age) > 0;    /* started since the last look, perhaps over already */
-        if (!v->active || !(v->gate || fresh))
+    play_held(t, held);
+    for (n = 128u; n--;) {
+        uint32_t h = (hit[n / 32u] >> (n % 32u)) & 1u;
+        any |= h;
+        if (!h && !((held[n / 32u] >> (n % 32u)) & 1u))
             continue;
-        pc |= 1u << note % 12u;
-        lo = note < lo ? note : lo;
-        hi = note > hi ? note : hi;
-        if (fresh) {
-            moved = 1;
-            if (drum_track(t))
-                lanes |= 1u << drum_lane(note);
-            if ((int32_t)(v->age - top) > 0) {
-                top = v->age;
-                last = note;
-            }
-        }
+        top = top ? top : n + 1u;
+        lo = n;
+        pc |= 1u << n % 12u;
+        lanes |= h && drum_track(t) ? 1u << drum_lane(n) : 0u;
     }
-    if (pc && !drum_track(t))
+    if (pc && (any || !drum_track(t)))
         play.t = fm1_ms;
-    moved |= pc && !chord_kit(t) && ((pc & ~(uint32_t)play.pc) || lo < play.lo || hi > play.hi);
-    if (moved) {
-        play.t = fm1_ms;
-        play.age = top;
-        play.pc = (uint16_t)pc;
-        play.lo = (uint8_t)lo;
-        play.hi = (uint8_t)hi;
+    if (pc && !chord_kit(t) && !drum_track(t) && trk_vmode(t) != V_POLY) {   /* (one note at a time: the last struck, then */
+        n = play.at ? play.at - 1u : 0u;                 /* one still held) */
+        n = any ? last : play.at && ((held[n / 32u] >> (n % 32u)) & 1u) ? n : top - 1u;
+        if (any || play.at != n + 1u)
+            note_name(play.s, n);
+        play.at = (uint8_t)(n + 1u);
+    } else if (any) {
         if (drum_track(t)) {
-            for (l = NLANE; l--;)                    /* the first lane struck, and how many with it */
-                if ((lanes >> l) & 1u) {
+            for (n = 0, i = NLANE; i--;)             /* the first lane struck, and how many with it */
+                if ((lanes >> i) & 1u) {
                     n++;
-                    str_cpy(play.s, drum_lane_name(t, l), sizeof play.s);
+                    str_cpy(play.s, drum_lane_name(t, i), sizeof play.s);
                 }
             if (n > 1u) {
                 str_cpy(play.s + str_len(play.s), " +", 3);
@@ -124,9 +130,7 @@ static const char *play_now(void)
             play_struck(t, play.s, last);
         else
             play_notes(play.s, pc, lo);
-    } else if (fm1_ms - play.t > PLAY_HOLD_MS) {
+    } else if (fm1_ms - play.t > PLAY_HOLD_MS)
         play.s[0] = 0;
-        play.pc = 0;
-    }
     return play.s;
 }

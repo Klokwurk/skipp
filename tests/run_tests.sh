@@ -93,7 +93,7 @@
 # Browser emulator (web/emu, when emcc is there): the firmware in WebAssembly (build/emu) boots, plays keys and MIDI,
 #                   draws, lights its LEDs, keeps a save across instances, plays a song bit for bit as the same file
 #                   built with cc (web/emu/native_check.c); the cost of 1 s of a heavy song against real time.
-#                   Always, built with cc (web/emu/song_check.c, Skiff phase 5): every track's list played with SONG on
+#                   Always, built with cc (web/emu/song_check.c, Skiff phase 5): every track's PLAY ORDER played
 #                   through the device's own loop, an edit while playing, the autosave; a fresh device on that flash.
 #                   The Screen tab's copy (build/cast, web/emu/hires_test.mjs): its screen in high resolution
 #                   (web/emu/hires.c) leaves the 240 x 240 frame as it is, byte for byte; averaged back down the picture

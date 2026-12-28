@@ -554,8 +554,7 @@ int main(int argc, char **argv)
              lists.cur[0] == 0u && trk_pid[0] == a1 && lists.ent[1][2][0] == lists.ent[1][1][0] &&
              lists.ent[1][1][0] != lists.ent[1][0][0] && lists.ent[2][1][0] == PAT_REST && !lists.ent[2][1][1] &&
              lists.ent[2][2][0] == lists.ent[2][0][0] && lists.ent[3][0][0] == PAT_REST && lists.ent[3][0][1] == 1u &&
-             lists.ent[3][2][0] == PAT_REST && lists.ent[3][2][1] == 3u && lists.cur[3] == 3u && !lists.ent[3][3][0] &&
-             lists.song == SONG_OFF;
+             lists.ent[3][2][0] == PAT_REST && lists.ent[3][2][1] == 3u && lists.cur[3] == 3u && !lists.ent[3][3][0];
         bad += check("  the song's 3 sections on T1-T4's lists (repeats, REST lanes), each on its own", ok);
         project_load(0);                           /* (slot 1: the music as saved, the song too) */
         ok = proj_cur == 0u && trk[0].p[P_LSYNC] == 3 && motion_base_value(&trk[0], P_SPRD) == 40 &&

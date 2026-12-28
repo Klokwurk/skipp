@@ -1384,7 +1384,7 @@ static void project_capture(project_t *p)
     memcpy(p->ent, lists.ent, sizeof p->ent);      /* (phase 5) each track's list, the entry it is on, SONG */
     memcpy(p->snd, lists.snd, sizeof p->snd);      /* ((2.0, #30) the entries' sounds) */
     memcpy(p->cur, lists.cur, sizeof p->cur);
-    p->song = lists.song;
+    p->song = SONG_OFF;
     memcpy(p->scene, lists.scene, sizeof p->scene);  /* (the scenes too: the project's) */
     memcpy(p->ord, lists.ord, sizeof p->ord);      /* (Skipp) */
     p->sum = proj_sum(p);
@@ -1524,7 +1524,6 @@ static int project_restore_runtime(const project_t *input)
     memcpy(lists.ent, p->ent, sizeof lists.ent);       /* (phase 5) the lists; the tracks on no pattern yet */
     memcpy(lists.snd, p->snd, sizeof lists.snd);       /* ((2.0, #30) the entries' sounds) */
     memcpy(lists.cur, p->cur, sizeof lists.cur);
-    lists.song = p->song;
     memcpy(lists.scene, p->scene, sizeof lists.scene);
     memcpy(lists.ord, p->ord, sizeof lists.ord);       /* (Skipp) */
     scene_forget();

@@ -526,7 +526,6 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_SMIX,                    /* (Skiff, #21) EDIT > SAMPLES: a user sample's LEVEL, REVERB, DELAY (ui.c smx_zone) */
        GR_LMIX,                    /* (2.0, #36, the user's pick 1A) EDIT > LANE MIX: a kit's lane levels and pans */
        GR_FOLLOW,                  /* (2.1) SCL > FOLLOW: the chord it follows, as CHORD's (ui_graph.c graph_follow) */
-       GR_FXDLY, GR_FXREV,
        GR_SAMPLE_GRID,
        GR_EUCLID };                /* (Skipp, Jason's) SEQ > EUCLID: the drum lanes as rings (ui_euclid.c) */
 
@@ -549,9 +548,6 @@ static const page_t PAGES[] = {
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {0xFF, P_M1SRC, P_M1DST, P_M1AMT}},   /* KNOB 1: the route (mod_ui_route; (2.0,
                                                                          * D 1A) LFO DEST and ENV DEST are its first 7) */
     {"FX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_CHOR, P_DLY, P_REV}},
-    {"DELAY", FAM_FX, SC_TRACK, GR_FXDLY, {P_DLY, G_DTIME, G_DFDBK, G_DCOLOR}},   /* (2.5) the track's SEND, then GLO >
-                                                                          * DELAY's (page_desc); PRESETS: MODE */
-    {"REVERB", FAM_FX, SC_TRACK, GR_FXREV, {P_REV, G_RTYPE, G_RSIZE, G_RDAMP}},  /* (2.5) .. GLO > REVERB's */
     {"DRIVE", FAM_FX, SC_TRACK, GR_DRIVE, {P_DIST, P_DTYPE, P_DTONE, 0xFF}},   /* (Skiff phase 9) DIST's TYPE, TONE */
     {"INSERT", FAM_FX, SC_TRACK, GR_INS, {P_ITYPE, P_IA, P_IB, P_IC}},   /* (1.3, from Felucca 1.5) the track's INSERT;
                                                                           * (2.5) PRESETS: its MIX (INSERT 2 before) */
@@ -634,13 +630,6 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (id == 0xFFu) {
         *valp = 0;
         return 0;
-    }
-    if (pg->graph == GR_FXDLY || pg->graph == GR_FXREV) {   /* (2.5) FX > DELAY, REVERB: KNOB 1 the track's send, */
-        static const param_desc_t SEND = PD("SEND", F_PCT, 0, 127, 0);   /* named as such; 2..4 the bus's own */
-        if (slot)
-            return *valp = &song.g[id], &GP[id];
-        *valp = &TSEL->p[id];
-        return &SEND;
     }
     if (pg->scope == SC_STEP || pg->scope == SC_TRK) {
         *valp = 0;

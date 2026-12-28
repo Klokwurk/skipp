@@ -763,7 +763,6 @@ static void song_lists(int playing)
             launch_q[k].armed = 1;
         }
     }
-    lists.song = 1;
     sel_set(1);
     sg.entry = 2;
     song.playing = (uint8_t)playing;
@@ -803,14 +802,14 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORUS_FLANGER, S_CHORUS_PHASER, S_PRESETS_BASS,                                     /* (Skiff phase 9) */
        S_SONG_REST, S_SONG_REST_PICK,                                                         /* (#28) */
        S_NOTES_RANGE, S_NOTES_PICK, S_FEEL_RANGE, S_NOTES_OVERLAP, S_MOMENTARY,               /* (Skiff 2.0, D; #25) */
-       S_POOL_EMPTY, S_POOL_UNUSED, S_CONFIRM_EMPTY, S_SONG_ONCE,                            /* (2.0, #46, #47) */
+       S_POOL_EMPTY, S_POOL_UNUSED, S_CONFIRM_EMPTY,                            /* (2.0, #46, #47) */
        S_SONG_NEW, S_SONG_COPYP,                                                              /* (2.0, #32, #33) */
        S_SONG_CHAIN, S_SONG_CHAIN3, S_NOTES_CHAIN,                                            /* (2.0, #44) */
        S_LANE_MIX, S_SONG_SOUND, S_SONG_SOUNDS,                               /* (2.0, #36, #30) */
        S_SONG_CHAINS, S_SONG_CHAIN_COPY,                                                      /* (2.0, #44's box) */
        S_DRUM_KIT_USR, S_LANES_USR,                                                           /* (2.0, #35) */
        S_FOLLOW, S_FOLLOW_SCALE, S_FOLLOW_FIT, S_FOLLOW_OFF, S_FOLLOW_WAIT,                   /* (2.1) */
-       S_FREE_TAKE, S_FREE_TAKE_TURNED, S_DLY_MONO, S_DLY_PING, S_FX_DELAY, S_FX_REVERB, S_FX_SENDS, S_PATTERN_64, S_SONG_STRIP, S_PROJECT_NEW,
+       S_FREE_TAKE, S_FREE_TAKE_TURNED, S_DLY_MONO, S_DLY_PING, S_FX_SENDS, S_PATTERN_64, S_PROJECT_NEW,
        S_PROJECT_CLEAR, S_CONFIRM_CLEAR_SONG, S_CONFIRM_CLEAR_TRKS,                             /* (2.5) */
        S_INS_FILTER, S_INS_FILTER_HP,                                                         /* (2.5, 6B) */
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
@@ -846,9 +845,9 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "menu_midi", "menu_midi_scroll", "learn", "learn_cc", "lfo_2", "env_2", "lanes_tune", "reverb_hall", "chorus_feedback",
     "chorus_flanger", "chorus_phaser", "presets_bass", "song_rest", "song_rest_pick",
     "notes_range", "notes_pick", "feel_range", "notes_overlap", "momentary", "pool_empty", "pool_unused", "confirm_empty",
-    "song_once", "song_new", "song_copyplus", "song_chain", "song_chain3", "notes_chain", "lane_mix",
+    "song_new", "song_copyplus", "song_chain", "song_chain3", "notes_chain", "lane_mix",
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
-    "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_delay", "fx_reverb", "fx_sends", "pattern_64", "song_strip", "project_new",
+    "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_sends", "pattern_64", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
     "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "euclid", "euclid_long", "drum_own", "sample_env", "sample_env_part", "chord_key", "chord_map", "note_fine", "mod_dir", "pattern_ping2", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
 
@@ -1000,6 +999,8 @@ static void roll_scene(int s)
 static void setup(int s)
 {
     memset(kb_chn, 0, sizeof kb_chn);               /* no key held (roll_playing holds one) */
+    memset(&played, 0, sizeof played);              /* (nor one struck: the header's readout) */
+    memset(&play, 0, sizeof play);
     fm1_in.buttons = 0;                             /* (no button held: momentary holds LFO) */
     memset(&scd, 0, sizeof scd);                    /* ((2.5) the scope's levels and notes: none, whatever came before) */
     if (s >= S_MOCK_HOME) {
@@ -1271,20 +1272,21 @@ static void setup(int s)
         if (s == S_PLAY_LANES) eng(ENGI_DRUM);
         if (s == S_PLAY_PAGE || s == S_PLAY_WIDE) go_title("ENV"); else ui.home = 1;
         ui.home_scope = s == S_PLAY_CHORD;
-        song.playing = 1;
+        song.playing = 1; TSEL->p[P_VOICE] = V_POLY;
         if (s == S_PLAY_WIDE) song.octave = 2;
         for (i = 0; i < 4u && N[k][i]; i++) {
             voice_t *v = &TSEL->v[i];
             v->active = v->gate = v->stage = 1; v->note = N[k][i]; v->age = 200u + i;
+            input_on(TSEL, N[k][i], 100);
         }
         TSEL->peak = 20000; ui.msg_t = 0;
         break;
     }
     case S_VARIATIONS:                              /* .. VARIATIONS, no song on: SWITCH; an empty one picked */
-        song_lists(1); lists.song = SONG_OFF; go_page(GR_SONG); sg.entry = 5; ui.msg_t = 0;
+        song_lists(1); go_page(GR_SONG); sg.entry = 5; ui.msg_t = 0;
         break;
     case S_VARIATION_ON:                            /* .. one with a loop picked: OCT+ plays it, how it is deleted */
-        song_lists(1); lists.song = SONG_OFF; memset(lists.snd, 0, sizeof lists.snd); go_page(GR_SONG); sg.entry = 1;
+        song_lists(1); memset(lists.snd, 0, sizeof lists.snd); go_page(GR_SONG); sg.entry = 1;
         ui.msg_t = 0;
         break;
     case S_SAMPLE_PART: {                           /* (Skipp) SAMPLE's START and END on a user slot: the rest DIM */
@@ -1452,7 +1454,7 @@ static void setup(int s)
         break;
     case S_TILES_DRUM: sel_set(3); go_page(GR_FEEL); ui.cursor = 4; ui.lane = 1; trk[3].seq_idx = 9; break;
     case S_SONG:                                    /* (Skiff phase 5) SEQ > SONG as the mockup: stopped, ENTRY turned; */
-    case S_SONG_PLAYING:                            /* playing, SONG ON: each track's next outlined; KNOB 2 on COPY: */
+    case S_SONG_PLAYING:                            /* playing: each track's next outlined; KNOB 2 on COPY: */
     case S_SONG_COPY:                               /* OCT+ makes 17, a copy of 06, for C */
     case S_SONG_CLEAR:                              /* ((U2) KNOB 2's last: CLEAR, OCT+ its dialog) */
         song_lists(s == S_SONG_PLAYING);
@@ -1463,12 +1465,6 @@ static void setup(int s)
         go_page(GR_SONG);
         ui.hot_col = s >= S_SONG_COPY ? 1 : 0; ui.hot_t = 30;
         if (s >= S_SONG_COPY) { sg.pick = s == S_SONG_COPY ? SPICK_COPY : SPICK_CLEAR; sg.pick_at = 1u + 1u * 16u + 2u; }
-        break;
-    case S_SONG_ONCE:                               /* ((2.0, #47) playing, KNOB 4 turned to ONCE) */
-        song_lists(1);
-        lists.song = SONG_ONCE;
-        go_page(GR_SONG);
-        ui.hot_col = 3; ui.hot_t = 30;
         break;
     case S_SONG_NEW:                                /* ((2.0, #32, #33) KNOB 2 on F (empty): NEW, 22; on C: COPY+, */
     case S_SONG_COPYP:                              /* 06's copy (22) to F, after C D E */
@@ -1555,13 +1551,11 @@ static void setup(int s)
         song.g[G_DMODE] = s == S_DLY_MONO ? DM_MONO : DM_PING;
         go_page(GR_DELAY);
         break;
-    case S_FX_DELAY:                                /* ((2.5, the user's 1A) FX > DELAY: SEND and the bus's TIME FEEDBACK */
-    case S_FX_REVERB:                               /* COLOR, PRESETS' MODE its card; FX > REVERB: SEND TYPE SIZE DAMP; */
-    case S_FX_SENDS:                                /* FX with the same sends (DELAY 70 %, REVERB 55 %) */
+    case S_FX_SENDS:                                /* FX with both sends (DELAY 70 %, REVERB 55 %) */
         TSEL->p[P_DLY] = 89;
         TSEL->p[P_REV] = 70;
         song.g[G_RTYPE] = 2;
-        go_page(s == S_FX_REVERB ? GR_FXREV : s == S_FX_SENDS ? GR_FX : GR_FXDLY);
+        go_page(GR_FX);
         ui.hot_col = 0; ui.hot_t = 30;
         break;
     case S_FREE_TAKE:                               /* ((2.5) a FREE TAKE's picker (ui_take.c) on T1: a riff played */
@@ -1631,7 +1625,7 @@ static void setup(int s)
     /* (Skiff phase 6) the screens of design/mock_p6.py: the last track but one selected (with six T5: the four shown
      * T2..T5, the scroll bar's thumb one down) */
     case S_SIX_HOME: song.octave = 2; song.rec = 1; usb.config = 1; sel_set(NTRK - 2u); break;
-    case S_SIX_SONG:                                /* (SEQ > SONG playing, SONG ON: entry B picked) */
+    case S_SIX_SONG:                                /* (SEQ > SONG playing: entry B picked) */
         song_lists(1); go_page(GR_SONG); sel_set(NTRK - 2u); sg.entry = 1; break;
     case S_SONG_REST:                               /* (#28) RESTs: T3 starts two passes later (on its A, the REST, */
     case S_SONG_REST_PICK:                          /* picked; B staged), T4 and T6 end sooner; stopped, T2's G: KNOB 2 */
@@ -1873,11 +1867,6 @@ static void setup(int s)
         break;
     case S_ROLL_EMPTY: case S_ROLL_ACID: case S_ROLL_CHORDS: case S_ROLL_TIES: case S_ROLL_LEN32: case S_ROLL_HIGH:
     case S_ROLL_LOW: case S_ROLL_WIDE: case S_ROLL_PLAYING: roll_scene(s); break;
-    case S_SONG_STRIP:                              /* ((2.5, the user's 2B) HOME while a song plays: the strip under */
-        song_lists(1);                              /* the header, where the song is, a notch at each entry's end */
-        take_pass[1] = 2; take_p0[1] = 0; trk[1].seq_cnt = 9;
-        ui.home = 1;
-        break;
     case S_PROJECT_NEW:                             /* ((2.5, the user's 3A) SAVE > PROJECT's KNOB 3 on a used slot: NEW, */
     case S_PROJECT_CLEAR:                           /* CLEAR SONG */
         song.playing = 0; project_save(1); song.g[G_SLOT] = 2; go_page(GR_SLOTS); ui.msg_t = 0;

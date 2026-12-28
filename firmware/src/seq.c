@@ -1046,6 +1046,17 @@ static __attribute__((noinline)) void cin_keep(track_t *t, uint32_t note, uint32
     cin_up[i] &= (uint8_t)~(1u << k);
 }
 
+/* (Skipp 0.9.4, Jason's) the notes played by hand (the keys, MIDI IN) since the header last looked, and the last of them,
+ * on the track last played (ui_play.c) */
+static struct { uint32_t hit[4]; uint8_t trk, last; } played;
+static __attribute__((noinline)) void played_on(uint32_t k, uint32_t note)
+{
+    if (played.trk != k)
+        played.hit[0] = played.hit[1] = played.hit[2] = played.hit[3] = 0;
+    played.trk = (uint8_t)k;
+    played.last = (uint8_t)(note & 127u);
+    played.hit[(note & 127u) / 32u] |= 1u << (note % 32u);
+}
 static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t arp = t->p[P_AMODE] && !in_solo;      /* ((2.1, #74) a SOLO black key's: as with the ARP off) */
@@ -1053,6 +1064,7 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
         fol_key(t, note, 1);                        /* ((2.1) the chord it holds, for the tracks following it) */
     last_note = (uint8_t)note;
     last_hits++;
+    played_on(trk_index(t), note);
     if (cin_left)
         cin_keep(t, note, vel);
     if (rec_on(t) && !arp)        /* (ARP on: arp_tick records its notes) */
@@ -1505,21 +1517,19 @@ static void seq_stop(void)
  * moved on, silently, to where pos 16ths put it: its steps (N_DIV in 48ths of a quarter: DIV_48) in its direction, its
  * passes (TAKES, the trig conditions), a step part-way waiting for the next; the click, the launch points and the beat
  * with them. SONG lists stay on their entries. ponytail: the straight grid (a swung step lands a few ms off until the
- * next); PING / RAND walk their cycle, the rest of a long way skipped in whole cycles. DIV_48: voice.c.
- * (2.5) at: each track's own place, in 48ths of a quarter (SPP: pos's for all; SHIFT + PLAY on SONG: each where its
- * list is then, bank.c song_from); a track at 0 as PLAY left it */
-static __attribute__((noinline)) void seq_locate_at(const uint32_t *at, uint32_t pos)
+ * next); PING / RAND walk their cycle, the rest of a long way skipped in whole cycles. DIV_48: voice.c */
+static __attribute__((noinline)) void seq_locate(uint32_t pos)
 {
     uint32_t i, k, rem, adv, len, per, u;
     seq_start();
+    if (!pos)
+        return;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
-        if (!at[i])
-            continue;
         u = DIV_48[(uint32_t)t->p[P_SDIV] % 10u];
         len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
-        k = at[i] / u;
-        rem = at[i] % u;
+        k = pos * 12u / u;
+        rem = pos * 12u % u;
         adv = k + (rem != 0u);                      /* (the steps begun: the last one sounds from the next) */
         per = t->p[P_DIR] == DIR_PING && len > 1u ? (2u * len - 2u) * len : t->p[P_DIR] == DIR_PING2 ? 2u * len : len;   /* (the state's cycle, its passes) */
         take_pass[i] = (uint16_t)(adv / per * (per / len));
@@ -1533,35 +1543,15 @@ static __attribute__((noinline)) void seq_locate_at(const uint32_t *at, uint32_t
         }
         t->seq_pos = rem ? rem * div_samples((uint32_t)t->p[P_SDIV]) / u : 0x7FFFFFFFu;
     }
-    if (!pos)
-        return;
     clk_step = (pos - 1u) & 15u;                    /* (the click's next 1/16: pos's) */
     clk_pos = div_samples(2);
     launch_steps = pos;
     beat_n = (uint8_t)((pos >> 2) & 3u);
     beat_pos = (pos & 3u) * div_samples(2);
 }
-static __attribute__((noinline)) void seq_locate(uint32_t pos)
-{
-    uint32_t at[NTRK], i;
-    for (i = 0; i < NTRK; i++)
-        at[i] = pos * 12u;
-    seq_locate_at(at, pos);
-}
-/* (2.5) SHIFT + PLAY on SONG (bank.c song_from): each track's place (48ths) and the song's (16ths) for the PLAY request
- * that follows (sl_on, until a start uses it: seq_go; a PLAY press or a stop from the main loop drops it) */
-static uint32_t sl_at[NTRK] __attribute__((section(".pool"))), sl_pos __attribute__((section(".pool")));
-static volatile uint8_t sl_on __attribute__((section(".pool")));
-/* PLAY's start (events_block, the count-in's end): from the top, or there. Not inlined: events_block and cin_block keep
+/* PLAY's start (events_block, the count-in's end): from the top. Not inlined: events_block and cin_block keep
  * their shape (tests/target_budget.py reads their loops from the layout) */
-static __attribute__((noinline)) void seq_go(void)
-{
-    if (sl_on) {
-        sl_on = 0;
-        seq_locate_at(sl_at, sl_pos);
-    } else
-        seq_start();
-}
+static __attribute__((noinline)) void seq_go(void) { seq_start(); }
 
 /* play one step: TIE extends, REST releases, NOTE (re)triggers its notes, then its lane hits (their GM
  * notes, DRUM_LANE_NOTE; an accented hit at 127); a SLIDE on the previous step makes this one legato with a

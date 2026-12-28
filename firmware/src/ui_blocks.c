@@ -13,7 +13,7 @@
 #define HB_POS_X 22                                   /* bar.beat's pen */
 #define HB_BPM_X 52                                   /* the BPM's pen */
 #define HB_MSG_X 106                                  /* a message from here: 130 px to the edge */
-/* (Skiff phase 5) before the title, in the selected track's colour: on SONG, playing with SONG on, "SONG ON"; on a SEQ
+/* (Skiff phase 5) before the title, in the selected track's colour: on a SEQ
  * page that edits the pattern, which one: the entry the track is on, the pattern's number, how many entries name it
  * when more than one ("C \xB7 06 \xB7 2x", the mockup's; b: 16 bytes); ((2.0, #44) on a chain: its entries, the
  * part's number: "A-B \xB7 02", the join sheet's). 0: nothing to say */
@@ -24,19 +24,8 @@ static int head_mark(char *b)
     b[0] = 0;
     if (ui.home || pg->fam != FAM_SEQ)
         return 0;
-    if (pg->graph == GR_SONG) {
-        if (song.playing && lists.song) {          /* ((2.5, the user's 2B) BAR n OF N: where the song is) */
-            uint32_t at, n = song_at(&t, &at);
-            if (n) {
-                str_cpy(b, "BAR ", 16);
-                fmt_int(b + 4, (int32_t)(at / 192u) + 1);
-                str_cpy(b + str_len(b), " OF ", 16u - str_len(b));
-                fmt_int(b + str_len(b), (int32_t)((n + 191u) / 192u));
-            } else
-                str_cpy(b, lists.song == SONG_ONCE ? "SONG ONCE" : "SONG ON", 16);
-        }
-        return b[0] != 0;
-    }
+    if (pg->graph == GR_SONG)
+        return 0;
     if (id == PAT_NONE)
         return 0;
     if (e < NENT && ent_block(k, e, &b0, &b1)) {
@@ -98,12 +87,10 @@ static void draw_head_blocks(void)
     uint32_t rec = (song.rec >> song.sel) & 1u ? 2u : song.rec != 0u, id, sig;
     int msg = ui.msg_t || ui.layer;
     char pos[12] = "1.1", b[8], pn[16], mk[16];      /* (stopped: PLAY starts from the top) */
-    uint32_t s_k = 0, s_at = 0;
-    uint32_t s_n = lists.song && song.playing ? song_at(&s_k, &s_at) : 0u;
     int32_t x, lx;
     uint16_t ic;
     const char *now = play_now();                    /* (Skipp) the note, chord or lane it plays (ui_play.c) */
-    int mark = head_mark(mk);                        /* ((Skiff phase 5) SONG ON, the pattern edited) */
+    int mark = head_mark(mk);                        /* ((Skiff phase 5) the pattern edited) */
     project_cur_name(pn);                            /* (HOME's title) */
     if (song.playing || head_cursor()) {             /* (in time: REV, PING, RAND count up too; (Skipp) stopped on */
         uint32_t at = song.playing ? seq_at(t) : ui.cursor;   /* NOTES, FEEL: the step picked, not the top) */
@@ -124,8 +111,7 @@ static void draw_head_blocks(void)
           (uint32_t)batt_shown() * 7777u + 0xB10C5u +
           str_hash(9u + (uint32_t)ui.home, head_title(pn)) +   /* (the title) */
           (msg ? 0u : str_hash(5u + song.sel, now)) +
-          (mark ? str_hash(3u + song.sel, mk) : 0u) + project_mark() * 104729u +
-          (s_n ? s_n * 31u + 240u * s_at / s_n * 7919u + s_k : 0u);
+          (mark ? str_hash(3u + song.sel, mk) : 0u) + project_mark() * 104729u;
     ui.roll_bpm = song.g[G_BPM];                      /* (no rolling digits: none left to finish in another style) */
     ui.roll[ROLL_BPM].from[0] = 0;
     if (!ui.force && sig == ui.head_sig)
@@ -206,14 +192,6 @@ static void draw_head_blocks(void)
         }
         if (song.octave)
             head_group(x, lx + 8);                     /* (#70) stay clear of the BPM */
-    }
-    if (s_n) {                                        /* ((2.5, the user's 2B) a song playing: the strip, where it is; */
-        uint32_t e, x;                                /* a notch at each of its track's entries' ends */
-        cv_rect(0, H_HEAD - 3, 240, 3, T_LINE);
-        cv_rect(0, H_HEAD - 3, (int32_t)(240u * s_at / s_n), 3, T_THEME);
-        for (e = 0; e + 1u < NENT; e++)
-            if (ent_len48(s_k, e) && (x = 240u * ent_at48(s_k, e + 1u) / s_n) > 0u && x < 240u)
-                cv_rect((int32_t)x - 1, H_HEAD - 3, 2, 3, T_BG);
     }
     cv_blit(0, Y_HEAD);
 }

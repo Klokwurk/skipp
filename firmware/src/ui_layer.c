@@ -16,7 +16,7 @@
  *              stay, SAVE held undoes, the editor gets RELOAD; they apply while playing too
  *   SEQ  SET   ((Skiff U2) on every page; up to U1 only on the SEQ pages that show the pattern, SEQ held elsewhere
  *              opening SONG) TOOLS: the white keys from F3 the sequence tools (ui_tools.c: CLEAR,
- *              REVERSE, SHIFT < >, RANDOM, COOK; on a DRUM track BEAT and the lane's CLEAR REVERSE FILL RANDOM), black
+ *              REVERSE, SHIFT < >, EUCLID; on a DRUM track BEAT for it and the lane's CLEAR REVERSE FILL), black
  *              keys 1..8 the lane (DRUM); KNOB 1..4 the PATTERN page's LEN DIV SWING GATE. Each action one undo (SAVE
  *              held), OCT- the track as the layer opened (tl_put_back)
  *   REC  SET   (1.1.5; (Skiff U2) REC is a transport button again, arming on its press: the layer opens locked by
@@ -84,7 +84,6 @@ static const khint_t EU_FOOT[3] = {{KC_OCTUP, "APPLY"}, {KC_OCTDN, "CANCEL"}, {0
 static struct {
     uint8_t l, trk, loaded, oct;       /* SET: the layer and the track of the snapshot; EDIT: a sound loaded since
                                         * it opened (SEQ: a tool used); OCT- / OCT+ pressed in a SET layer (bits) */
-    uint8_t cook;                      /* SEQ: COOK pressed since it opened */
     uint8_t rp_dirty;                  /* REC: a setting changed (settings_save when the layer lets go) */
     int16_t v[2u * NTRK + 1u];         /* the values when it opened: GLO every track's mute, then level (NTRK + k); SCL
                                         * ROOT..TRN, CHRD VOIC; SEQ LEN DIV SWING GATE; REC the settings (ui_rec_prefs);
@@ -284,7 +283,6 @@ static void layer_opened(uint32_t l)
     lys.l = (uint8_t)l;
     lys.trk = song.sel;
     lys.loaded = 0;
-    lys.cook = 0;
     if (l == LAYER_SEQ || l == LAYER_REC) {             /* the track as it is now (OCT-): ((2.0) the undo copy of the */
         upin.pin = 0;                                   /* first change, ui.c upin) */
         upin.pin_next = 1;
@@ -430,18 +428,17 @@ static void glo_tap(void)
 static void tools_key(uint32_t p)
 {
     const char *m;
-    char n[4];
     if (!tl_cell(TSEL, p))
         return;
-    if (eu.on) {                                        /* ((1.3) EUCLID open: applied; F4 again does only that) */
+    if (eu.on) {                                        /* ((1.3) EUCLID open: applied; C4 again does only that) */
         eu_close(TSEL, 1);
-        if (p == TL_EUCLID) {
+        if (p == TL_NEW) {
             ui_message("EUCLID APPLIED");
             ui.force = 1;
             return;
         }
     }
-    if (p == TL_EUCLID) {                               /* (its message: eu_say; one undo copy for all of it) */
+    if (p == TL_NEW && !drum_track(TSEL)) {              /* (its message: eu_say; one undo copy for all of it) */
         eu_open(TSEL);
         if (!lys.loaded)
             str_cpy(ui.msg2, "HOLD [SAVE]: UNDO", sizeof ui.msg2);
@@ -451,13 +448,7 @@ static void tools_key(uint32_t p)
     }
     if (!(m = tl_do(TSEL, p, ui.lane)))
         return;
-    if (p == TL_COOK && lys.cook < 99u) {               /* "COOKED 3": the third since the layer opened */
-        lys.cook++;
-        fmt_int(n, lys.cook);
-        ui_say("COOKED ", n);
-    } else {
-        ui_message(m);
-    }
+    ui_message(m);
     if (!lys.loaded)                                    /* (the first one: how to take it back) */
         str_cpy(ui.msg2, "HOLD [SAVE]: UNDO", sizeof ui.msg2);
     lys.loaded = 1;
@@ -585,7 +576,7 @@ static int32_t var_step(uint32_t k, int32_t e, int32_t d)
 }
 static void var_play(uint32_t k, uint32_t e)
 {
-    if (ord_len(k) && !lists.song)                      /* (one place too: the start of an order being built) */
+    if (ord_len(k))                                     /* (one place too: the start of an order being built) */
         ord_jump(k, e);
     else
         (void)entry_go(k, e);
@@ -612,7 +603,6 @@ static void var_move(uint32_t k, int32_t d)
     uint32_t e = var_pick(k), p = var_place(k), n = ord_len(k), b0, b1;
     if (e == BK_NONE || (d < 0 && p == BK_NONE))
         return;
-    lists.song = 0;                                     /* (an old project's SONG: over) */
     if (p == BK_NONE) {
         if (e < NENT && ent_block(k, e, &b0, &b1))
             e = b0;
@@ -685,7 +675,6 @@ static void var_key(uint32_t p)
         ui_message("NOTHING THERE YET");
         return;
     }
-    lists.song = 0;                                     /* (an old project's SONG: over) */
     if (lys.wr == 1u && (entry_go(k, p) & ~2))          /* (0, 2: it is, or will be, on it; the order before: gone) */
         return;
     lys.wr = 2;
@@ -836,10 +825,8 @@ static void layer_key(uint32_t l, uint32_t k)
     } else if (l == LAYER_SEQ) {
         if (!key_black(k))
             tools_key(p);
-        else if (p < NLANE && drum_track(TSEL)) {
+        else if (p < NLANE && drum_track(TSEL))
             ui.lane = (uint8_t)p;                       /* (black keys 1..8: the lane, as on the grid) */
-            eu_lane(TSEL);                              /* ((1.3) EUCLID open: on that lane now) */
-        }
     }
 }
 /* each pass: the keys the layer got now; then GLO's solo: the tracks of its keys still held (perform.c) */
@@ -917,8 +904,7 @@ static void layer_knob(uint32_t k, int32_t s)
     }
 }
 
-/* PLAY with GLO held open: RESTART (from the top, playing on); stopped: PLAY. (Skiff phase 5) SONG on: each track
- * from its list's first entry (bank.c song_top). 1 = done here. GLO's lock is not held: PLAY starts and stops there
+/* PLAY with GLO held open: RESTART (from the top, playing on); stopped: PLAY. 1 = done here. GLO's lock is not held: PLAY starts and stops there
  * as in every layer (Felucca #183: locked, PLAY restarted and never stopped) */
 static int layer_play(void)
 {
@@ -928,9 +914,7 @@ static int layer_play(void)
         ui_message("RESTART: CLOCK EXTERNAL");
         return 1;
     }
-    if (lists.song)
-        song_top();
-    else if (song.playing)
+    if (song.playing)
         transport_req = 3;
     else {
         chain_top();                                  /* ((2.0, #44) a chain from its first part) */
@@ -993,7 +977,6 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
                     t->p[P_SLEN + k] = lys.v[k];
             }
             lys.loaded = 0;
-            lys.cook = 0;
             ui_message(lys.l == LAYER_REC ? "UNDONE: REC" : "UNDONE: SEQUENCE");   /* ((Skiff U4) was PUT BACK) */
         } else if (lys.l == LAYER_PERF) {               /* (Skiff) nothing staged to come in: patterns, mutes */
             ui_message(stage_cancel() ? "CANCELLED" : "NOTHING STAGED");
@@ -1061,7 +1044,7 @@ static uint32_t layer_leds(uint32_t *br)
             on = !((drum_mute[song.sel] >> p) & 1u);
             can = 1;
         } else if (l == LAYER_SEQ) {                    /* the tools breathe; DRUM: the lane */
-            on = (b && p < NLANE && drum_track(TSEL) && p == ui.lane) || (!b && p == TL_EUCLID && eu.on);   /* lit,
+            on = (b && p < NLANE && drum_track(TSEL) && p == ui.lane) || (!b && p == TL_NEW && eu.on);   /* lit,
                                                          * the other lanes breathe ((1.3) EUCLID open: lit) */
             can = b ? p < NLANE && drum_track(TSEL) : tl_cell(TSEL, p);
         } else if (l == LAYER_PERF && b && p < NTRK) {  /* (Skiff) a track sounding lit; a muted one, a staged one */
@@ -1450,15 +1433,15 @@ static void layer_edit(void)                            /* the engines from F3, 
     }
 }
 
-/* SEQ TOOLS: the white keys' tools, 4 a row from F3 (the whole sequence; RANDOM COOK BEAT; the lane's), on a DRUM
+/* SEQ TOOLS: the white keys' tools, 4 a row from F3 (the whole sequence; BEAT, EUCLID; the lane's), on a DRUM
  * track the lanes of black keys 1..8 under them (the selected one: the selection's fill). A melodic track: the two
  * rows of the sequence's tools only */
-static const uint8_t TL_ICON[TL_N] = {ICON_CLEAR, ICON_X_REVERSE, ICON_X_LEFT, ICON_X_RIGHT, ICON_PROB, ICON_W_SH,
-    ICON_DRUM, ICON_PULSE, ICON_CLEAR, ICON_X_REVERSE, ICON_STEPS, ICON_PROB, ICON_LENGTH, ICON_DIVISION};
-static const char *const TL_NAME[TL_N] = {"CLEAR", "REVERSE", "SHIFT", "SHIFT", "RANDOM", "COOK", "BEAT", "EUCLID",
-    "CLR", "REV", "FILL", "RND", "DOUBLE", "HALF"};
+static const uint8_t TL_ICON[TL_N] = {ICON_CLEAR, ICON_X_REVERSE, ICON_X_LEFT, ICON_X_RIGHT, ICON_DRUM, 0,
+    0, 0, ICON_CLEAR, ICON_X_REVERSE, ICON_STEPS, 0, ICON_LENGTH, ICON_DIVISION};
+static const char *const TL_NAME[TL_N] = {"CLEAR", "REVERSE", "SHIFT", "SHIFT", "BEAT", 0, 0, 0,
+    "CLR", "REV", "FILL", 0, "DOUBLE", "HALF"};
 /* (1.3, from Felucca 1.5.5) EUCLID open: its cycle as cells, 16 a row (up to 4 rows), the hits filled; past it, inside
- * LEN, the cells of its repeats faint (DRUM: the lanes' row under them as always) */
+ * LEN, the cells of its repeats faint */
 static void layer_euclid(void)
 {
     uint32_t len = tl_len(TSEL), i, rows = (len + 15u) / 16u, h = rows > 3u ? 16u : 22u;
@@ -1470,7 +1453,7 @@ static void layer_euclid(void)
 }
 static void layer_seq(void)
 {
-    uint32_t p, st = LS_OFF, drum = (uint32_t)drum_track(TSEL);
+    uint32_t p, st = LS_OFF, drum = (uint32_t)drum_track(TSEL), eu_c;
     char n[3] = {0, 0, 0}, nm[8];
     if (eu.on)
         layer_euclid();
@@ -1478,12 +1461,13 @@ static void layer_seq(void)
         if (!tl_cell(TSEL, p))
             continue;
         n[0] = W_NOTE[p];
-        str_cpy(nm, TL_NAME[p], sizeof nm);
+        eu_c = p == TL_NEW && !drum;                     /* (a melodic track's) */
+        str_cpy(nm, eu_c ? "EUCLID" : TL_NAME[p], sizeof nm);
         if (p >= TL_LCLR) {                             /* the lane's: "CLR BD" */
             str_cpy(nm + str_len(nm), " ", 2);
             str_cpy(nm + str_len(nm), drum_lane_abbr(TSEL, ui.lane), sizeof nm - str_len(nm));
         }
-        lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, TL_ICON[p], nm, st);
+        lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, eu_c ? ICON_PULSE : TL_ICON[p], nm, st);
     }
     for (p = 0; drum && p < NLANE; p++) {               /* the lanes (black keys 1..8): 8 cells of 18 px, 2 px apart */
         int32_t x = 6 + 20 * (int32_t)p;
@@ -1610,7 +1594,7 @@ static void layer_cards(uint32_t l)
             draw_column(c, RL_LABEL[c], rl_name(c, v), "", c < 2u && !v ? VR_DIM : VR_LIVE, (int32_t)v * 500, RL_ICON[c]);
         }
         draw_column(3, "FEEL", rec_feel ? "ON" : "OFF", "", rec_feel ? VR_LIVE : VR_DIM, rec_feel ? 1000 : 0, ICON_TIME);
-    } else if (l == LAYER_SEQ && eu.on) {               /* ((1.3) EUCLID: HITS STEPS ROT, the lane (DRUM)) */
+    } else if (l == LAYER_SEQ && eu.on) {               /* ((1.3) EUCLID: HITS STEPS ROT) */
         fmt_int(val, eu.hits);
         draw_column(0, "HITS", val, "", VR_LIVE, eu.steps ? eu.hits * 1000 / eu.steps : 0, ICON_PULSE);
         fmt_int(val, eu.steps);
@@ -1618,10 +1602,7 @@ static void layer_cards(uint32_t l)
         fmt_int(val, eu.rot);
         draw_column(2, "ROTATE", val, "", eu.rot ? VR_LIVE : VR_DIM, eu.steps > 1u ? eu.rot * 1000 / (eu.steps - 1u) : 0,
                     ICON_PHASE);
-        if (drum_track(TSEL))
-            draw_column(3, "LANE", drum_lane_name(TSEL, ui.lane), "", VR_LIVE, -1, ICON_DRUM);
-        else
-            draw_column(3, "", "", "", VR_THEME, -1, ICON_NONE);
+        draw_column(3, "", "", "", VR_THEME, -1, ICON_NONE);
     } else {                                            /* the page's four (SCL: LY_SCL) */
         uint8_t h = ui.home, pg = ui.page;
         ui.home = 0;

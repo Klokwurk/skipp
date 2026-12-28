@@ -902,7 +902,7 @@ static int scenes_six(void)
     return bad;
 }
 
-/* ---- (phase 5) the song (bank.c song_poll, song_top; launch.c launch_due's repeats, launch_ahead): every track
+/* ---- a PLAY ORDER playing (bank.c song_poll; launch.c launch_due's repeats, launch_ahead): every track
  * stepped one step a block, the main loop's frame before each ---- */
 static void sg_frame(void) { bank_poll(); song_poll(); }
 static void sg_steps(uint32_t n)
@@ -913,6 +913,13 @@ static void sg_steps(uint32_t n)
     }
 }
 static int heard(uint32_t k, uint32_t note) { return trk[k].seq_n && trk[k].seq_notes[0] == note; }
+static void order(uint32_t k, uint32_t n, const char *e)   /* track k's PLAY ORDER: n places, e their entries, "ABD" */
+{
+    uint32_t i;
+    ord_clear(k);
+    for (i = 0; i < n; i++)
+        (void)ord_add(k, (uint32_t)(e[i] - 'A'));
+}
 static void sg_play(void) { transport_req = 1; events_block(1); }
 static void sg_stop(void) { transport_req = 2; events_block(1); sg_frame(); }
 static int song_test(void)
@@ -923,7 +930,7 @@ static int song_test(void)
     static uint8_t r[BK_REC];
     fresh();
     ui_launch = LAUNCH_LOOP;                      /* (a launch's: at the pass end) */
-    simple(0, 30, 4, DIR_FWD);                    /* T1: A 4 steps (30..) x2, B 2 (50..), C empty, D 3 (70..) x3 */
+    simple(0, 30, 4, DIR_FWD);                    /* T1: A 4 steps (30..) x2, B 2 (50..), D 3 (70..) x3 */
     bank_put(0, 0, 0);
     simple(0, 50, 2, DIR_FWD);
     bank_put(0, 1, 0);
@@ -939,69 +946,54 @@ static int song_test(void)
     bank_put(2, 0, 0);
     ent_go(0, 0);
     ent_go(1, 0);
-    lists.song = 1;
+    order(0, 3, "ABD");
+    order(1, 2, "AB");
     sg_play();
     ok = heard(0, 30) && heard(1, 90);
     sg_steps(7);                                  /* step 7: A's last, its second pass; T2: Y's last */
     ok &= heard(0, 33) && bank_cur(0) == 0u && bank_next(0) == 1u && heard(1, 104) && !stage_pending();
     sg_steps(1);
     ok &= heard(0, 50) && heard(1, 90);
-    bad += check("song: A x2, then B; each track at its own pass end (T2: X Y X ..); the next staged ahead", ok);
+    bad += check("PLAY ORDER: A x2, then B; each track at its own pass end (T2: X Y X ..); the next staged ahead", ok);
     t->step[1].note[0] = 55;                      /* (an edit on B as it plays) */
     sg_steps(1);
     ok = heard(0, 55);
-    sg_steps(1);                                  /* ((1.2.1, #12) C, empty between B and D: a rest, B's LEN 2 x1) */
-    ok &= !trk[0].seq_n;
-    sg_steps(1);                                  /* (its frame took the swap in: on C, on no pattern, D staged) */
-    ok &= !trk[0].seq_n && lists.cur[0] == 2u && !trk_pid[0] && bank_next(0) == 3u;
     sg_steps(1);
     ok &= heard(0, 70);
     sg_steps(8);                                  /* D x3 */
     ok &= heard(0, 72);
     sg_steps(1);
-    ok &= heard(0, 30) && !launch_q[2].armed && heard(2, 60 + 21u % 4u);
-    bad += check("  .. C (empty, between B and D) rests B's length, D x3, then A (the list loops); T3's one entry: never a swap", ok);
+    ok &= heard(0, 30) && !launch_q[2].armed && heard(2, 60 + 19u % 4u);
+    bad += check("  .. D x3, then A (the order loops); T3's one entry: never a swap", ok);
     sg_steps(8);                                  /* A x2 */
     ok = heard(0, 50);
     sg_steps(1);
     ok &= heard(0, 55);
     bad += check("  B again: its edit there (kept when it went out)", ok);
-    ok = !stage_cancel() && launch_q[0].armed;    /* (C staged: the song's rest) */
-    lists.song = 0;
+    ok = !stage_cancel() && launch_q[0].armed;    /* (D staged: the order's) */
+    ord_clear(0);
     sg_frame();
     ok &= !launch_q[0].armed;
-    lists.song = 1;
+    order(0, 3, "ABD");
+    ord_from(0);
     sg_frame();
-    ok &= launch_q[0].armed && bank_next(0) == 2u;
-    bad += check("  OCT- leaves the song's next (none of the user's); SONG off drops it, on stages it again", ok);
+    ok &= launch_q[0].armed && bank_next(0) == 3u;
+    bad += check("  OCT- leaves the order's next (none of the user's); the order cleared drops it, set again stages it", ok);
     sg_stop();
     ok = !launch_q[0].armed && bank_cur(0) == 1u && heard(0, 55) == 0;
     sg_play();                                    /* PLAY: on B, the entry it is on, from its start */
     sg_steps(1);
     ok &= heard(0, 55);
-    sg_steps(2);                                  /* (C's rest) */
-    ok &= !trk[0].seq_n;
     sg_steps(1);
     ok &= heard(0, 70);
-    bad += check("  STOP: the song's next dropped; PLAY: on from the entry each track is on", ok);
-    ok = bank_switch(0, 1) == 0 && !launch_q[0].adv;   /* (a launch, LOOP: B at D's first pass end, not its third) */
-    sg_steps(3);
-    ok &= heard(0, 50);
-    sg_steps(2);
-    ok &= !trk[0].seq_n;                          /* (C's rest) */
-    sg_steps(2);
-    ok &= heard(0, 70);
-    bad += check("  a launch moves the song: B at D's pass end, then on from B (C's rest, D)", ok);
-    sg_steps(1);
-    song_top();                                   /* GLO + PLAY: each track's first entry, from the top */
-    events_block(1);
-    ok = song.playing && heard(0, 30) && heard(1, 90) && heard(2, 60) && bank_cur(0) == 0u && bank_cur(1) == 0u;
-    bad += check("  GLO + PLAY: from the top, every track on its first entry", ok);
+    bad += check("  STOP: the order's next dropped; PLAY: on from the entry each track is on", ok);
 
-    sg_stop();                                    /* (#29) no waiting slot free: the song goes on all the same */
+    sg_stop();                                    /* (#29) no waiting slot free: the order goes on all the same */
     simple(0, 30, 4, DIR_FWD);
     bank_put(0, 0, 0);
     lists.ent[0][0][1] = 0;
+    ent_go(0, 0);
+    order(0, 3, "ABD");
     ok = bk_pack(r, &trk[3]);
     for (i = 0; i < PEND_N; i++)
         ok &= pat_keep_rec(40u + i, r) == 0;
@@ -1010,13 +1002,13 @@ static int song_test(void)
     ok &= heard(0, 50) && pend_free() == 0u;     /* (A unchanged: nothing of it to keep) */
     t->step[0].note[0] = 57;                      /* B edited as it plays: nowhere for it to wait */
     sg_steps(2);
-    sg_frame();                                   /* (C's rest came in; B held, in launch_q) */
-    ok &= !trk[0].seq_n && launch_q[0].done == 2u && str_eq(ui.msg2, "STOP TO SAVE") && lists.cur[0] == 1u;
-    sg_steps(4);
-    ok &= !trk[0].seq_n && !launch_q[0].armed;   /* (the track waits on the rest: D not staged) */
+    sg_frame();                                   /* (D came in; B held, in launch_q) */
+    ok &= heard(0, 70) && launch_q[0].done == 2u && str_eq(ui.msg2, "STOP TO SAVE") && lists.cur[0] == 1u;
+    sg_steps(9);
+    ok &= heard(0, 70) && !launch_q[0].armed;    /* (the track waits on D: A not staged) */
     sg_stop();                                    /* stopped: a chunk written to make room, B kept */
-    ok &= !launch_q[0].done && lists.cur[0] == 2u && keep_all() == 0 && ent_go(0, 1) == 0 && t->step[0].note[0] == 57;
-    bad += check("  (#29) no waiting slot free: the song goes on; an edit with nowhere to wait held, kept at STOP", ok);
+    ok &= !launch_q[0].done && lists.cur[0] == 3u && keep_all() == 0 && ent_go(0, 1) == 0 && t->step[0].note[0] == 57;
+    bad += check("  (#29) no waiting slot free: the order goes on; an edit with nowhere to wait held, kept at STOP", ok);
 
     sg_stop();                                    /* a LEN 1 pattern at 1/32, x3: exactly three steps */
     simple(0, 40, 1, DIR_FWD);
@@ -1027,8 +1019,8 @@ static int song_test(void)
     t->p[P_SDIV] = 3;
     bank_put(0, 1, 0);
     lists.ent[0][1][1] = 0;
-    lists.ent[0][3][0] = 0;                       /* (D out of the list) */
     ent_go(0, 0);
+    order(0, 2, "AB");
     sg_play();
     ok = heard(0, 40);
     for (i = 1; i < 12u; i++) {
@@ -1045,6 +1037,7 @@ static int song_test(void)
     simple(0, 50, 2, DIR_FWD);
     bank_put(0, 1, 0);
     ent_go(0, 0);
+    order(0, 2, "AB");
     sg_play();
     sg_steps(3);                                  /* A's last step, pass 1: its step 1 set to play early in it */
     ok = (t->nud & NUD_EARLY) && t->early_idx == 0u;
@@ -1054,11 +1047,10 @@ static int song_test(void)
     ok &= heard(0, 50);
     bad += check("  NUDGE: a step early in the one before, not where the next pattern comes in", ok);
     sg_stop();
-    lists.song = 0;
     return bad;
 }
 
-/* (2.0, #30) a song entry's sound (lists.snd; bank.c esnd_make, launch.c esnd_put): in at the switch, the entry's
+/* (2.0, #30) an entry's sound (lists.snd; bank.c esnd_make, launch.c esnd_put): in at the switch, the entry's
  * first step on it (staged with the entry), stopped at once; an entry without one leaves the sound; the track's own
  * values (LEVEL PAN) kept; no undo step; MOMENTARY's held values not put back over it; FM6 its preset's patch, the
  * engine switched by the fade; a user sound (#20's name), none once its slot is erased; saved and loaded with the
@@ -1104,7 +1096,7 @@ static int song_sound(void)
     lists.snd[0][1][0] = (uint8_t)(e0 + 1u);          /* B: the track's engine, its preset 3 */
     lists.snd[0][1][1] = 2;
     u0 = undo_n;
-    lists.song = 1;
+    order(0, 2, "AB");
     sg_play();
     sg_steps(1);                                      /* A's last step: B staged, its sound made */
     ok = heard(0, 31) && launch_q[0].armed && launch_q[0].snd && !same_preset(t, e0, 2);
@@ -1167,7 +1159,6 @@ static int song_sound(void)
     chain_top();
     ok &= t->eng_req == e0 && t->preset == 4u && t->p[P_ATK] == ENGINES[e0]->presets[4].env[0] + 3;
     bad += check("  PLAY from stopped: the entry's sound, not one put on the track since; the same sound tweaked: kept", ok);
-    lists.song = 0;
     return bad;
 }
 
@@ -1190,7 +1181,7 @@ static int song_same(void)
     lists.snd[0][1][1] = 2;
     ent_go(0, 0);
     t->step[0].note[0] = 37;                          /* an edit, stopped (not kept yet) */
-    lists.song = 1;
+    order(0, 3, "ABC");
     sg_play();
     ok = heard(0, 37);
     sg_frame();                                       /* (the second A staged: a copy from before the edits) */
@@ -1206,46 +1197,45 @@ static int song_same(void)
                  "first played), on its own sound", ok);
     sg_steps(1);                                      /* B: A kept as it went out */
     ok = heard(0, 50);
-    sg_steps(2);                                      /* A again (the list loops) */
+    sg_steps(2);                                      /* A again (the order loops) */
     ok &= heard(0, 37);
     sg_steps(1);
     ok &= heard(0, 38) && lists.cur[0] == 0u;
     sg_stop();
     ok &= keep_all() == 0 && ent_go(0, 1) == 0 && t->step[0].note[0] == 37 && t->step[1].note[0] == 38;
     bad += check("  .. kept as it went out: B, then the first A with them; stopped, the second A: them", ok);
-    lists.song = 0;
     return bad;
 }
 
-/* (2.0.3, found making the 2.0 video) the song's next entry staged, then the list changed: it comes in as the list is
- * now (a pattern put into the empty entry after the one playing: that pattern, not a rest; its REPS turned after the
- * entry after it was staged: as many passes) */
+/* (2.0.3, found making the 2.0 video) the order's next staged, then its entry changed: it comes in as the list is
+ * now (another pattern put into it: that one; its REPS turned after the entry after it was staged: as many passes) */
 static int song_next_edit(void)
 {
     int bad = 0, ok;
     uint32_t d;
     fresh();
     ui_launch = LAUNCH_LOOP;
-    simple(0, 30, 2, DIR_FWD);                        /* A (30..) on entry 1, C (70..) on 3, entry 2 empty (a rest); */
+    simple(0, 30, 2, DIR_FWD);                        /* A (30..) on entry 1, C (70..) on 2 and 3; */
     bank_put(0, 0, 0);                                /* D (50..) in the pool, on no entry */
     simple(0, 70, 2, DIR_FWD);
     bank_put(0, 2, 0);
+    lists.ent[0][1][0] = lists.ent[0][2][0];
     simple(0, 50, 2, DIR_FWD);
     bank_put(0, 5, 0);
     d = ent_pat(0, 5);
     lists.ent[0][5][0] = 0;
     ent_go(0, 0);
-    lists.song = 1;
+    order(0, 3, "ABC");
     sg_play();
     ok = heard(0, 30);
-    sg_frame();                                       /* (entry 2 staged: the rest) */
+    sg_frame();                                       /* (entry 2 staged: C's pattern) */
     ok &= launch_q[0].armed && bank_next(0) == 1u;
     lists.ent[0][1][0] = (uint8_t)(d + 1u);           /* D into entry 2 as A plays (as COPY+ puts one) */
     lv_next(1);
     ok &= heard(0, 31);
     sg_steps(1);                                      /* (its frame staged entry 2 again) */
     ok &= heard(0, 50);
-    bad += check("(2.0.3) SONG: the next entry staged, then a pattern put into it (empty, a rest): that pattern comes in",
+    bad += check("(2.0.3) the order's next staged, then another pattern put into it: that pattern comes in",
                  ok);
     sg_frame();                                       /* (C staged after D's one pass) */
     ok = launch_q[0].armed && bank_next(0) == 2u;
@@ -1257,11 +1247,10 @@ static int song_next_edit(void)
     ok &= heard(0, 70);
     bad += check("  .. its REPS turned after the entry after it was staged: D twice, then C", ok);
     sg_stop();
-    lists.song = 0;
     return bad;
 }
 
-/* (#29) a song where every track has a list (T6 DRUM, its lane hits), all of one length, so all move on together, and
+/* (#29) every track with a PLAY ORDER (T6 DRUM, its lane hits), all of one length, so all move on together, and
  * a pattern waiting to be written (an edit kept, stopped, that the autosave's quiet stop has not written yet): every
  * track on to its next entry at its pass end, the last one too, round and round */
 static int song_six(void)
@@ -1280,7 +1269,8 @@ static int song_six(void)
     }
     trk[NTRK - 1u].step[2].hit = 4u;              /* T6's A edited, then B and back: A waits to be written */
     ok &= ent_go(NTRK - 1u, 1) == 0 && ent_go(NTRK - 1u, 0) == 0 && pend_free() == PEND_N - 1u;
-    lists.song = 1;
+    for (k = 0; k < NTRK; k++)
+        order(k, 2, "AB");
     sg_play();
     for (i = 1; i <= 4u; i++) {
         sg_steps(4);                              /* (a pass: every track's next came in at its end) */
@@ -1291,14 +1281,12 @@ static int song_six(void)
     }
     ok &= trk[NTRK - 1u].step[2].hit == 4u;       /* (A again: its edit) */
     sg_stop();
-    lists.song = 0;
-    bad += check("(#29) a song, a pattern waiting to be written: every track on at its pass end, T6 (DRUM) too", ok);
+    bad += check("(#29) every track in order, a pattern waiting to be written: every track on at its pass end, T6 (DRUM) too", ok);
     return bad;
 }
 
-/* (#28) RESTs (SONG's PATTERN knob): one before a track's first pattern (it starts later), one after its last (it ends
- * sooner), each its REPS passes of the track's length; GLO + PLAY from the REST; the empty entries at either end of a
- * list of before still passed over; a REST launched; stopped on one, recorded into; an SKF3 keeps them */
+/* (#28) RESTs (VARIATIONS' PATTERN knob): one launched: the track drops out at its launch point; stopped on one, recorded
+ * into; an SKF3 keeps them */
 static int song_rest(void)
 {
     int bad = 0, ok;
@@ -1307,50 +1295,19 @@ static int song_rest(void)
     static project_store_t w;
     fresh();
     ui_launch = LAUNCH_LOOP;
-    simple(0, 30, 4, DIR_FWD);                    /* T1: B 4 steps (30..), C 2 (50..), A a REST x2, D a REST x1 */
+    simple(0, 30, 4, DIR_FWD);                    /* T1: B 4 steps (30..), D a REST */
     bank_put(0, 1, 0);
-    simple(0, 50, 2, DIR_FWD);
-    bank_put(0, 2, 0);
-    lists.ent[0][0][0] = PAT_REST;
-    lists.ent[0][0][1] = 1;
     lists.ent[0][3][0] = PAT_REST;
-    lists.song = 1;
-    song_top();                                   /* GLO + PLAY: on A, silent, the track's LEN (C's, 2) */
-    events_block(1);
-    ok = song.playing && lists.cur[0] == 0u && !trk_pid[0] && !t->seq_n && t->p[P_SLEN] == 2 && !bank_used(0, 0) &&
-         ent_pat(0, 0) == PAT_NONE;
-    sg_steps(3);
-    ok &= !t->seq_n;                              /* (A x2: four silent steps) */
-    sg_steps(1);
-    ok &= heard(0, 30);
+    ent_go(0, 1);
+    sg_play();
+    ok = heard(0, 30) && bank_switch(0, 3) == 0 && bank_next(0) == 3u && !launch_q[0].adv;   /* (LOOP: at B's pass end) */
     sg_steps(4);
-    ok &= heard(0, 50);
-    sg_steps(2);
-    sg_frame();
-    ok &= !t->seq_n && lists.cur[0] == 3u;        /* D: C's length, once */
-    sg_steps(2);
-    ok &= !t->seq_n;                              /* A again (the list loops), x2 */
+    ok &= !t->seq_n;
+    sg_steps(4);
+    ok &= !t->seq_n && lists.cur[0] == 3u && bank_switch(0, 1) == 0;
     sg_steps(4);
     ok &= heard(0, 30);
-    bad += check("(#28) a REST before the first pattern (starts later), one after the last (ends sooner), its REPS "
-                 "passes of the track's length; GLO + PLAY from it", ok);
-    sg_stop();
-    lists.ent[0][0][0] = lists.ent[0][3][0] = 0;  /* (a list of before: A and D empty) */
-    song_top();
-    events_block(1);
-    ok = heard(0, 30) && lists.cur[0] == 1u;
-    sg_steps(4);
-    ok &= heard(0, 50);
-    sg_steps(2);
-    ok &= heard(0, 30);
-    bad += check("  a list of before: the empty entries before its first pattern and after its last passed over", ok);
-    lists.ent[0][3][0] = PAT_REST;
-    ok = bank_switch(0, 3) == 0 && bank_next(0) == 3u && !launch_q[0].adv;   /* (a launch, LOOP: at B's pass end) */
-    sg_steps(4);
-    ok &= !t->seq_n;                              /* (D, B's length) */
-    sg_steps(4);
-    ok &= heard(0, 30);
-    bad += check("  a REST launched (PERFORM, SONG's OCT+): the track drops out at its launch point, on from it", ok);
+    bad += check("(#28) a REST launched: the track drops out at its launch point, B launched: back in", ok);
     sg_stop();
     ok = ent_go(0, 3) == 0 && lists.cur[0] == 3u && !trk_pid[0] && seq_is_empty(t) && t->p[P_SLEN] == 4;
     t->step[0] = (step_t){{77}, 1, ST_NOTE, 0, 100};   /* recorded into */
@@ -1364,7 +1321,6 @@ static int song_rest(void)
     pj.ent[0][0][0] = PAT_REST + 1u;
     ok &= !proj_pack2(&w, &pj, &PROJ_SKF3);
     bad += check("  an SKF3 keeps a REST (65, which firmware before refuses); past it refused", ok);
-    lists.song = 0;
     return bad;
 }
 
@@ -1466,87 +1422,8 @@ static int migrate(void)
 #endif
 }
 
-/* ---- (2.0, #47) SONG ONCE (bank.c song_poll): each track its list once, its last entry's REPS too, then silent; the
- * transport stops when the last track's end comes in, each on its first entry again; a full list ends on its last;
- * a launch of its own goes on from there ---- */
-static int song_once(void)
-{
-    int bad = 0, ok;
-    uint32_t e;
-    fresh();
-    ui_launch = LAUNCH_LOOP;
-    simple(0, 30, 2, DIR_FWD);                    /* T1: A 2 steps (30..) x2, B 2 (50..); T2: X 3 (90..), one entry */
-    bank_put(0, 0, 0);
-    lists.ent[0][0][1] = 1;
-    simple(0, 50, 2, DIR_FWD);
-    bank_put(0, 1, 0);
-    simple(1, 90, 3, DIR_FWD);
-    bank_put(1, 0, 0);
-    lists.song = SONG_ONCE;
-    song_top();                                   /* PLAY (ui_input.c play_press): from every track's first entry */
-    events_block(1);
-    ok = song.playing && heard(0, 30) && heard(1, 90) && bank_cur(0) == 0u;
-    sg_steps(2);
-    ok &= heard(0, 30) && heard(1, 92) && bank_next(0) == 1u && bank_next(1) == 1u;   /* (T2's end: its empty B) */
-    sg_steps(1);
-    ok &= heard(0, 31) && !trk[1].seq_n && song.playing;
-    sg_steps(2);
-    ok &= heard(0, 51) && bank_next(0) == 2u && song.playing;
-    sg_steps(1);
-    ok &= !trk[0].seq_n && song.playing;          /* (T1's end came in: its frame stops the song) */
-    sg_frame();
-    ok &= !song.playing && lists.cur[0] == 0u && lists.cur[1] == 0u && bank_cur(0) == 0u && bank_cur(1) == 0u &&
-          trk[0].step[0].note[0] == 30u && trk[1].step[0].note[0] == 90u;
-    bad += check("(2.0, #47) SONG ONCE: each list once (A x2, B; X), silent at its end; stopped after the last, on the "
-                 "first entries", ok);
-    for (e = 1; e < NENT; e++)                    /* T2: X in all 16 entries: its end on the last one */
-        lists.ent[1][e][0] = lists.ent[1][0][0];
-    song_top();
-    events_block(1);
-    sg_steps(3u * NENT - 1u);
-    ok = heard(1, 92) && lists.cur[1] == NENT - 1u && song.playing;
-    sg_steps(1);
-    ok &= !trk[1].seq_n && lists.cur[1] == NENT - 1u && song.playing;
-    sg_frame();
-    ok &= !song.playing && lists.cur[1] == 0u && trk[1].step[0].note[0] == 90u;
-    bad += check("  a full list: its end a rest on its last entry; then stopped, on the first", ok);
-    for (e = 1; e < NENT; e++)
-        lists.ent[1][e][0] = 0;
-    song_top();
-    events_block(1);
-    sg_steps(4);                                  /* (T2 ended at 3; T1 on B) */
-    ok = !trk[1].seq_n && heard(0, 50) && bank_switch(1, 0) == 0;   /* (a launch of T2's own: X at its rest's end) */
-    sg_steps(2);
-    ok &= song.playing && !trk[0].seq_n && heard(1, 90);   /* (T1's end in, T2's X too) */
-    sg_steps(3);
-    ok &= !trk[1].seq_n && song.playing;
-    sg_frame();
-    ok &= !song.playing;
-    bad += check("  a launch after a track's end: it plays, then its end again; the song stops after that", ok);
-    song_top();
-    events_block(1);
-    sg_steps(4);
-    sg_stop();                                    /* STOP mid-song: T1 on B, T2 on its end */
-    ok = !song.playing && lists.cur[0] == 1u && lists.cur[1] == 1u;
-    song_top();                                   /* PLAY: from the top, the whole song again */
-    events_block(1);
-    ok &= song.playing && heard(0, 30) && heard(1, 90);
-    sg_steps(6);
-    sg_frame();
-    ok &= !song.playing && lists.cur[0] == 0u;
-    bad += check("  STOP mid-song, PLAY: from the top, to its end again", ok);
-    ok = project_save_as(1, 0) == 0;              /* (a project with SONG ONCE: saved, loaded, ONCE again) */
-    lists.song = 0;
-    project_load(1);
-    ok &= lists.song == SONG_ONCE;
-    bad += check("  a project saved with SONG ONCE loads with it", ok);
-    lists.song = 0;
-    return bad;
-}
-
 /* ---- (2.0, #44, the user's pick 3A and the join sheet's A) a chain: entries on CHAIN into the next play as one
- * pattern: SONG off it loops; a LOOP launch waits for its end; SONG on, its last entry's REPS repeat it; ONCE ends
- * after it; a launch onto any part starts it from its first, PLAY too; COPY+ copies all of it; a project keeps it ---- */
+ * pattern: it loops; a LOOP launch waits for its end; in a PLAY ORDER its last entry's REPS repeat it; a launch onto any part starts it from its first, PLAY too; COPY+ copies all of it; a project keeps it ---- */
 static int song_chain(void)
 {
     int bad = 0, ok;
@@ -1562,13 +1439,13 @@ static int song_chain(void)
     bank_put(0, 2, 0);
     lists.ent[0][0][1] = REPS_CHAIN;
     (void)ent_go(0, 0);
-    sg_play();                                    /* SONG off: A B A .. */
+    sg_play();                                    /* A B A .. */
     ok = heard(0, 30);
     sg_steps(2);
     ok &= heard(0, 50);
     sg_steps(3);
     ok &= heard(0, 30);
-    bad += check("(2.0, #44) a chain, SONG off: A on CHAIN into B, one pattern looping (A B A ..)", ok);
+    bad += check("(2.0, #44) a chain: A on CHAIN into B, one pattern looping (A B A ..)", ok);
     sg_steps(1);                                  /* (on A, B staged) */
     ok = bank_switch(0, 2) == 0 && chain_go[0] == 3u && bank_next(0) == 2u && launch_q[0].armed &&
          launch_q[0].slot == 1u;
@@ -1578,7 +1455,7 @@ static int song_chain(void)
     ok &= heard(0, 70) && !chain_go[0];
     bad += check("  a LOOP launch on its first part waits for the chain's end (B first, then C)", ok);
     sg_stop();
-    lists.song = SONG_ON;
+    order(0, 2, "AC");
     lists.ent[0][1][1] = 1;                       /* (B x2: the chain twice, then C) */
     (void)ent_go(0, 0);
     sg_play();
@@ -1588,20 +1465,10 @@ static int song_chain(void)
     ok &= heard(0, 70);
     sg_steps(2);
     ok &= heard(0, 30) && !chain_rep[0];
-    bad += check("  SONG on: the chain's last entry's REPS repeat it (A B A B, C, A ..)", ok);
+    bad += check("  in a PLAY ORDER: the chain's last entry's REPS repeat it (A B A B, C, A ..)", ok);
     sg_stop();
-    lists.song = SONG_ONCE;
-    lists.ent[0][2][0] = 0;                       /* (C out: the chain the list's end) */
-    song_top();
-    events_block(1);
-    sg_steps(9);
-    ok = heard(0, 52) && song.playing;
-    sg_steps(1);
-    ok &= !trk[0].seq_n && song.playing;
-    sg_frame();
-    ok &= !song.playing && lists.cur[0] == 0u;
-    bad += check("  SONG ONCE: the chain its REPS times (A B A B), then the end", ok);
-    lists.song = SONG_OFF;
+    ord_clear(0);
+    lists.ent[0][2][0] = 0;                       /* (C out) */
     (void)ent_go(0, 1);
     ok = lists.cur[0] == 1u && bank_switch(0, 1) == 0 && lists.cur[0] == 0u && trk[0].step[0].note[0] == 30u;
     (void)ent_go(0, 1);
@@ -1626,7 +1493,7 @@ static int song_chain(void)
 int main(void)
 {
     int bad = layout() + fidelity() + keep() + entries() + staged_all() + last_track() + torn() + wear_and_wrap() +
-              playing() + live() + scenes() + scenes_six() + song_test() + song_six() + song_rest() + song_once() +
+              playing() + live() + scenes() + scenes_six() + song_test() + song_six() + song_rest() +
               song_chain() + song_sound() + song_same() + song_next_edit() + migrate();
     printf("%s\n", bad ? "BANK TEST FAILED" : "pattern bank tests passed");
     return bad != 0;

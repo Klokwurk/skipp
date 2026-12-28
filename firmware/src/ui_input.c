@@ -622,12 +622,9 @@ static int rec_tap(void)                                /* 1: the arming changed
 static int layer_play(void);
 static void play_press(void)
 {
-    sl_on = 0;                                          /* ((2.5) a PLAY of its own: not SONG's entry (seq.c seq_go) */
     if (layer_play())
         return;
-    if (lists.song == SONG_ONCE && !song.playing && !seq_counting()) {
-        song_top();                                     /* ((2.0, #47) SONG ONCE: from every track's first entry) */
-    } else if (song.playing || seq_counting()) {
+    if (song.playing || seq_counting()) {
         transport_req = 2;
     } else {
         chain_top();                                    /* ((2.0, #44) a chain from its first part) */
@@ -1802,9 +1799,6 @@ static void song_knob(uint32_t slot, int32_t steps)
             lists.ent[k][e][1] = REPS_CHAIN;
         else if (steps < 0 && lists.ent[k][e][1] == REPS_CHAIN)
             lists.ent[k][e][1] = 0;
-    } else if (lists.song) {                              /* (Skipp) SONG only ever comes from a Skiff project or the web */
-        lists.song = SONG_OFF;                            /* editor: any turn is off, then the knob is SWITCH */
-        ui_message("SONG OFF: LOOP");
     } else {
         uint32_t m = (uint32_t)clamp((int32_t)launch_mode() + (steps > 0 ? 1 : -1), 0, LAUNCH_N - 1);
         if (m != launch_mode()) {                         /* (PERFORM's SELECT the same) */
@@ -1929,7 +1923,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         (void)smx_zone(&k);
         smx_save |= (uint8_t)(1u << k);
     }
-    if (vp >= TSEL->p && vp < TSEL->p + P_COUNT) {     /* ((2.5) a track's own: FX > DELAY's SEND, not its TIME) */
+    if (vp >= TSEL->p && vp < TSEL->p + P_COUNT) {     /* ((2.5) a track's own: not GLO's) */
         motion_capture(TSEL, (uint32_t)(vp - TSEL->p), *vp);
         ml_knob(TSEL, (uint32_t)(vp - TSEL->p));        /* ((1.3) MIDI LEARN: picked) */
     }
@@ -1967,14 +1961,13 @@ static void song_del(uint32_t e)
 }
 static void song_wipe(void)
 {
-    lists_undo("SONG");
+    lists_undo("VARIANTS");
     fm1_irq_off();
     memset(lists.ent, 0, sizeof lists.ent);
     memset(lists.snd, 0, sizeof lists.snd);
     memset(lists.cur, 0, sizeof lists.cur);
-    lists.song = 0;
     fm1_irq_on();
-    ui_message("SONG CLEARED");
+    ui_message("VARIANTS CLEARED");
 }
 /* .. CLEAR TRACKS: stopped, every track's pattern kept in the pool first (as NEW does: SAVE > PATTERNS and the song's
  * entries still have them), then each track's steps and automation emptied, on no pattern (a new one when kept);
@@ -2386,7 +2379,7 @@ static void presets_turn(int32_t s)
         t->p[P_DIR] = (int16_t)param_turn(track_desc(t, P_DIR), t->p[P_DIR], s);
         motion_capture(t, P_DIR, t->p[P_DIR]);
         ml_knob(t, P_DIR);
-    } else if (g == GR_DELAY || g == GR_FXDLY) {          /* ((2.5) GLO > DELAY, FX > DELAY: its MODE, as PATTERN's DIR) */
+    } else if (g == GR_DELAY) {                             /* ((2.5) GLO > DELAY: its MODE, as PATTERN's DIR) */
         song.g[G_DMODE] = (int16_t)param_turn(&GP[G_DMODE], song.g[G_DMODE], s);
     } else if (g == GR_INS) {                             /* ((2.5) FX > INSERT: its MIX, INSERT 2's page before; as DIR */
         track_t *t = TSEL;                                /* (automation, MIDI LEARN), as fast as a knob */

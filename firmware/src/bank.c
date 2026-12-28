@@ -58,7 +58,6 @@ static struct {
     uint32_t top;                                  /* the newest sequence (a save: + 1) */
     uint8_t next;                                  /* the sector a save tries first (round: wear) */
     uint8_t len[BK_POOL];                          /* each pattern's LEN, 0 = empty (the page) */
-    uint8_t div[BK_POOL];                          /* ((2.5, 2B) .. its DIV (N_DIV): a song's bars, song_at) */
     uint32_t gen;                                  /* any change (the page redraws) */
 } bk;
 static uint8_t bk_buf[BK_LEN] __attribute__((section(".pool")));   /* a chunk read, changed and written */
@@ -140,7 +139,6 @@ static void bk_lens(uint32_t c)                    /* chunk c's patterns (in bk_
         const uint8_t *p = bk_buf + r * BK_REC;
         int32_t len = (int32_t)p[2] - 64;
         bk.len[c % BK_CHUNKS * BK_PER + r] = (uint8_t)(!bk_ver(p[0]) ? 0 : len < 1 ? 1 : len > (int32_t)NSTEP ? NSTEP : len);
-        bk.div[c % BK_CHUNKS * BK_PER + r] = (uint8_t)(p[3] >= 64u && p[3] < 74u ? p[3] - 64u : 2u);
     }
 }
 
@@ -536,59 +534,6 @@ static uint32_t pool_len(uint32_t id)               /* pattern id's LEN, 0 empty
 }
 static int bank_used(uint32_t k, uint32_t e) { uint32_t id = ent_pat(k, e); return id != PAT_NONE && pool_used(id); }
 static int ent_on(uint32_t k, uint32_t e) { return bank_used(k, e) || ent_rest(k, e); }   /* (#28) a pattern or a REST */
-static uint32_t pool_div(uint32_t id)               /* ((2.5, 2B) pattern id's DIV (N_DIV), as pool_len) */
-{
-    uint32_t i = pend_at(id), d = i == PEND_N ? bk.div[id % BK_POOL] : (uint32_t)pend_rec[i][3] - 64u;
-    return d < 10u ? d : 2u;
-}
-/* (2.5, the user's 2B) a song you can follow, in 48ths of a quarter (voice.c DIV_48; a bar: 192): entry e of track k,
- * one repeat: its pattern's LEN steps of its DIV. A REST, or an empty entry inside the list (song_poll's rest), keeps
- * the track's LEN and DIV (stage_entry): the length of the pattern before it, round from the list's end for one first
- * (the song comes round to it); an empty entry before or after the list: 0 (#97: a rest is not a bar) */
-static uint32_t ent_len48(uint32_t k, uint32_t e)
-{
-    uint32_t f, l, j;
-    k %= NTRK;
-    for (f = 0; f < NENT && !ent_on(k, f); f++)
-        ;
-    for (l = NENT; l > f && !ent_on(k, l - 1u); l--)
-        ;
-    if (e < f || e >= l)
-        return 0u;
-    for (j = e + NENT; j > e; j--)                  /* (e itself first: its own pattern, else the ones before it) */
-        if (bank_used(k, (j % NENT)))
-            return pool_len(ent_pat(k, j % NENT)) * DIV_48[pool_div(ent_pat(k, j % NENT))];
-    return 192u;                                    /* (rests only: a bar) */
-}
-static uint32_t ent_at48(uint32_t k, uint32_t e)    /* .. where entry e starts: the entries before it, their REPS */
-{
-    uint32_t j, s = 0;
-    for (j = 0; j < e && j < NENT; j++)
-        s += ent_len48(k, j) * ent_reps(k, j);
-    return s;
-}
-/* .. the song: the longest list's (*k its track), 0 none; *at where that track is in it: the entries before the one it
- * is on, the passes made there (take.c take_p0: its first counts 1), the steps into this pass (a song looped: on) */
-static uint32_t song_at(uint32_t *k, uint32_t *at)
-{
-    uint32_t j, n, best = 0, kb = 0, u, p;
-    const track_t *t;
-    for (j = 0; j < NTRK; j++)
-        if ((n = ent_at48(j, NENT)) > best) {
-            best = n;
-            kb = j;
-        }
-    *k = kb;
-    *at = 0;
-    if (!best)
-        return 0;
-    t = &trk[kb];
-    u = DIV_48[(uint32_t)t->p[P_SDIV] % 10u];
-    p = (uint16_t)(take_pass[kb] - take_p0[kb]);
-    *at = (ent_at48(kb, lists.cur[kb] % NENT) + (p ? p - 1u : 0u) * (uint32_t)t->p[P_SLEN] * u +
-           (t->seq_cnt ? t->seq_cnt - 1u : 0u) * u) % best;
-    return best;
-}
 /* (2.0, #44, the user's pick 3A and the join sheet's A) a chain: track k's entries on CHAIN (REPS_CHAIN) into the
  * next, each a pattern or a REST: one pattern wherever the track plays them (song_poll, bank_switch), edited as one
  * (chain_cursor). Entry e chains into e + 1 */
@@ -1149,9 +1094,9 @@ static int q_empty(const launch_t *q)               /* the pattern in q: no step
 /* (Skipp) PLAY ORDER: the variations written in OCT+'s write mode (ui_layer.c var_key), or set by its knobs: the track
  * plays them in that turn, each its TIMES (var_times), round and round, on from two places. lists.ord[k]: how many, then the entries
  * (ORD_RND any, ORD_OFF the place muted); ord_pos the place playing, ord_to the one staged, + 1 (0 none), ORD_JUMP too: by
- * ord_go, not as its next. SONG on: the song's list instead */
+ * ord_go, not as its next */
 static uint32_t ord_len(uint32_t k) { uint32_t n = lists.ord[k % NTRK][0]; return n <= ORD_N ? n : 0u; }
-static int ord_on(uint32_t k) { return ord_len(k) > 1u && !lists.song; }
+static int ord_on(uint32_t k) { return ord_len(k) > 1u; }
 static void ord_clear(uint32_t k)
 {
     memset(lists.ord[k % NTRK], 0, sizeof lists.ord[0]);
@@ -1449,8 +1394,7 @@ static int stage_entry(uint32_t k, uint32_t e, uint32_t m, uint32_t adv, uint32_
     uint32_t id = ent_pat(k, e), full = 0, i, same;
     if (q->done || (!trk_pid[k] && !seq_is_empty(t) && pool_alloc() == NPAT))
         return 4;
-    if ((adv == 2u || !bank_used(k, e)) && (adv || ent_rest(k, e))) {   /* ((2.0) adv 2: SONG ONCE's end, a rest on e
-                                                                            * whatever it names: song_poll) */
+    if (!bank_used(k, e) && (adv || ent_rest(k, e))) {
         for (i = 0; i < NSTEP; i++)
             step_clear(&q->step[i]);
         for (i = 0; i < 5u; i++)                   /* ((2.0.2) GATE the default, as ent_go's) */
@@ -1481,8 +1425,8 @@ static int stage_entry(uint32_t k, uint32_t e, uint32_t m, uint32_t adv, uint32_
     q->reps = (uint8_t)reps;
     q->sil = 0;
     q->done = 0;
-    q->snd = (uint8_t)(adv != 2u && esnd_make(k, lists.snd[k][e % NENT], &esnd[k]));   /* ((2.0, #30) its sound, made
-                                                                                       * now: in at the swap) */
+    q->snd = (uint8_t)esnd_make(k, lists.snd[k][e % NENT], &esnd[k]);   /* ((2.0, #30) its sound, made now: in at
+                                                                         * the swap) */
     q->same = (uint8_t)same;
     q_lsig[k] = list_sig(k);
     RING_PUBLISH();
@@ -1536,36 +1480,21 @@ static int bank_switch(uint32_t k, uint32_t e)
         return 0;
     return stage_entry(k, e, launch_mode(), 0, 0);
 }
-/* ---- (phase 5) the song (SONG on: lists.song): each track plays its list in turn, after the last the first; an entry's
- * repeats its passes (launch.c launch_due). (1.2.1, #12) An empty entry between a track's first and last pattern is a
- * rest (silence for its REPS passes of the track's LEN); the empty ones after its last end the list (were: every empty
- * entry passed over). (#28) A REST (SONG's PATTERN knob) is such a rest wherever it is: the list runs from its first
- * pattern or REST to its last, so a track can start later or end sooner. Each track on its own: its next comes in at
- * its own pass end. PLAY goes on from the entry each track is on; GLO + PLAY from the first ones (song_top); a launch
- * (PERFORM, a scene) moves a track's place in it ---- */
-/* each frame (ui_input, after bank_poll): SONG on and playing, each track's next entry staged for its pass end (one
- * there; a list of one entry: none), waiting while there is no room to keep what would go out; SONG off: a song's
- * staging dropped */
-/* (2.0, #47, the user's pick 4A) SONG ONCE: each track plays its list once, from its first entry (PLAY starts there:
- * ui_input.c play_press), its last entry's REPS too; then its end, a rest (on the empty entry after its last, or on its
- * last when its list is full: stage_entry adv 2), silent; when every track with a list has ended, the transport stops
- * and each is on its first entry again. song_end: the tracks whose end is staged or in (this playing) */
-static uint8_t song_end __attribute__((section(".pool")));
+/* ---- what comes in by itself: a chain's next part ((2.0, #44) it loops: its first after its last), (Skipp) the PLAY
+ * ORDER's next place. Each track on its own, at its own pass end (launch.c launch_due), waiting while there is no room to
+ * keep what would go out. (Skipp 0.9.4, Jason's) Skiff's song, every track through its whole list (SONG ON, ONCE), is out:
+ * a project saved with it on loads, its variations loop ---- */
+/* each frame (ui_input, after bank_poll): each track's next staged for its pass end, or none */
 static uint8_t sp_was __attribute__((section(".pool")));   /* ((2.0, #44) playing at the last poll) */
-static void song_rewind(void);
 static void song_poll(void)
 {
-    uint32_t k, e, cur, first, last, b0, b1, rp, live = 0, ended = 0;
+    uint32_t k, e, cur, b0, b1, to, r;
     int blk, wait;
-    if (!song.playing)
-        song_end = 0;
     for (k = 0; k < NTRK; k++) {
         launch_t *q = &launch_q[k];
         if (song.playing && q->armed && q->adv && !q->done && q_lsig[k] != list_sig(k)) {
-            q->armed = 0;                          /* ((2.0.3) the song's next staged, then the list changed (COPY+ */
-            RING_PUBLISH();                        /* into that entry, another pattern, its REPS, a sound): staged */
-            if (q->adv == 2u)                      /* again below from the list as it is; SONG ONCE's end too */
-                song_end &= (uint8_t)~(1u << k);
+            q->armed = 0;                          /* ((2.0.3) the next staged, then the list changed (another */
+            RING_PUBLISH();                        /* pattern there, its REPS, a sound): staged again below from it */
             bk.gen++;
         }
         blk = ent_block(k, cur = lists.cur[k] % NENT, &b0, &b1);
@@ -1591,85 +1520,29 @@ static void song_poll(void)
         }
         ord_tidy(k);
         ord_sil_poll(k);
-        if (!lists.song) {                         /* SONG off: a song's next dropped; ((2.0, #44) a chain loops: its
-                                                    * next part, its first after its last); (Skipp) the PLAY ORDER's */
-            uint32_t to = !ord_on(k) || (blk && cur < b1) ? 0u : (ord_pos[k] + 1u) % ord_len(k) + 1u, r = 1u;
-            if (to) {                              /* (its TIMES first; HOLD: it loops until a cue, ord_cue) */
-                r = var_times(k, cur);
-                if (!r || (blk && chain_rep[k] + 1u < r))
-                    to = 0;
-                r = blk ? 1u : r;
-            }
-            e = to ? ord_at(k, to - 1u) : blk ? (cur < b1 ? cur + 1u : b0) : NENT;
-            if (e == ORD_RND && to)                /* (drawn once, as it is staged) */
-                e = !song.playing ? NENT : q->armed && q->adv && ord_to[k] == to && ent_on(k, q->slot) ? q->slot : ord_draw(k);
-            if (q->armed && q->adv && q->slot != e) {
-                q->armed = 0;
-                bk.gen++;
-            }
-            if (song.playing && e < NENT && !wait && !q->armed && !q->done)
-                (void)stage_entry(k, e, LAUNCH_LOOP, 1u, to ? r : 1u);
-            if (q->armed && q->adv && !(ord_to[k] & ORD_JUMP))
-                ord_to[k] = (uint8_t)to;
-            if (q->armed && q->adv)                /* (its MUTE as it is now) */
-                q->sil = (uint8_t)(to && ord_off(k, to - 1u));
-            continue;
+        to = !ord_on(k) || (blk && cur < b1) ? 0u : (ord_pos[k] + 1u) % ord_len(k) + 1u;
+        r = 1u;
+        if (to) {                              /* (its TIMES first; HOLD: it loops until a cue, ord_cue) */
+            r = var_times(k, cur);
+            if (!r || (blk && chain_rep[k] + 1u < r))
+                to = 0;
+            r = blk ? 1u : r;
         }
-        for (first = 0; first < NENT && !ent_on(k, first); first++)
-            ;
-        if (first == NENT)
-            continue;
-        live |= 1u << k;
-        if (q->armed && !q->adv)                   /* (a launch of its own staged: its list goes on from there) */
-            song_end &= (uint8_t)~(1u << k);
-        ended |= (uint32_t)((song_end >> k) & 1u && !q->armed && !q->done) << k;
-        if (!song.playing || wait || q->armed || q->done || ((song_end >> k) & 1u))
-            continue;
-        for (last = NENT - 1u; !ent_on(k, last); last--)
-            ;
-        if (blk && (cur < b1 || chain_rep[k] + 1u < ent_reps(k, b1))) {   /* ((2.0, #44) a chain: its next part; after
-                                                                          * its last, its first again: its last's REPS
-                                                                          * repeat it */
-            (void)stage_entry(k, cur < b1 ? cur + 1u : b0, LAUNCH_LOOP, 1u, 1u);
-            continue;
+        e = to ? ord_at(k, to - 1u) : blk ? (cur < b1 ? cur + 1u : b0) : NENT;
+        if (e == ORD_RND && to)                /* (drawn once, as it is staged) */
+            e = !song.playing ? NENT : q->armed && q->adv && ord_to[k] == to && ent_on(k, q->slot) ? q->slot : ord_draw(k);
+        if (q->armed && q->adv && q->slot != e) {
+            q->armed = 0;
+            bk.gen++;
         }
-        rp = blk ? 1u : ent_reps(k, cur);          /* (the passes before what comes after it: a chain's last, one) */
-        if (lists.song == SONG_ONCE && cur >= last) {   /* (its end: a rest after its last REPS) */
-            if (stage_entry(k, cur > last || last + 1u == NENT ? cur : last + 1u, LAUNCH_LOOP, 2u,
-                            cur > last ? 1u : rp) != 4)   /* (4: no room yet, as below) */
-                song_end |= (uint8_t)(1u << k);
-            continue;
-        }
-        e = cur >= first && cur < last ? cur + 1u : first;   /* (the entries between: a pattern or a rest) */
-        if (e != cur)
-            (void)stage_entry(k, e, LAUNCH_LOOP, 1u, rp);
+        if (song.playing && e < NENT && !wait && !q->armed && !q->done)
+            (void)stage_entry(k, e, LAUNCH_LOOP, 1u, to ? r : 1u);
+        if (q->armed && q->adv && !(ord_to[k] & ORD_JUMP))
+            ord_to[k] = (uint8_t)to;
+        if (q->armed && q->adv)                /* (its MUTE as it is now) */
+            q->sil = (uint8_t)(to && ord_off(k, to - 1u));
     }
     sp_was = song.playing;
-    if (lists.song == SONG_ONCE && song.playing && live && ended == live)
-        song_rewind();                             /* (the last track's end came in: the song is over) */
-}
-/* every track on its list's first entry, stopped (what is staged dropped, a mute staged turned) */
-static void song_rewind(void)
-{
-    uint32_t k, e;
-    transport_stop_now();
-    for (k = 0; k < NTRK; k++)
-        launch_q[k].armed = 0;
-    bank_poll();                                   /* (a swap made: kept first; a mute staged: now) */
-    for (k = 0; k < NTRK; k++) {
-        for (e = 0; e < NENT && !ent_on(k, e); e++)
-            ;
-        if (e < NENT)
-            (void)ent_go(k, e);
-    }
-    song_end = 0;
-}
-/* GLO + PLAY with SONG on ((2.0) PLAY with SONG ONCE): from the top, each track on its list's first entry (playing:
- * stopped there and then); then PLAY */
-static void song_top(void)
-{
-    song_rewind();
-    transport_req = 1;
 }
 /* (2.0, #44) PLAY from stopped: a track on a chain's part past its first (NOTES' cursor went there) plays the chain
  * from its first, as a pattern from its start. ((#30, the unit 2026-10-24: A's sound a user sound, ARCADE then put on
