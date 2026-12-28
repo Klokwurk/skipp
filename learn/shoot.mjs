@@ -83,7 +83,9 @@ const chapters = {
     settle(d); d.hold("OCTUP"); d.wait(500); d.key("F3"); d.wait(150); d.shot("song/switch"); d.free("OCTUP"); d.wait(2500);
     d.hold("OCTUP"); d.wait(500); d.tap("EDIT"); for (const n of ["F3", "G3", "F3", "A3"]) { d.key(n); d.wait(120); } d.wait(200); d.shot("song/order");
     d.tap("EDIT"); settle(d); d.key("A#3"); d.wait(200); d.shot("song/places"); d.key("A#3"); settle(d);
-    d.turn("K2", 9); d.wait(200); d.shot("song/knobs");
+    d.turn("K3", 1); d.wait(1000); d.shot("song/knobs"); d.turn("K3", -2);
+    d.turn("K4", 1); d.free("OCTUP"); settle(d); d.tap("HOME"); d.turn("K1", -20); d.turn("K2", 12); settle(d);
+    d.hold("OCTUP"); d.wait(700); d.shot("song/mods"); d.turn("K4", -1); d.turn("K3", 1); d.wait(200); d.free("OCTUP"); d.tap("SEQ"); d.hold("OCTUP"); d.wait(500);
     d.tap("EDIT"); d.key("F3"); d.free("OCTUP"); d.wait(2500);
     d.turn("SELECT", 4); d.wait(300); settle(d); d.shot("song/page");
     d.turn("K4", 1); d.wait(250); d.shot("song/launch"); d.turn("K4", -1);
@@ -145,6 +147,12 @@ const chapters = {
     d.turn("PRESETS", 4); d.wait(200);
     d.hold("OCTDN"); d.wait(900); d.turn("K2", -3); d.wait(200); d.shot("steps/skipp-size");
     d.free("OCTDN"); d.turn("K2", 1); settle(d); d.shot("steps/skipp-fine"); d.turn("PRESETS", -4); d.wait(200); d.hold("OCTDN"); d.wait(500); d.turn("PRESETS", 15); d.tap("ENV"); d.wait(100); d.shot("steps/clear");
+  },
+  async euclid() {
+    const d = await unit();
+    d.turn("ALGO", 3); d.tap("SEQ"); d.turn("SELECT", 3); d.wait(300);
+    const lane = (hits, steps, turn) => { d.turn("K2", steps); d.turn("K1", hits); d.turn("K3", turn); d.turn("K4", 1); d.wait(200); };
+    lane(4, 0, 0); lane(2, 0, 4); lane(3, -11, 0); lane(9, 0, 0); d.turn("K4", -2); d.tap("PLAY"); d.wait(3000); d.shot("variation/skipp-euclid");
   },
   async chords() {
     const d = await unit();

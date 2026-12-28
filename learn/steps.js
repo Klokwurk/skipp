@@ -10,6 +10,7 @@ const LEARN = {"chapters": {"first-beat":{"dur":146.5,"poster":true},"find-your-
   "song/order": {"ctrl":{"OCT+":"hold","EDIT":"press","KEY0":"press","KEY2":"press","KEY4":"press"}},
   "song/places": {"ctrl":{"OCT+":"hold","KEY5":"press"}},
   "song/knobs": {"ctrl":{"OCT+":"hold","KNOB1":"turn","KNOB2":"turn","KNOB3":"turn","KNOB4":"turn"}},
+  "song/mods": {"ctrl":{"OCT+":"hold","KNOB4":"turn"}},
   "song/page": {"ctrl":{"SEQ":"press","SELECT":"turn","KNOB1":"turn","OCT+":"press"}},
   "song/delete": {"ctrl":{"OCT+":"hold","EDIT":"hold","KEY6":"press"}},
   "song/launch": {"ctrl":{"KNOB4":"turn"}},
