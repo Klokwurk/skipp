@@ -909,7 +909,7 @@ static void steps_rotate(track_t *t, uint32_t x0, uint32_t x1, int32_t u)
     for (j = 0; j < motion.count; j++) {
         motion_event_t *e = &motion.event[j];
         uint32_t p = e->place & 63u;
-        if ((e->place >> 6) == k && p >= x0 && p <= x1)
+        if ((e->place >> 6) == k && p >= x0 && p <= x1 && !e->own)
             e->place = (uint16_t)(k << 6 | (u > 0 ? (p == x1 ? x0 : p + 1u) : (p == x0 ? x1 : p - 1u)));
     }
     motion_unguard(f);
@@ -931,14 +931,14 @@ static void motion_step_move(track_t *t, uint32_t i, uint32_t d)
     uint32_t f = motion_guard(), k = trk_index(t), pi = k << 6 | i, pd = k << 6 | d, x, y, n = 0;
     motion_restore(t);
     for (x = 0; x < motion.count; x++)                  /* (the one moving there takes its place; 511: no track's) */
-        for (y = 0; motion.event[x].place == pd && y < motion.count; y++)
-            if (motion.event[y].place == pi && MOTION_ID(&motion.event[y]) == MOTION_ID(&motion.event[x]))
+        for (y = 0; motion.event[x].place == pd && !motion.event[x].own && y < motion.count; y++)
+            if (motion.event[y].place == pi && !motion.event[y].own && MOTION_ID(&motion.event[y]) == MOTION_ID(&motion.event[x]))
                 motion.event[x].place = 511u;
     for (x = 0; x < motion.count; x++) {
         motion_event_t e = motion.event[x];
         if (e.place == 511u)
             continue;
-        if (e.place == pi)
+        if (e.place == pi && !e.own)
             e.place = (uint16_t)pd;
         motion.event[n++] = e;
     }

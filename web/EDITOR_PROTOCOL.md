@@ -595,6 +595,9 @@ when the track's engine is not the saved one).
     updated. A set turns the track's motion on. A delete of an event that does not exist succeeds.
   - rc: 0 ok, 1 invalid (step ≥ 64, an id that cannot be recorded, a value outside its range), 2 full, 3 a song is playing.
     A track ≥ NTRK, `on` above 1 or any other length gets no reply.
+  - (Skipp 0.9.3) A variation's own values (OCT+ held, KNOB 4 MODS: OWN) are in the store too and come back as events of
+    step 0, without a mark; op 4 leaves them, clear (op 2) takes them. A pattern's record marks them with bit 7 of the step
+    byte (its lock bit then: set aside). A list entry's REPS byte 14 (15 times) means HOLD in a PLAY ORDER: until a cue.
   - Events come back in the order they are stored. The device does not push motion changes: poll `MOTION`
     (the web editor does, while the sequencer tab shows).
   - `DUMP`, `TRACK_DUMP`, a user preset store and a project save give the sound's own (base) values;

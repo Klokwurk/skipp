@@ -80,6 +80,13 @@ static void ord_jump(uint32_t k, uint32_t e);
 static uint8_t ord_to[NTRK] __attribute__((section(".pool")));
 static int user_staged(uint32_t k);
 static int ord_move(uint32_t k, uint32_t i, int32_t d);
+static int ord_on(uint32_t k);
+static void ord_from(uint32_t k);
+static int ord_cue(uint32_t k, uint32_t e);
+static void own_turn(uint32_t k, int on);
+static uint32_t var_times(uint32_t k, uint32_t e);
+static void var_times_turn(uint32_t k, uint32_t e, int32_t d);
+static uint32_t var_pass(uint32_t k, uint32_t e);
 static uint8_t ord_pos[NTRK] __attribute__((section(".pool")));
 static uint32_t pool_len(uint32_t id);         /* (Skiff phase 5) SAVE > PATTERNS, the pool view (bank.c) */
 static uint32_t pool_refs(uint32_t id);

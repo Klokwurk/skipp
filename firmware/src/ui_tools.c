@@ -104,7 +104,7 @@ static void tl_order(track_t *t, uint32_t len, const uint8_t *src)
     f = motion_guard();
     for (j = 0; j < motion.count; j++) {
         motion_event_t *e = &motion.event[j];
-        if ((e->place >> 6) == k && (e->place & 63u) < len)
+        if ((e->place >> 6) == k && (e->place & 63u) < len && !e->own)
             e->place = (uint16_t)(k << 6 | to[e->place & 63u]);
     }
     motion_unguard(f);
@@ -157,10 +157,10 @@ static __attribute__((noinline)) void tl_reverse_notes(track_t *t, uint32_t len)
     for (x = 0; x < motion.count; x++) {
         motion_event_t *a = &motion.event[x];
         uint32_t pa = a->place & 63u;
-        for (y = 0; (a->place >> 6) == tk && pa < len && y < motion.count; y++) {
+        for (y = 0; (a->place >> 6) == tk && pa < len && !a->own && y < motion.count; y++) {
             motion_event_t *b = &motion.event[y];
             uint32_t pb = b->place & 63u, oa = (uint32_t)(own >> pa) & 1u, ob = (uint32_t)(own >> pb) & 1u;
-            if (y != x && (b->place >> 6) == tk && pb < len && pb != pa && to[pb] == to[pa] &&
+            if (y != x && !b->own && (b->place >> 6) == tk && pb < len && pb != pa && to[pb] == to[pa] &&
                 MOTION_ID(b) == MOTION_ID(a) && (ob > oa || (ob == oa && y < x)))
                 a->place = 511u;
         }
@@ -169,7 +169,7 @@ static __attribute__((noinline)) void tl_reverse_notes(track_t *t, uint32_t len)
         motion_event_t ev = motion.event[x];
         if (ev.place == 511u)
             continue;
-        if ((ev.place >> 6) == tk && (ev.place & 63u) < len)
+        if ((ev.place >> 6) == tk && (ev.place & 63u) < len && !ev.own)
             ev.place = (uint16_t)(tk << 6 | to[ev.place & 63u]);
         motion.event[n++] = ev;
     }
@@ -658,11 +658,11 @@ static int tl_motion_plan(motion_store_t *m, track_t *t, uint32_t lo, uint32_t h
     for (i = 0; i < motion.count; i++) {
         const motion_event_t *e = &motion.event[i];
         uint32_t s = e->place & 63u;
-        if ((e->place >> 6) != k || (s >= lo && s < hi))
+        if ((e->place >> 6) != k || (s >= lo && s < hi && !e->own))
             continue;
         if (n < MOTION_MAX) m->event[n] = *e;
         n++;
-        if (s < cn) {
+        if (s < cn && !e->own) {
             if (n < MOTION_MAX) {
                 m->event[n] = *e;
                 m->event[n].place = (uint16_t)(k << 6 | (s + by));   /* ((Skiff) six tracks: 9 bits) */

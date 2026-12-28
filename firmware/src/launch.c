@@ -165,6 +165,7 @@ static __attribute__((noinline)) void launch_swap(track_t *t)
     }
     if (q->snd)
         esnd_put(t, &esnd[k]);                     /* ((2.0, #30) the entry's sound) */
+    motion_own(t);                                 /* ((Skipp) what the pattern keeps for itself, over it) */
     ord_sil = (uint8_t)((ord_sil & ~(1u << k)) | (uint32_t)(q->sil != 0u) << k);
     t->rat_left = 0;
     t->nud = 0;

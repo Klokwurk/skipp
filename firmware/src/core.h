@@ -491,10 +491,14 @@ static void step_set_rflam(step_t *s, uint32_t v)
  * a parameter lock: the value sounds on that step only and goes back after it (motion.c motion_step); without it an
  * automation event, the value holds until another one changes it. One record per (track, step, id), of either kind.
  * The stored formats keep the lock as bit 7 of their id byte (MOTION_LOCK), an id from 128 on as bit 6 of a pattern's
- * step byte (bank.c BK_VER2). The record stays 4 bytes: every copy (launch, undo, the tools) the size it was */
+ * step byte (bank.c BK_VER2). own (Skipp 0.9.3): a value of the pattern's own for its whole loop (motion.c), OWN_ON or set
+ * aside, at step 0, beside whatever else is there; stored as bit 7 of the step byte. The record stays 4 bytes: every copy (launch, undo, the tools) the size it was */
 #define MOTION_LOCK 0x80u                       /* (the stored id byte's lock bit; motion_put's kind) */
+#define MOTION_OWN 0x100u                       /* (motion_put's kind: own) */
+#define OWN_ON 1u
+#define OWN_OFF 2u
 #define MOTION_ID(e) ((uint32_t)(e)->id)
-typedef struct { uint16_t place : 9, lock : 1, : 6; uint8_t id; int8_t value; } motion_event_t;
+typedef struct { uint16_t place : 9, lock : 1, own : 2, : 4; uint8_t id; int8_t value; } motion_event_t;
 typedef struct { uint8_t count, on, rsv[2]; motion_event_t event[MOTION_MAX]; } motion_store_t;
 _Static_assert(sizeof(motion_store_t) == 260u, "motion: a record is 4 bytes");
 #define CHAIN_ROWS 16u

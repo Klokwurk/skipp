@@ -122,7 +122,7 @@ them).
 the selected track's sixteen, A to P: one pressed is launched (LAUNCH: SELECT or KNOB 4), an empty one takes a copy of the loop
 playing, EDIT held too deletes (SAVE held brings it back). ALGORITHM is the track. For 150 ms after OCT+ goes down the keys
 still play (`var_young`), so an octave tap over a run of notes copies nothing. It is held only, never locked.
-**PLAY ORDER** (`bank.c` `ord_*`, `song_poll`): up to eight places, a variation or RANDOM each, one pass each, round and round.
+**PLAY ORDER** (`bank.c` `ord_*`, `song_poll`): up to eight places, a variation or RANDOM each, round and round, each as often as its TIMES.
 (0.9) A white key keeps it: the order goes on from that variation's next place, or, where it has none (or only muted ones),
 after it (`ord_jump`, `ord_go`). A deleted variation drops out. A scene, SONG and the editor end it. PLAY starts it from its
 first. A project keeps it (`project.c` `PROJ_ORD_MARK`, in the bytes of Skiff's DRUM-X kit: Skiff and earlier Skipps pass over
@@ -134,11 +134,22 @@ screen.
 **Write mode** (0.9, Jason's pick; `lys.wr`): EDIT tapped while OCT+ is held. The white keys are then the order's places in turn,
 the first over the order there was; that one alone just loops. An empty one is not copied. EDIT again, or OCT+ let go, ends it.
 Its row is framed in the record colour and says WRITING THE ORDER.
-**Its knobs** (0.9.3, Jason's ask: MOVE changes the order, one clear job each; `ui_layer.c` `var_place` `var_set` `var_move`): KNOB 1
-PLACE picks a place of the PLAY ORDER, framed, the one playing first. KNOB 2 PLAYS says what plays there: each variation there is,
-RANDOM (`ORD_RND`: any but the one playing, drawn as it is staged) or -- (the place is out); past the last place it adds one. KNOB 3
-MOVE takes that place earlier or later in the order (`ord_move`); the variations keep their letters. KNOB 4 LAUNCH. Playing a
-variation is its white key's alone. None of the knobs deletes a variation.
+**Its knobs** (0.9.3, Jason's layout; `ui_layer.c` `var_pick` `var_place`), each on the variation picked, framed, the one playing
+to begin with. KNOB 1 VARIATION picks the next or last there is and plays it, as its white key does; RANDOM (`ORD_RND`: any but
+the one playing, drawn as it is staged) comes after them and plays nothing until it is a place. KNOB 2 POSITION is its place in
+the order (`ord_move`): right, later; left, earlier; left of the first, out (`--`); from there right, in at the end. The order goes
+on from the variation playing (`ord_from`), and one place alone just loops. KNOB 3 TIMES (`bank.c` `var_times`) is how often it
+plays before the order goes on, 1-14 or 16, or, left of 1, HOLD: until a cue, its own white key again (`ord_cue`: the next place)
+or any other's. TIMES is the variation's, wherever in the order it is; it stands under its places. It is kept as the entry's REPS,
+HOLD as 15 times (`REPS_HOLD`), so every project stays one that firmware before reads. A cue comes in at the LAUNCH point, which is
+PERFORM's SELECT and SEQ > VARIATIONS' SWITCH. None of the knobs deletes a variation.
+**MODS** (0.9.3, Jason's ask; KNOB 4; `motion.c` `motion_own`, `bank.c` `own_poll`): whose values the page knobs set. TRACK: the
+track's, which every variation plays with, as ever. OWN: this variation's: a knob turned on a sound, filter, ENV, LFO or FX send
+page is kept with it and stands in for the track's while it plays; what it has not set stays the track's. Back to TRACK, its own
+wait, set aside; OWN again, they are back. The number beside OWN is how many it has. What can be automated can be its own (not the
+delay's and reverb's own settings: there is one of each). They are records of its motion (`own`, stored at step 1 with bit 7 of the
+step byte), so a copy, undo and the pattern bank take them along, and they share the 64 records with the automation. Automation and
+locks go over them. Firmware before plays them as automation from step 1 where that is on. Only the one playing can be switched.
 **PERFORM** (ARP held) keeps mutes, throws and the scenes, on the white keys always (KEYS is gone).
 
 Add a combo here before adding it to the code. Every SHIFT combo has to appear on the SHIFT map.

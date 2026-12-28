@@ -7,12 +7,15 @@
  * holds (to the next event, the loop's restart, a stop); a parameter lock (1.1, Discussions #75 / #53: hold a step,
  * turn a knob) sets its value at its step only when the step plays (its chance passed) and the next step puts back
  * what would sound without it: the latest automation event of the pass up to that step, else the sound's own value
- * (motion_unlock). A lock lasts the whole step, its RATCH parts too; swing only moves the step's start. */
+ * (motion_unlock). (Skipp 0.9.3) A third kind, own: a value the pattern keeps for itself (OCT+ held, KNOB 4 MODS: OWN):
+ * it stands in for the sound's own value while the pattern plays or is the one stopped on (motion_own), automation and
+ * locks go over it as over the sound's, PLAY OFF leaves it; set aside (MODS: TRACK) it waits. A lock lasts the whole step, its RATCH parts too; swing only moves the step's start. */
 static motion_store_t motion;
 static int16_t motion_base[NTRK][P_COUNT];
 static uint32_t motion_active[NTRK][(P_COUNT + 31u) / 32u];
 static uint32_t motion_locked[NTRK][(P_COUNT + 31u) / 32u];   /* the ids a lock holds now (put back at the next step) */
 static uint8_t motion_base_valid, motion_full;
+static uint8_t motion_own_on;                      /* a bit a track: its knobs set the pattern's own values (bank.c own_poll) */
 static uint32_t motion_guard(void)
 {
 #if defined(FM1_IRQ_TARGET)
@@ -52,7 +55,7 @@ static int motion_valid(const motion_store_t *m)
         const motion_event_t *e = &m->event[i];
         if (!motion_param(MOTION_ID(e)) || e->value < -64 || e->value > 127) return 0;
         for (j = 0; j < i; j++)
-            if (m->event[j].place == e->place && MOTION_ID(&m->event[j]) == MOTION_ID(e)) return 0;
+            if (m->event[j].place == e->place && MOTION_ID(&m->event[j]) == MOTION_ID(e) && !m->event[j].own == !e->own) return 0;
     }
     return 1;
 }
@@ -97,10 +100,10 @@ static uint32_t motion_mask(uint32_t k, uint32_t m[(P_COUNT + 31u) / 32u])
 {
     uint32_t i, any = 0;
     memset(m, 0, ((P_COUNT + 31u) / 32u) * sizeof m[0]);
-    if (k >= NTRK || !((motion.on >> k) & 1u)) return 0;
+    if (k >= NTRK) return 0;
     for (i = 0; i < motion.count; i++) {
         const motion_event_t *e = &motion.event[i];
-        if ((e->place >> 6) != k || MOTION_ID(e) >= P_COUNT) continue;
+        if ((e->place >> 6) != k || MOTION_ID(e) >= P_COUNT || (e->own ? e->own != OWN_ON : !((motion.on >> k) & 1u))) continue;
         m[MOTION_ID(e) / 32u] |= 1u << (MOTION_ID(e) % 32u);
         any = 1;
     }
@@ -181,7 +184,8 @@ static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uin
     value = (int16_t)param_fit(d, value);                    /* (a retired KIT: the kit it plays) */
     f = motion_guard();
     for (i = 0; i < motion.count; i++)
-        if (motion.event[i].place == (k << 6 | step) && MOTION_ID(&motion.event[i]) == id) break;
+        if (motion.event[i].place == (k << 6 | step) && MOTION_ID(&motion.event[i]) == id &&
+            !motion.event[i].own == !(kind & MOTION_OWN)) break;
     if (i == MOTION_MAX || (i == motion.count && !fine_room(motion_count(t) + 1u, fine[k].n, ring_mask(&fine[k])))) {   /* ((Skipp) fine.c) */
         motion_full = 1;
         motion_unguard(f);
@@ -189,11 +193,13 @@ static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uin
     }
     motion.event[i].place = (uint16_t)(k << 6 | step);
     motion.event[i].id = (uint8_t)id;
-    motion.event[i].lock = kind != 0u;
+    motion.event[i].lock = kind == MOTION_LOCK;
+    motion.event[i].own = kind & MOTION_OWN ? OWN_ON : 0u;
     motion.event[i].value = (int8_t)value;                   /* (-64..127: checked above) */
     RING_PUBLISH();
     if (i == motion.count) motion.count++;
-    motion.on |= (uint8_t)(1u << k);
+    if (!(kind & MOTION_OWN))
+        motion.on |= (uint8_t)(1u << k);
     motion_unguard(f);
     return 0;
 }
@@ -207,7 +213,7 @@ static void motion_delete_event(track_t *t, uint32_t step, uint32_t id)   /* (ei
     uint32_t f = motion_guard(), place = trk_index(t) << 6 | step, i, n = 0;
     motion_restore(t);
     for (i = 0; i < motion.count; i++)
-        if (motion.event[i].place != place || MOTION_ID(&motion.event[i]) != id) motion.event[n++] = motion.event[i];
+        if (motion.event[i].place != place || MOTION_ID(&motion.event[i]) != id || motion.event[i].own) motion.event[n++] = motion.event[i];
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
     motion.count = (uint8_t)n;
     motion_unguard(f);
@@ -228,10 +234,57 @@ static uint32_t motion_clear_locks(track_t *t, uint32_t step)
     motion_unguard(f);
     return gone;
 }
+/* track k's own values that don't sound yet, on: over the sound's, which motion_base keeps (the ISR at a pass's start and
+ * at a swap, the main loop) */
+static __attribute__((noinline)) void motion_own(track_t *t)
+{
+    uint32_t k = trk_index(t), i;
+    for (i = 0; i < motion.count; i++) {
+        const motion_event_t *e = &motion.event[i];
+        uint32_t id = MOTION_ID(e), b = 1u << (id % 32u);
+        if ((e->place >> 6) != k || e->own != OWN_ON || motion_active[k][id / 32u] & b)
+            continue;
+        motion_base[k][id] = t->p[id];
+        t->p[id] = (int16_t)param_fit(param_desc_of(eng_idx(t->eng_req), id), e->value);
+        motion_active[k][id / 32u] |= b;
+    }
+}
+/* .. how many it has (all: the ones set aside too) */
+static uint32_t motion_own_count(uint32_t k, int all)
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < motion.count; i++)
+        n += (motion.event[i].place >> 6) == k && (all ? motion.event[i].own != 0u : motion.event[i].own == OWN_ON);
+    return n;
+}
+/* .. on, or set aside: the sound's values back where they stood in */
+static void motion_own_set(track_t *t, int on)
+{
+    uint32_t f = motion_guard(), k = trk_index(t), i;
+    for (i = 0; i < motion.count; i++) {
+        motion_event_t *e = &motion.event[i];
+        uint32_t id = MOTION_ID(e), b = 1u << (id % 32u);
+        if ((e->place >> 6) != k || !e->own)
+            continue;
+        if (!on && e->own == OWN_ON && motion_active[k][id / 32u] & b) {
+            t->p[id] = motion_base[k][id];
+            motion_active[k][id / 32u] &= ~b;
+        }
+        e->own = on ? OWN_ON : OWN_OFF;
+    }
+    motion_own(t);
+    motion_unguard(f);
+}
 static int motion_capture(track_t *t, uint32_t id, int16_t value)
 {
     uint32_t k = trk_index(t), idx, len, period, f;
     if (!motion_param(id)) return 0;
+    if (!rec_on(t) && (motion_own_on >> k) & 1u && !motion_put(t, 0, id, value, MOTION_OWN)) {
+        f = motion_guard();                         /* (the sound's stays in motion_base: own_poll) */
+        motion_active[k][id / 32u] |= 1u << (id % 32u);
+        motion_unguard(f);
+        return 0;
+    }
     if (!rec_on(t) || t != TSEL) {
         /* A live edit becomes a new base, even when an earlier motion value is
          * currently sounding. Subsequent recorded events can still override it. */
@@ -268,8 +321,9 @@ static __attribute__((noinline)) void motion_unlock(track_t *t, uint32_t step, c
         for (i = 0; i < m->count; i++) {
             const motion_event_t *e = &m->event[i];
             int32_t s = (int32_t)(e->place & 63u);
-            if ((e->place >> 6) != k || MOTION_ID(e) != id || e->lock || s > (int32_t)step || s <= best)
-                continue;                               /* (automation only, no lock) */
+            if ((e->place >> 6) != k || MOTION_ID(e) != id || e->lock || e->own == OWN_OFF || s > (int32_t)step || s < best ||
+                (s == best && e->own))
+                continue;                               /* (automation, no lock; before any, the pattern's own) */
             best = s;
             v = (int16_t)param_fit(param_desc_of(eng_idx(t->eng_req), id), e->value);
         }
@@ -288,12 +342,15 @@ static __attribute__((noinline)) void motion_step(track_t *t, uint32_t step, con
     }
     for (w = 0; w < (P_COUNT + 31u) / 32u; w++)
         any |= motion_locked[k][w];
-    if (!step) motion_restore(t);
+    if (!step) {
+        motion_restore(t);
+        motion_own(t);
+    }
     else if (any) motion_unlock(t, step, m);
     for (i = 0; i < m->count; i++) {
         const motion_event_t *e = &m->event[i];
         uint32_t id = MOTION_ID(e);
-        if (e->place != (k << 6 | step) || (e->lock && !play)) continue;
+        if (e->place != (k << 6 | step) || (e->lock && !play) || e->own) continue;
         const param_desc_t *d = param_desc_of(eng_idx(t->eng_req), id);
         t->p[id] = (int16_t)param_fit(d, e->value);
         motion_active[k][id / 32u] |= 1u << (id % 32u);
@@ -330,7 +387,7 @@ static int32_t motion_find(const track_t *t, uint32_t step, uint32_t id)
 {
     uint32_t i, place = trk_index(t) << 6 | step;
     for (i = 0; i < motion.count; i++)
-        if (motion.event[i].place == place && MOTION_ID(&motion.event[i]) == id)
+        if (motion.event[i].place == place && MOTION_ID(&motion.event[i]) == id && !motion.event[i].own)
             return (int32_t)i;
     return -1;
 }
@@ -344,7 +401,7 @@ static uint32_t motion_rows(uint32_t k, uint8_t *idx)
     for (i = 0; i < motion.count; i++) {
         const motion_event_t *e = &motion.event[i];
         uint32_t key = e->place & 63u;
-        if ((e->place >> 6) != k)
+        if ((e->place >> 6) != k || e->own)           /* (no step of its own: not a row) */
             continue;
         for (j = n; j > 0u; j--) {                       /* (insertion, stable: at most MOTION_MAX) */
             const motion_event_t *o = &motion.event[idx[j - 1u]];

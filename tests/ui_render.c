@@ -1721,6 +1721,12 @@ static void setup(int s)
             static const uint8_t o[6] = {5, 0, 2, 2, 5, ORD_RND};
             memcpy(lists.ord[0], o, sizeof o);
             ord_pos[0] = 2;
+            lists.ent[0][0][1] = 3;                     /* (A 4 TIMES, C 2, F on HOLD) */
+            lists.ent[0][2][1] = 1;
+            lists.ent[0][5][1] = REPS_HOLD;
+            (void)motion_put(TSEL, 0, P_REV, 60, MOTION_OWN);   /* (MODS: two values of C's own) */
+            (void)motion_put(TSEL, 0, P_ATK, 40, MOTION_OWN);
+            motion_own_on = 1;
             ui.layer = LAYER_VAR;
         }
         if (s == S_VAR_MUTED || s == S_VAR_WRITE) {

@@ -10,7 +10,7 @@ This is a pre-release: 0.9.3. Skipp 0.8 has run on one FM-1; 0.9.3 has not yet. 
 
 ## What it adds to Skiff 2.8
 
-- **Variations** in place of the song page: hold OCT+ while a loop plays and tap an empty white key. The loop is copied there and plays on. Tap EDIT there, then white keys one after another, and they play in that order; the black keys mute a place in it.
+- **Variations** in place of the song page: hold OCT+ while a loop plays and tap an empty white key. The loop is copied there and plays on. Tap EDIT there, then white keys one after another, and they play in that order; the black keys mute a place in it. With OCT+ held, the knobs pick a variation, move it in the order, set how many times it plays (or HOLD, until you tap its key again), and let it keep its own FX and envelope settings.
 - **Euclidean drums you turn by hand** (SEQ › EUCLID, on a DRUM or SAMPLE track): the eight lanes as rings, with hits, steps and rotation on the knobs while it plays. A lane can have its own length, such as 5 against 16.
 - **A button map of its own:** hold OCT- for the extra functions, OCT+ for the variations, HOME for the settings. Letting go after a long hold never does what a tap does.
 - **Finer notes:** choose how far a click moves a note's start and length, from 1/64 of a step to a bar.

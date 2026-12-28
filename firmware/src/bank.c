@@ -13,7 +13,8 @@
  *   7          its motion records (0..64), bit 7: the automation plays (motion.on)
  *   8..583     the 64 steps, 9 bytes each (project.c step_put9)
  *   584..631   their NUDGE (core.h nudge_pack)
- *   632..887   the motion, 64 x (step (bit 6: the id's bit 7), id (bit 7: a lock), value low, value high)
+ *   632..887   the motion, 64 x (step (bit 6: the id's bit 7; (0.9.3) bit 7: a value of the pattern's own, motion.c, set
+ *              aside when its lock bit is on), id (bit 7: a lock), value low, value high)
  *              (Skipp 0.9.2) and from its end down, in the places its events leave, the notes of a chord with a START or
  *              LENGTH of their own (bk_fine_put): 887 how many, 3 bytes each before it; (0.9.3) + 128: the drum
  *              lanes' own lengths, 8 bytes, between 887 and those. 0 in every record written
@@ -301,8 +302,8 @@ static int bk_pack_raw(uint8_t *r, uint32_t k, const step_t *st, const int16_t *
         if ((e->place >> 6) != k)
             continue;
         uint32_t id = np == P_COUNT || MOTION_ID(e) < P_E0 ? MOTION_ID(e) : MOTION_ID(e) - PROJ_ESHIFT;
-        m[0] = (uint8_t)((e->place & 63u) | (id >> 7) << 6);   /* ((1.3) the id's bit 7: BK_VER2) */
-        m[1] = (uint8_t)((id & 127u) | (e->lock ? MOTION_LOCK : 0u));
+        m[0] = (uint8_t)((e->place & 63u) | (id >> 7) << 6 | (e->own ? 128u : 0u));   /* ((1.3) the id's bit 7: BK_VER2) */
+        m[1] = (uint8_t)((id & 127u) | (e->lock || e->own == OWN_OFF ? MOTION_LOCK : 0u));
         if (id > 127u)
             r[0] = BK_VER2;
         m[2] = (uint8_t)e->value;
@@ -506,7 +507,10 @@ static int pat_decode(const track_t *t, uint32_t id, step_t *st, int16_t *v, mot
         int32_t val = (int16_t)(m[2] | (uint16_t)m[3] << 8);   /* (stored 16 bits: checked before it is a byte) */
         ms->event[i].place = (uint16_t)(tk << 6 | (m[0] & 63u));
         ms->event[i].id = (uint8_t)((m[1] & 127u) | (m[0] & 64u) << 1);   /* ((1.3) bit 7: BK_VER2's; 0 before) */
-        ms->event[i].lock = m[1] >> 7;
+        ms->event[i].own = !(m[0] & 128u) ? 0u : m[1] >> 7 ? OWN_OFF : OWN_ON;
+        ms->event[i].lock = m[1] >> 7 && !(m[0] & 128u);
+        if (ms->event[i].own)
+            ms->event[i].place = (uint16_t)(tk << 6);
         ms->event[i].value = (int8_t)val;
         out |= val < -64 || val > 127;
     }
@@ -774,13 +778,13 @@ static uint32_t ms_put(motion_store_t *ms, const track_t *t, uint32_t step, uint
     d = param_desc_of(eng_idx(t->eng_req), id);
     if (v < d->min || v > d->max || v < -64 || v > 127)
         return 0;
-    for (i = 0; i < ms->count && !(ms->event[i].place == place && MOTION_ID(&ms->event[i]) == id); i++)
+    for (i = 0; i < ms->count && !(ms->event[i].place == place && MOTION_ID(&ms->event[i]) == id && !ms->event[i].own); i++)
         ;
     if (i == MOTION_MAX)
         return 1;
     ms->event[i].place = (uint16_t)place;
     ms->event[i].id = (uint8_t)id;
-    ms->event[i].lock = 0;
+    ms->event[i].lock = ms->event[i].own = 0;
     ms->event[i].value = (int8_t)param_fit(d, v);
     if (i == ms->count)
         ms->count++;
@@ -1143,7 +1147,7 @@ static int q_empty(const launch_t *q)               /* the pattern in q: no step
  * are written stopped): it waits in q (done 2: nothing staged for the track meanwhile, stage_entry), the track counted
  * on the entry it left, until stopped (a chunk written then to make room) */
 /* (Skipp) PLAY ORDER: the variations written in OCT+'s write mode (ui_layer.c var_key), or set by its knobs: the track
- * plays them in that turn, one pass each, round and round, on from two places. lists.ord[k]: how many, then the entries
+ * plays them in that turn, each its TIMES (var_times), round and round, on from two places. lists.ord[k]: how many, then the entries
  * (ORD_RND any, ORD_OFF the place muted); ord_pos the place playing, ord_to the one staged, + 1 (0 none), ORD_JUMP too: by
  * ord_go, not as its next. SONG on: the song's list instead */
 static uint32_t ord_len(uint32_t k) { uint32_t n = lists.ord[k % NTRK][0]; return n <= ORD_N ? n : 0u; }
@@ -1203,7 +1207,7 @@ static int ord_put(uint32_t k, uint32_t i, uint32_t e)
     return 1;
 }
 static int ord_add(uint32_t k, uint32_t e) { return ord_put(k, ord_len(k), e); }
-/* place i out of it: the ones after it move up, the one playing goes on (it itself out: the one now there is next); one left: no order */
+/* place i out of it: the ones after it move up, the one playing goes on (it itself out: the one now there is next); one left: it just loops */
 static void ord_cut(uint32_t k, uint32_t i)
 {
     uint32_t n = ord_len(k), j;
@@ -1216,7 +1220,7 @@ static void ord_cut(uint32_t k, uint32_t i)
     o[-1] = (uint8_t)(n - 1u);
     if (i <= *at)
         *at = (uint8_t)(*at ? *at - 1u : n > 1u ? n - 2u : 0u);
-    if (n < 3u)
+    if (n < 2u)
         ord_clear(k);
     bk.gen++;
 }
@@ -1238,6 +1242,46 @@ static int ord_move(uint32_t k, uint32_t i, int32_t d)
     }
     bk.gen++;
     return 1;
+}
+/* the order goes on from the variation coming in, or playing, where it is one of its places */
+static void ord_from(uint32_t k)
+{
+    const launch_t *q = &launch_q[k % NTRK];
+    uint32_t in = q->armed && !q->adv ? q->slot : BK_NONE, i, b0, b1;
+    ent_block(k, lists.cur[k] % NENT, &b0, &b1);
+    for (i = ord_len(k); i--;) {
+        if (ord_at(k, i) == b0)
+            ord_pos[k] = (uint8_t)i;
+        if (ord_at(k, i) == in)
+            ord_to[k] = (uint8_t)(ORD_JUMP | (i + 1u));
+    }
+}
+/* (Skipp 0.9.3, Jason's) how often variation e plays before the PLAY ORDER goes on: its REPS (a chain: its last part's),
+ * 1 .. 14, 16; 0 HOLD: until a cue. HOLD is stored as 15 times (which TIMES passes over), so every project stays one that
+ * firmware before reads */
+#define REPS_HOLD 14u
+static uint32_t var_last(uint32_t k, uint32_t e) { uint32_t b0, b1; return ent_block(k, e, &b0, &b1) ? b1 : e; }
+static uint32_t var_times(uint32_t k, uint32_t e)
+{
+    uint32_t l = var_last(k, e);
+    return lists.ent[k][l][1] == REPS_HOLD ? 0u : ent_reps(k, l);
+}
+static void var_times_turn(uint32_t k, uint32_t e, int32_t d)
+{
+    uint32_t r = var_times(k, e), i = r == 16u ? 15u : r;   /* (HOLD 1 .. 14 16) */
+    i = (uint32_t)clamp((int32_t)i + d, 0, 15);
+    lists.ent[k][var_last(k, e)][1] = (uint8_t)(!i ? REPS_HOLD : i == 15u ? 15u : i - 1u);
+    bk.gen++;
+}
+/* .. which of them is playing now, from 1; 0: e isn't playing in an order */
+static uint32_t var_pass(uint32_t k, uint32_t e)
+{
+    uint32_t b0, b1;
+    int in;
+    if (!song.playing || e >= NENT || !ord_on(k) || bank_cur(k) >= NENT)
+        return 0;
+    in = ent_block(k, bank_cur(k), &b0, &b1);
+    return b0 != e ? 0u : in ? chain_rep[k] + 1u : (uint16_t)(take_pass[k] - take_p0[k]);
 }
 static void ord_tidy(uint32_t k)                   /* the places of variations deleted since go out of it */
 {
@@ -1347,11 +1391,42 @@ static void bank_poll_trk(uint32_t k)
     bk.gen++;
     ui.force = 1;
 }
+/* (Skipp 0.9.3, Jason's) MODS, OCT+ held's KNOB 4: whose values a track's knobs set, the track's (every variation's, as
+ * ever) or the variation's OWN (motion.c). It is OWN where it has some that are on, or was turned to it here (own_pid: the
+ * pattern, trk_pid + 1, until another comes in) */
+static uint8_t own_pid[NTRK];
+static void own_poll(uint32_t k)
+{
+    uint32_t id, f;
+    track_t *t = &trk[k];
+    if (own_pid[k] && own_pid[k] != trk_pid[k] + 1u)
+        own_pid[k] = 0;
+    if (!own_pid[k] && !motion_own_count(k, 0)) {
+        motion_own_on &= (uint8_t)~(1u << k);
+        return;
+    }
+    motion_own_on |= (uint8_t)(1u << k);
+    f = motion_guard();                            /* (what the next knob turned stands in for: as it is now) */
+    for (id = 0; id < P_COUNT; id++)
+        if (!((motion_active[k][id / 32u] >> (id % 32u)) & 1u))
+            motion_base[k][id] = t->p[id];
+    motion_own(t);
+    motion_unguard(f);
+}
+static void own_turn(uint32_t k, int on)
+{
+    own_pid[k] = (uint8_t)(on ? trk_pid[k] + 1u : 0u);
+    motion_own_set(&trk[k], on);
+    own_poll(k);
+    bk.gen++;
+}
 static void bank_poll(void)
 {
     uint32_t k;
-    for (k = 0; k < NTRK; k++)
+    for (k = 0; k < NTRK; k++) {
         bank_poll_trk(k);
+        own_poll(k);
+    }
 }
 /* (2.0.3) track k's list as it stands: its entries' patterns, REPS (chains) and sounds (song_poll: staged again when
  * it changed) */
@@ -1518,7 +1593,13 @@ static void song_poll(void)
         ord_sil_poll(k);
         if (!lists.song) {                         /* SONG off: a song's next dropped; ((2.0, #44) a chain loops: its
                                                     * next part, its first after its last); (Skipp) the PLAY ORDER's */
-            uint32_t to = !ord_on(k) || (blk && cur < b1) ? 0u : (ord_pos[k] + 1u) % ord_len(k) + 1u;
+            uint32_t to = !ord_on(k) || (blk && cur < b1) ? 0u : (ord_pos[k] + 1u) % ord_len(k) + 1u, r = 1u;
+            if (to) {                              /* (its TIMES first; HOLD: it loops until a cue, ord_cue) */
+                r = var_times(k, cur);
+                if (!r || (blk && chain_rep[k] + 1u < r))
+                    to = 0;
+                r = blk ? 1u : r;
+            }
             e = to ? ord_at(k, to - 1u) : blk ? (cur < b1 ? cur + 1u : b0) : NENT;
             if (e == ORD_RND && to)                /* (drawn once, as it is staged) */
                 e = !song.playing ? NENT : q->armed && q->adv && ord_to[k] == to && ent_on(k, q->slot) ? q->slot : ord_draw(k);
@@ -1527,7 +1608,7 @@ static void song_poll(void)
                 bk.gen++;
             }
             if (song.playing && e < NENT && !wait && !q->armed && !q->done)
-                (void)stage_entry(k, e, LAUNCH_LOOP, 1u, 1u);
+                (void)stage_entry(k, e, LAUNCH_LOOP, 1u, to ? r : 1u);
             if (q->armed && q->adv && !(ord_to[k] & ORD_JUMP))
                 ord_to[k] = (uint8_t)to;
             if (q->armed && q->adv)                /* (its MUTE as it is now) */
@@ -1886,6 +1967,17 @@ static void ord_jump(uint32_t k, uint32_t e)
             break;
     }
     (void)ord_go(k, i < n ? p : ord_pos[k], e);
+}
+/* a white key on the variation playing, on HOLD: the order goes on to its next place, at the LAUNCH point. 0: not so */
+static int ord_cue(uint32_t k, uint32_t e)
+{
+    uint32_t p, v;
+    if (!song.playing || !ord_on(k) || bank_cur(k) >= NENT || var_times(k, e) || var_last(k, bank_cur(k)) != var_last(k, e) || user_staged(k))
+        return 0;
+    p = (ord_pos[k] + 1u) % ord_len(k);
+    v = ord_at(k, p);
+    (void)ord_go(k, p, v == ORD_RND ? ord_draw(k) : v);
+    return 1;
 }
 static void entry_ui(uint32_t e) { (void)entry_go(song.sel % NTRK, e); }
 /* (phase 5) SAVE > PATTERNS, the pool view: how many use pattern id: the entries naming it (the lists, the saved
