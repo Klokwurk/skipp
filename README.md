@@ -16,8 +16,10 @@ This is a pre-release: 0.9.5. Skipp 0.8 has run on one FM-1; 0.9.5 has not yet. 
 - **Finer notes:** choose how far a click moves a note's start and length, from 1/64 of a step to a bar.
 - **Chords a note at a time:** on the NOTES page, hold OCT- and tap a key to put its note into the step's chord, or take it out. Pick one note of a chord (its key) and KNOB 2 and KNOB 3 give it a start and a length of its own.
 - **More play directions:** PING2, CONV (outside in), SKIP (every other step) and WALK, and any modulation source, such as an LFO, can change the direction while a pattern runs.
+- **One key for all tracks:** set ROOT and SCALE once (hold SEL and tap a key), and any track can opt out. KEYS decides what the keyboard plays: every note, the nearest in the scale, the scale on the white keys, or only the notes of one chord. The page draws the keyboard with the note on each key.
+- **Chords from single notes:** with CHORD's STEPS on, each single note in a pattern plays a whole chord, and turning CHORD or VOICING changes it while it runs. With PATTERN on LEAD, holding a key moves the whole pattern to it, in key.
 - **Sampling over USB** from a phone or computer (after [skiff-hybrid](https://github.com/voxelobj/skiff-hybrid)), and WAV files from a FAT32 thumb drive.
-- **START and END** for a sample, per track, while the pattern runs. Trimming a recording lands on a zero crossing, so a cut doesn't click, and ENV shows the envelope over the sound.
+- **START and END** for a sample, per track, while the pattern runs. Trimming a recording lands on a zero crossing, so a cut doesn't click, one take can be cut into several slots, and ENV shows the envelope over the sound.
 - **What you play, at the top of the screen:** the selected track's note or chord by name, a drum's lane, a slice or a pad. Only what your hands play, not the pattern.
 - **Your own drum kit:** DRUM's KIT USR1 to USR3 plays a bank you recorded or loaded from a drive, pads 1 to 8 on its eight lanes, with a level, pan, tune and decay for each.
 - **Its own look:** the captain at the wheel, nodding on 2 and 4, and the sea, and five themes after [Lospec](https://lospec.com/palette-list) palettes: REEF (*Coral Reef* by Xandre), KELP (*seaflower15* by un_deady), DUSK (*Pirate's Adventure* by Siegraas), SUNSET (*Sunset 8* by SamRI) and CALM (*Calm Sunset* by Paulina Riva).

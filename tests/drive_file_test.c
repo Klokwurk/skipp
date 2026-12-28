@@ -311,7 +311,9 @@ static void rec(void)
     turn(EN_K3, 20); turn(EN_K4, -20);
     cut = sr_ranges[0].start;
     press(B_SAVE); frame(); frame();
-    check("SAVE keeps it, the track plays it", !sample_modal && usr_nz[0] == 1u && TSEL->p[P_E0] == (int16_t)SMP_NSETS, 0);
+    check("SAVE keeps it, the take stays; HOME leaves at once", sample_modal && srec.confirm == SR_SAVED, 0);
+    press(B_HOME); frame(); frame();
+    check("  the track plays it", !sample_modal && usr_nz[0] == 1u && TSEL->p[P_E0] == (int16_t)SMP_NSETS, 0);
     frames(320); go_home(); frame();
     chord(B_OCTDN, B_EDIT);
     check("OCT- + EDIT opens it to trim, its cut as saved", srec.state == SR_TAKE && sr_ranges[0].start == cut, "%u, was %u", sr_ranges[0].start, cut);

@@ -92,6 +92,13 @@ are 143..145 (a parameter added after the lane pans takes its id + 8), so a reco
 FOLLOW OFF. `UP_PUT` still takes a pattern after the values but stores none (as since 2.0): past 144 values a record
 by count has no room for one, so the device keeps every user preset as version 6.
 
+**Skipp 0.9.5 scale and chords (152 parameters):** four track parameters, `TRACKS` (140: ALL, OWN), `PATTERN` (141:
+AS IS, FOLLOWS, LEAD), `STEPS` (142: OFF, ON) and `DEGREE` (143: 1..7), went in before the engine parameters, which moved
+to 144..151: P_COUNT 152, P_E0 144. No command changed. Their stored ids are 148..151; a record written before them
+loads with ALL, AS IS, OFF and 1. `QUANTIZE` (27) is `KEYS` now: 0 ALL, 1 NEAREST, 2 WHITE, 5 SOLO, 6 CHORD; 3 and 4, once SEQ
+and SEQ+T, are taken as 1. SCALE's names are spelled out. A SET of ROOT or SCALE on a track with TRACKS ALL changes
+every such track, and the device pushes the change for the selected one as it does any other.
+
 ## Framing
 
 A request is `F0 7D 46 4C <cmd> <args...> F7`:
