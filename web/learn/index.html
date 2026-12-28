@@ -966,6 +966,16 @@ footer p { max-width: 1240px; margin: 6px auto; }
         applies it (OCT− cancels). On a drum track it fills the selected lane.</p>
     </li>
   </ol>
+  <div class="note-moves" id="euclid-rings">
+    <img src="img/variation/skipp-euclid.png" alt="EUCLID: the drum lanes as rings, CLAP with 3 hits over 5 steps" width="180" height="180" loading="lazy">
+    <div><h3>New in Skipp: drums as rings</h3>
+    <p>On a DRUM or SAMPLE track, tap <kbd>SEQ</kbd> and turn <kbd>SELECT</kbd> to EUCLID. Each lane is a ring, lane 1 outermost.
+      <kbd>KNOB 1</kbd> sets the HITS, spread as evenly as they go, <kbd>KNOB 2</kbd> the STEPS, <kbd>KNOB 3</kbd> turns the ring and
+      <kbd>KNOB 4</kbd> picks the LANE, or play its pad. You hear every turn at once.</p>
+    <p>STEPS gives a lane a length of its own, marked OWN: here CLAP goes round every 5 steps against the others' 16. Set it back to the pattern's
+      length and it follows the pattern again. The hits are the same ones NOTES shows. A beat you put in by hand says BY HAND, and stays as it is
+      until you turn HITS.</p></div>
+  </div>
   <div class="note-moves" id="more-directions">
     <img src="img/variation/skipp-direction.png" alt="PATTERN: the direction set to one of Skipp's own" width="180" height="180" loading="lazy">
     <div><h3>New in Skipp: four more directions</h3>
@@ -1620,11 +1630,11 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="song/switch">
       <h3>Go back to one</h3>
-      <p>Hold <kbd>OCT+</kbd> and tap a key that has a letter. <kbd>F3</kbd>: T1 A AT LOOP END. A is outlined until the loop comes round, then it plays. <kbd>KNOB 1</kbd> steps through them too. <kbd>ALGORITHM</kbd> picks another track, with variations of its own.</p>
+      <p>Hold <kbd>OCT+</kbd> and tap a key that has a letter. <kbd>F3</kbd>: T1 A AT LOOP END. A is outlined until the loop comes round, then it plays. <kbd>KNOB 1</kbd> steps through them and plays them too. <kbd>ALGORITHM</kbd> picks another track, with variations of its own.</p>
     </li>
     <li class="step" id="song/order">
       <h3>Write a play order</h3>
-      <p>Hold <kbd>OCT+</kbd> and tap <kbd>EDIT</kbd>: WRITING THE ORDER. Now each white key goes into the PLAY ORDER row: here <kbd>F3</kbd>, <kbd>G3</kbd>, <kbd>F3</kbd>, <kbd>A3</kbd> make A B A C. Each plays once through, then the next, round and round. An order has up to eight places, and the same letter can come twice. Tap <kbd>EDIT</kbd> again, or let <kbd>OCT+</kbd> go, when it's done.</p>
+      <p>Hold <kbd>OCT+</kbd> and tap <kbd>EDIT</kbd>: WRITING THE ORDER. Now each white key goes into the PLAY ORDER row: here <kbd>F3</kbd>, <kbd>G3</kbd>, <kbd>F3</kbd>, <kbd>A3</kbd> make A B A C. Each plays once through, or as often as its <a href="#song/knobs">TIMES</a>, then the next, round and round. An order has up to eight places, and the same letter can come twice. Tap <kbd>EDIT</kbd> again, or let <kbd>OCT+</kbd> go, when it's done.</p>
       <p>Outside this mode a white key jumps to its variation, and the order carries on from there. To end an order, write a new one with a single letter: that variation then loops. A <a href="#perform/scenes">scene</a> ends it too. A <a href="#projects">project</a> keeps each track's order.</p>
     </li>
     <li class="step" id="song/places">
@@ -1633,8 +1643,13 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="song/knobs">
       <h3>The four knobs</h3>
-      <p>While <kbd>OCT+</kbd> is held, <kbd>KNOB 1</kbd>, PLAYING, goes to the next or last variation. <kbd>KNOB 2</kbd>, NEXT, sets what comes after the one playing: a letter, RANDOM for a surprise, or -- to take that place out. With no order yet, the first turn starts one. The white frame shows the place it sets.</p>
-      <p><kbd>KNOB 3</kbd>, MOVE, swaps the variation with the place beside it, to tidy the sixteen. <kbd>KNOB 4</kbd> is LAUNCH, <a href="#song/launch">when a change comes in</a>. No knob deletes a variation.</p>
+      <p>While <kbd>OCT+</kbd> is held, the knobs work on the variation in the white frame. <kbd>KNOB 1</kbd>, VARIATION, picks one and plays it; after the last letter comes RANDOM, a different one each time. <kbd>KNOB 2</kbd>, POSITION, is its place in the play order: right for later, left for earlier. Left of 1 takes it out, and from there one click right puts it in at the end.</p>
+      <p><kbd>KNOB 3</kbd>, TIMES, is how often it plays before the order goes on: 1 to 14, or 16. Here A plays twice whenever it comes up. Left of 1 is HOLD: it plays until you tap its white key again, which brings the next place, or tap another one's. No knob deletes a variation.</p>
+    </li>
+    <li class="step" id="song/mods">
+      <h3>Its own sound settings</h3>
+      <p><kbd>KNOB 4</kbd>, MODS, says whose settings you change. TRACK: every variation plays with them. OWN: let <kbd>OCT+</kbd> go and turn a knob on a sound, filter, ENV, LFO or FX send page, and the change belongs to this variation alone. What you don't touch stays the track's. The small number beside OWN counts its settings, here 2.</p>
+      <p>Back on TRACK its own settings wait, and OWN brings them back. You can switch only the variation that's playing. The delay's and the reverb's own settings are shared by everything, so they can't be OWN.</p>
     </li>
     <li class="step" id="song/page">
       <h3>The page</h3>
@@ -1646,7 +1661,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="song/launch">
       <h3>When it switches</h3>
-      <p><kbd>KNOB 4</kbd>, SWITCH, says when a variation comes in: LOOP at the end of the loop, BAR at the next bar, BEAT at the next beat, NOW at the next step. While <kbd>OCT+</kbd> is held it's LAUNCH, on <kbd>KNOB 4</kbd> too.</p>
+      <p><kbd>KNOB 4</kbd>, SWITCH, says when a variation comes in: LOOP at the end of the loop, BAR at the next bar, BEAT at the next beat, NOW at the next step. The same setting is LAUNCH in <a href="#perform/launch-point">PERFORM</a>: hold <kbd>ARP</kbd> and turn <kbd>SELECT</kbd>.</p>
     </li>
     <li class="step" id="song/join">
       <h3>Join two</h3>
@@ -2158,7 +2173,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <dt id="g-track">Track</dt><dd>One of six parts, T1–T6, each with its own sound and pattern, all playing together. <kbd>ALGORITHM</kbd> picks the track you're working on.</dd>
     <dt id="g-engine">Engine</dt><dd>How a track makes its sound. There are 13: ANALOG, FM6, PHASE, LOFI, SAMPLE, VOICE, TRIO, WHEEL, GRAIN, PHYS, NOISE, SLICE and DRUM. Hold <kbd>EDIT</kbd> to switch.</dd>
     <dt id="g-sound">Sound</dt><dd>A stored setting of an engine (a preset). <kbd>PRESETS</kbd> steps through them; your own go to SAVE › USER.</dd>
-    <dt id="g-family">Page family</dt><dd>The pages one button opens: tap it again, or turn <kbd>SELECT</kbd>, for the next. SEQ's family is NOTES, FEEL, PATTERN, AUTOMATION and VARIATIONS.</dd>
+    <dt id="g-family">Page family</dt><dd>The pages one button opens: tap it again, or turn <kbd>SELECT</kbd>, for the next. SEQ's family is NOTES, FEEL, PATTERN, EUCLID (on drum tracks), AUTOMATION and VARIATIONS.</dd>
     <dt id="g-layer">Layer</dt><dd>What a held button lays over the page: FX, GLO, SEL, EDIT, SEQ TOOLS, VARIATIONS (OCT+), PERFORM (ARP) and REC (OCT− + REC). Let go and it's gone; OCT− + the button keeps it open.</dd>
     <dt id="g-shift">OCT−, held</dt><dd>Works like a shift key: OCT− + SAVE is TAKE. Its map shows what it adds on the page. In Skiff this is HOME, called SHIFT.</dd>
     <dt id="g-step">Step</dt><dd>A sixteenth of a bar in a pattern, up to 64 of them. On a drum track's grid the 16 white keys are steps 1–16.</dd>
@@ -2223,7 +2238,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <tr data-ctrl="HOME"><th scope="row"><kbd>HOME</kbd></th><td>Tap: HOME. Hold: the MENU, the settings.</td><td class="in"></td></tr>
       <tr data-ctrl="SAVE"><th scope="row"><kbd>SAVE</kbd></th><td>Tap: PRESETS, USER, PATTERNS, PROJECT. Hold: undo. OCT− + SAVE: TAKE (stopped: FREE TAKE).</td><td class="in"></td></tr>
       <tr data-ctrl="ARP"><th scope="row"><kbd>ARP</kbd></th><td>Tap: the arpeggiator. Hold: PERFORM: mutes, scenes and throws.</td><td class="in"></td></tr>
-      <tr data-ctrl="SEQ"><th scope="row"><kbd>SEQ</kbd></th><td>Tap: NOTES, FEEL, PATTERN, AUTOMATION, VARIATIONS. Hold: SEQ TOOLS.</td><td class="in"></td></tr>
+      <tr data-ctrl="SEQ"><th scope="row"><kbd>SEQ</kbd></th><td>Tap: NOTES, FEEL, PATTERN, EUCLID (drum tracks), AUTOMATION, VARIATIONS. Hold: SEQ TOOLS.</td><td class="in"></td></tr>
       <tr data-ctrl="PLAY"><th scope="row"><kbd>PLAY</kbd></th><td>Start and stop; green while playing. With <kbd>GLO</kbd> held: from the top. </td><td class="in"></td></tr>
       <tr data-ctrl="REC"><th scope="row"><kbd>REC</kbd></th><td>Arms the selected track; on an armed track, disarms every track. OCT− + REC: the REC layer.</td><td class="in"></td></tr>
       <tr data-ctrl="OCT-"><th scope="row"><kbd>OCT−</kbd> <kbd>OCT+</kbd></th><td>Tap: the octave, when you let go; both together reset it. In dialogs: back, and do it. Hold OCT−: the extra functions, with a map. Hold OCT+: the variations; with it, EDIT tapped writes the play order and the black keys mute its places. OCT− + ENV / LFO on NOTES and FEEL: copy and paste the selection. OCT− + REC / EDIT on HOME, a SAMPLE track, stopped: the recorder, and trim.</td><td class="in"></td></tr>
