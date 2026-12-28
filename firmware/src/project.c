@@ -1314,6 +1314,11 @@ static void proj_bound(project_t *q)
             if (s->nudge < NUDGE_MIN || s->nudge > NUDGE_MAX) s->nudge = 0;
         }
 #endif
+        if (q->t[t].p[P_QUANT] == 3 || q->t[t].p[P_QUANT] == 4) {   /* (Skipp 0.9.5) QUANTIZE SEQ, SEQ+T of before (param_fit: */
+            q->t[t].p[P_PLAY] = 1;                      /* NEAREST): PATTERN FOLLOWS; SEQ's pattern was never transposed */
+            if (q->t[t].p[P_QUANT] == 3)
+                q->t[t].p[P_TRANS] = 0;
+        }
         for (i = 0; i < P_COUNT; i++) {
             const param_desc_t *d = param_desc_of(q->t[t].engine % NENGINES, i);
             q->t[t].p[i] = (int16_t)param_fit(d, q->t[t].p[i]);   /* (a retired KIT: the kit it plays) */
@@ -1561,6 +1566,7 @@ static int project_restore_runtime(const project_t *input)
             fm6_adopt(k);
         }
     }
+    key_share_loaded();                                 /* (ui.c: tracks in keys of their own keep them) */
     sel_set((uint8_t)(p->sel < NTRK ? p->sel : 0u));
     fm1_irq_on();
     proj_name_get(proj_name, (const uint8_t *)p->name);

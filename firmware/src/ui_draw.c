@@ -554,6 +554,8 @@ static int card_dead(const page_t *pg, uint32_t c)
         ((uint32_t)t->p[P_FOLLOW] - 1u >= NTRK || (uint32_t)t->p[P_FOLLOW] - 1u == song.sel % NTRK ||
          (id == P_FNOTE && t->p[P_FMODE] == FM_FIT)))   /* FIT takes the whole chord: NOTE nothing) */
         return 1;
+    if ((id == P_CDEG && t->p[P_QUANT] != QN_CHORD) || (id == P_CSTEP && !t->p[P_CHRD]))
+        return 1;                                       /* (Skipp 0.9.5) DEGREE: KEYS CHORD's; STEPS: with a CHORD */
     if (id == P_SDIR && !t->p[P_STRUM])                 /* ((2.5) STRUM OFF: its DIR does nothing) */
         return 1;
     return pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_DRUM && id == P_E6 &&
@@ -1428,6 +1430,7 @@ static void ui_draw_page(uint32_t counting);
 static void ui_draw(void)
 {
     static uint8_t counting;
+    key_share();                                        /* ((Skipp 0.9.5) one ROOT and SCALE for all tracks) */
     ui.frame++;
     if (ui.take_t)                                      /* (Skiff: the TAKE box, ui_take.c) */
         ui.take_t--;

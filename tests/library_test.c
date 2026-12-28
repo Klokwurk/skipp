@@ -77,7 +77,7 @@ static void name_slot(uint32_t k, const char *nm)
 int main(void)
 {
     static uint8_t before[sizeof nor];
-    uint32_t erases, i;
+    uint32_t erases, i, n;
     double rms, share;
     setvbuf(stdout, NULL, _IONBF, 0);
     memset(nor, 0xFF, sizeof nor);
@@ -106,8 +106,29 @@ int main(void)
     press(B_REC); feed(44100); press(B_REC);
     press(B_SAVE);
     frames(500);
-    check("bank: SAVE puts it in USR1 and leaves the recorder", !sample_modal && usr_nz[0] == 1u &&
-          TSEL->p[P_E0] == (int16_t)SMP_NSETS, "nz %u", usr_nz[0]);
+    check("bank: SAVE puts it in USR1, the take stays", sample_modal && srec.state == SR_TAKE && srec.confirm == SR_SAVED &&
+          usr_nz[0] == 1u && TSEL->p[P_E0] == (int16_t)SMP_NSETS, "nz %u", usr_nz[0]);
+    memcpy(before, nor, sizeof nor);
+    turn(EN_K1, 1);                                          /* (Skipp 0.9.5) another cut of it into USR2 */
+    turn(EN_K3, 20);
+    turn(EN_K4, -20);
+    i = sr_ranges[0].start;
+    n = sr_ranges[0].end;
+    check("  KNOB 1: USR2, KNOB 3 and 4 trim on", srec.slot == 1u && i && n < srec.n && !srec.confirm, "%u..%u of %u", i, n, srec.n);
+    press(B_SAVE);
+    frames(500);
+    {
+        const smp_user_hdr_t *a = (const smp_user_hdr_t *)smp_user_xip(0), *b = (const smp_user_hdr_t *)smp_user_xip(1);
+        check("  SAVE: that cut in USR2, the first one in USR1 untouched", sample_modal && usr_nz[1] == 1u && !a->rsv2[0] &&
+              b->rsv2[0] == i && (b->rsv2[1] & SMP_TRIM_MASK) == n && b->crc == a->crc &&
+              !memcmp(before + 0xA0000u, nor + 0xA0000u, 0x14000u), "%u..%u", b->rsv2[0], b->rsv2[1] & SMP_TRIM_MASK);
+    }
+    press(B_SAVE);
+    check("  SAVE again: asks before it replaces that one", srec.confirm == 1u && sample_modal, 0);
+    press(B_HOME);
+    frames(500);
+    check("  HOME leaves at once; the track plays the slot saved last", !sample_modal && TSEL->p[P_E0] == (int16_t)SMP_NSETS + 1, 0);
+    TSEL->p[P_E0] = (int16_t)SMP_NSETS;
     share = tone(60, 441.0, &rms);
     check("bank: it plays the recording (a 441 Hz tone)", share > 0.9 && rms > 0, "%.1f %% at 441 Hz, rms %.0f", share * 100, rms);
     sample_record_usb(0);

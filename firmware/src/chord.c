@@ -12,7 +12,8 @@
  * MONO / LEGATO / UNISON parts play the chord's root only; a kit (the DRUM engine, slices: an
  * engine that maps the keys itself) ignores CHRD. Every source keeps the notes it started (kb_chord for a
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
- * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
+ * leave nothing hanging. (Skipp 0.9.5) STEPS: recorded steps play chords too (sch_on); KEYS CHORD: the keys walk one chord
+ * (chord_lock). A note several sources hold sounds once and ends with the last of them. */
 enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW };
 enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
 #define CHORD_MAX 4u
@@ -135,6 +136,66 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
         return 1;
     }
     return m;
+}
+
+/* (Skipp 0.9.5, Jason's) STEPS ON (P_CSTEP; a POLY track): a step holding one note plays its chord, CHORD and VOICING as they
+ * are now, so a recorded line of roots takes another voicing as it plays; a step of more notes plays as written. The step's
+ * note (seq_notes, fine_v) stands for the notes it started, kept here until it ends (sch_off). None free: the note alone */
+#define SCH_N 4u
+#define SCH_ON 128u                            /* sch_on's vel: with its chord */
+static struct { uint8_t note, n, out[CHORD_MAX]; } sch[NTRK][SCH_N];   /* n 0: free */
+static int sch_step(const track_t *t, const step_t *s)
+{
+    return t->p[P_CSTEP] && t->p[P_CHRD] && s->n == 1u && trk_vmode(t) == V_POLY && !chord_kit(t);
+}
+static __attribute__((noinline)) void sch_off(track_t *t, uint32_t note)
+{
+    uint32_t k = trk_index(t), v, w, i, j, on;
+    for (v = 0; v < SCH_N && !(sch[k][v].n && sch[k][v].note == note); v++)
+        ;
+    if (v == SCH_N) {
+        trk_note_off(t, note);
+        return;
+    }
+    for (i = 0; i < sch[k][v].n; i++) {
+        for (w = on = 0; w < SCH_N; w++)            /* (another chord of the track holds it still) */
+            for (j = 0; w != v && j < sch[k][w].n; j++)
+                on |= sch[k][w].out[j] == sch[k][v].out[i];
+        if (!on)
+            trk_note_off(t, sch[k][v].out[i]);
+    }
+    sch[k][v].n = 0;
+}
+static __attribute__((noinline)) void sch_on(track_t *t, uint32_t note, uint32_t vel, uint32_t ch)
+{
+    uint32_t k = trk_index(t), v, i;
+    int32_t r;
+    uint16_t mask;
+    for (v = 0; v < SCH_N; v++)
+        if (sch[k][v].n && sch[k][v].note == note)
+            sch_off(t, note);                       /* (struck again: what it started ends) */
+    for (v = 0; ch && v < SCH_N && sch[k][v].n; v++)
+        ;
+    if (!ch || v == SCH_N) {
+        trk_note_on(t, note, vel);
+        return;
+    }
+    sch[k][v].note = (uint8_t)note;
+    sch[k][v].n = (uint8_t)chord_make(t, note, sch[k][v].out, &r, &mask);
+    for (i = 0; i < sch[k][v].n; i++)
+        trk_note_on(t, sch[k][v].out[i], vel);
+}
+/* KEYS CHORD: the chord its keys walk: CHORD's shape (OFF: the scale's triad) on DEGREE of the scale (CHROMATIC: the major
+ * scale). Its tones above *root, bit i: i semitones */
+static __attribute__((noinline)) uint32_t chord_lock(const track_t *t, int32_t *root)
+{
+    int32_t iv[CHORD_MAX + 1u];
+    uint32_t m = scale_mask(t), n, i, mask = 0;
+    *root = kb_walk(m == 0xFFFu ? SCALE_MASK[1] : m, 60 + t->p[P_ROOT], t->p[P_CDEG] - 1);
+    n = chord_tones(t, t->p[P_CHRD] ? (uint32_t)t->p[P_CHRD] : CH_DIA3, root, iv);
+    for (i = 0; i < n; i++)
+        mask |= 1u << (iv[i] % 12);
+    return mask;
 }
 
 /* chord_make for a note played now: a chord is kept in chord_last (the CHORD page shows it) */

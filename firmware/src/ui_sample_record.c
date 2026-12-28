@@ -99,6 +99,7 @@ static int32_t sample_record_mic_detail(void)
 #endif
 }
 
+#define SR_SAVED 3u                              /* srec.confirm: saved, nothing changed since (1: SAVE again, 2: HOME again) */
 static void sample_record_close(void)
 {
     uint32_t i;
@@ -522,13 +523,13 @@ static int sample_record_input(uint32_t pressed, uint32_t notes)
                 sample_record_split();
             if (srec.n < 16u)
                 srec.slices = 0;
-            if (usr_nz[srec.slot] && !srec.confirm) {
+            if (usr_nz[srec.slot] && srec.confirm != 1u) {
                 srec.confirm = 1;
                 ui.force = 1;
             } else if (!sample_record_save()) {
-                sample_record_close();
-                ui_message("SAMPLE SAVED");
-                return 1;
+                srec.fresh = 0;                          /* (Skipp 0.9.5, Jason's) the take stays: another cut of it into */
+                srec.confirm = SR_SAVED;                 /* another slot, or HOME */
+                ui.force = 1;
             } else {
                 srec.state = SR_ERROR;
                 ui.force = 1;
@@ -792,6 +793,7 @@ static void sample_record_trim_labels(const sr_range_t *cut, uint32_t rate)
             cv_text_in(0, 36, 240, &AF_S, sample_record_drive() ? "SAVE: KEEP   HOME: EXIT" :
                        "SAVE: KEEP   REC: AGAIN   HOME: EXIT", T_TEXT, T_BG);
         cv_text_in(0, 50, 240, &AF_S, srec.confirm == 2u ? "NOT SAVED! HOME AGAIN: LEAVE IT" : srec.pad_pending ? "WRITE FAILED / SAVE: RETRY" :
+            srec.confirm == SR_SAVED ? "SAVED! K1: SLOT FOR ANOTHER CUT" :
             srec.confirm ? "SAVE AGAIN: REPLACE BANK" :
             sr_preview.remaining ? "PLAY: STOP PREVIEW" :
             srec.clipped ? "FILE CUT TO FIT / REC: FILES" :

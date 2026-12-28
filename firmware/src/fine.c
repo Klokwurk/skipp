@@ -18,6 +18,9 @@ static uint8_t fine_live[NTRK];   /* how many of them */
 static const fine_t FINE_NONE = {0};
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel);
 static void trk_note_off(track_t *t, uint32_t note);
+static int sch_step(const track_t *t, const step_t *s);   /* (chord.c, STEPS: a step's note as a chord) */
+static void sch_on(track_t *t, uint32_t note, uint32_t vel, uint32_t ch);
+static void sch_off(track_t *t, uint32_t note);
 static int32_t scale_snap(const track_t *t, int32_t n);
 static void fm1_irq_off(void);
 static void fm1_irq_on(void);
@@ -164,7 +167,7 @@ static void fine_end(track_t *t, uint32_t v)           /* place v free, its note
 {
     uint32_t k = trk_index(t);
     if (fine_v[k][v].st == 2u)
-        trk_note_off(t, fine_v[k][v].note);
+        sch_off(t, fine_v[k][v].note);
     if (fine_v[k][v].st)
         fine_live[k]--;
     fine_v[k][v].st = 0;
@@ -298,7 +301,7 @@ static __attribute__((noinline)) void fine_tick(track_t *t, uint32_t n)
             fine_end(t, v);
         } else if (s == 1u) {
             fine_cut(t, fine_v[k][v].note);
-            trk_note_on(t, fine_v[k][v].note, fine_v[k][v].vel);
+            sch_on(t, fine_v[k][v].note, fine_v[k][v].vel & 127u, fine_v[k][v].vel & 128u);
             fine_v[k][v].st = 2;
         }
     }
@@ -331,13 +334,14 @@ static uint32_t fine_len(const track_t *t, uint32_t i, uint32_t p, uint32_t peri
 static __attribute__((noinline)) uint32_t fine_step(track_t *t, uint32_t f, uint32_t period, uint32_t gate, uint32_t skip, int32_t q)
 {
     const step_t *s = &t->step[f % NSTEP];
-    uint32_t i, k = trk_index(t), v, m = 0, x, many, ties = step_ties(s), sz, off, vel;
+    uint32_t i, k = trk_index(t), v, m = 0, x, many, ties = step_ties(s), sz, off, vel, ch;
     int32_t first, at;
     if (!fine_step_on(t, s))
         return 0;
     first = fine_first(t, f);
     sz = step_samples(t, period, f) / 64u;
     vel = (s->flags & SF_ACCENT) ? 127u : s->vel ? s->vel : 96u;
+    ch = sch_step(t, s) ? 128u : 0u;
     for (i = 0; i < s->n && i < 4u; i++) {
         const fine_note_t *e = fine_at(t, f, s->note[i]);
         at = fine_start(t, f, s->note[i]) - first;     /* (after the step's firing) */
@@ -355,14 +359,14 @@ static __attribute__((noinline)) uint32_t fine_step(track_t *t, uint32_t f, uint
                 v = fine_v[k][many].off < fine_v[k][v].off ? many : v;
         fine_end(t, v);
         fine_v[k][v].note = (uint8_t)x;
-        fine_v[k][v].vel = (uint8_t)vel;
+        fine_v[k][v].vel = (uint8_t)(vel | ch);     /* (bit 7: with its chord) */
         fine_v[k][v].on = (uint32_t)at * sz;
         fine_v[k][v].off = off;
         fine_v[k][v].st = 1;
         fine_live[k]++;
         if (!at) {
             fine_cut(t, x);
-            trk_note_on(t, x, vel);
+            sch_on(t, x, vel, ch);
             fine_v[k][v].st = 2;
         }
     }

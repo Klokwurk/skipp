@@ -10,13 +10,17 @@ static const char *const N_DIV[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "
  * LFO SYNC keep N_DIV's ten (fx.c delay_samples) */
 static const char *const N_DTIME[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR",
                                       "1/8D", "1/16D", "1/4D"};
-static const char *const N_SCALE[] = {"CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM",
-                                    "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"};
+static const char *const N_SCALE[] = {"CHROMA", "MAJOR", "MINOR", "DORIAN", "MIXO", "PENTA", "MIN PEN", "HARMONIC",
+                                    "PHRYGIAN", "LYDIAN", "LOCRIAN", "MELODIC", "BLUES", "WHOLE", "DIM H-W", "DIM W-H"};
 static const char *const N_ONOFF[] = {"OFF", "ON"};
-/* seq.c kb_map; 1 = SNAP (stored projects: the former ON); 3 = SEQ: SNAP, and the sequencer's notes snap too as
- * they play (seq.c seq_step; the steps keep what was written). Append-only: older projects hold 0..2. (2.1, #74) SOLO:
- * the white keys as WHITE, the black keys single notes of the scale (seq.c kb_pitch, kb_solo) */
-static const char *const N_QUANT[] = {"OFF", "SNAP", "WHITE", "SEQ", "SEQ+T", "SOLO"};   /* ((1.3) SEQ+T appended) */
+/* what the keys play (seq.c kb_pitch): ALL the notes, NEAREST the scale's nearest note, WHITE the white keys walk the
+ * scale, SOLO (2.1, #74) the black ones walk it too, as single notes, CHORD (Skipp 0.9.5) the white keys walk one chord.
+ * Append-only: 3 and 4, once SEQ and SEQ+T, are NEAREST with PATTERN FOLLOWS now (project.c; enum_orig) */
+static const char *const N_QUANT[] = {"ALL", "NEAREST", "WHITE", "NEAREST", "NEAREST", "SOLO", "CHORD"};
+/* (Skipp 0.9.5) P_SHARE, KS_*: ROOT and SCALE every track's, or its own; P_PLAY, PL_*: the recorded notes as they are, onto the
+ * scale (moved by TRANSP), or that and moved by the key held (seq.c pat_move) */
+static const char *const N_SHARE[] = {"ALL", "OWN"};
+static const char *const N_PLAY[] = {"AS IS", "FOLLOWS", "LEAD"};
 /* chord keys (chord.c): OFF, the diatonic triad / seventh of the track's ROOT and SCALE on the key, fixed shapes */
 static const char *const N_CHRD[] = {"OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW"};
 static const char *const N_VOIC[] = {"CLOSE", "OPEN", "INV1", "INV2", "+OCT"};   /* VC_CLOSE .. VC_BASS */
@@ -125,7 +129,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_AORDER] = PE("ORDER", N_ORDER, 0),
     [P_ROOT] = PD("ROOT", F_NOTE, 0, 11, 0),
     [P_SCALE] = PE("SCALE", N_SCALE, 0),
-    [P_QUANT] = PE("QUANTIZE", N_QUANT, 0),
+    [P_QUANT] = PE("KEYS", N_QUANT, 0),
     [P_TRANS] = PD("TRANSP", F_SEMI, -24, 24, 0),
     [P_SLEN] = PD("LENGTH", F_STEPS, 1, NSTEP, 16),
     [P_SDIV] = PE("DIV", N_DIV, 2),
@@ -202,6 +206,10 @@ static const param_desc_t TP[P_COUNT] = {
     [P_FNOTE] = PE("NOTE", N_FNOTE, 0),
     [P_STRUM] = {"STRUM", 0, 0, 100, 0, F_INT, U_MS},   /* (2.5, the user's 7B) ms, 0 OFF: the chord at once */
     [P_SDIR] = PE("DIR", N_SDIR, 0),
+    [P_SHARE] = PE("TRACKS", N_SHARE, 0),          /* (Skipp 0.9.5) */
+    [P_PLAY] = PE("PATTERN", N_PLAY, 0),
+    [P_CSTEP] = PE("STEPS", N_ONOFF, 0),
+    [P_CDEG] = PD("DEGREE", F_INT, 1, 7, 1),
 };
 
 static const param_desc_t GP[G_COUNT] = {
@@ -293,6 +301,8 @@ static int32_t enum_orig(const param_desc_t *d, int32_t v)
 #endif
     if (d->names == N_DRUM_KIT)
         return v >= 0 && v < DK_COUNT ? (int32_t)DK_PLAYS[v] : v;
+    if (d->names == N_QUANT)
+        return v == 3 || v == 4 ? 1 : v;              /* (Skipp 0.9.5: SEQ, SEQ+T, before) */
     return d->names == SMP_ALL_NAMES && v >= 0 && v < SMP_NSETS ? SMP_SET_ORIG[v] : v;
 }
 
@@ -302,7 +312,7 @@ static int32_t enum_orig(const param_desc_t *d, int32_t v)
 static int32_t param_fit(const param_desc_t *d, int32_t v)
 {
     v = clamp(v, d->min, d->max);
-    return d->names == N_DRUM_KIT ? enum_orig(d, v) : v;
+    return d->names == N_DRUM_KIT || d->names == N_QUANT ? enum_orig(d, v) : v;
 }
 
 /* the track's settings, not the sound's: what a sound load (factory or user preset, an engine jump,
@@ -319,7 +329,7 @@ static int param_kept(uint32_t i)
     return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_SGATE) ||
            (i >= P_SLCR && i <= P_SLDEPTH) || i == P_CHRD || i == P_VOIC || i == P_DIR ||   /* ((Skiff) DIR: the pattern's; */
            (i >= P_DKSRC && i <= P_DKREL) ||         /* the ducking: the mix's; */
-           (i >= P_FOLLOW && i <= P_SDIR);           /* (2.1) the chord follow, (2.5) STRUM and DIR: SCL's) */
+           (i >= P_FOLLOW && i <= P_CDEG);           /* (2.1) the chord follow, (2.5) STRUM and DIR: SCL's) */
 }
 
 /* a knob moved an F_ENUM from `from` to v: past any alias in that direction (back to `from` at the end) */
@@ -526,6 +536,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_SMIX,                    /* (Skiff, #21) EDIT > SAMPLES: a user sample's LEVEL, REVERB, DELAY (ui.c smx_zone) */
        GR_LMIX,                    /* (2.0, #36, the user's pick 1A) EDIT > LANE MIX: a kit's lane levels and pans */
        GR_FOLLOW,                  /* (2.1) SCL > FOLLOW: the chord it follows, as CHORD's (ui_graph.c graph_follow) */
+       GR_SCALE2,                  /* (Skipp 0.9.5) SCL > SCALE 2: SCALE's keys, or the strum (STRUM on) */
        GR_SAMPLE_GRID,
        GR_EUCLID };                /* (Skipp, Jason's) SEQ > EUCLID: the drum lanes as rings (ui_euclid.c) */
 
@@ -553,9 +564,10 @@ static const page_t PAGES[] = {
                                                                           * (2.5) PRESETS: its MIX (INSERT 2 before) */
     {"SLICER", FAM_FX, SC_TRACK, GR_SLCR, {P_SLCR, P_SLPAT, P_SLRATE, P_SLDEPTH}},
     {"DUCK", FAM_FX, SC_TRACK, GR_DUCK, {P_DKSRC, P_DKAMT, P_DKREL, 0xFF}},   /* (Skiff) ducking (duck.c) */
-    {"SCALE", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_TRANS}},   /* ((#8) was SCL) */
-    {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, P_STRUM, P_SDIR}},   /* SEL again: the chord keys (chord.c);
-                                                                          * (2.5) STRUM, its DIR (voice.c) */
+    {"SCALE", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_PLAY}},   /* ((#8) was SCL) */
+    {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, P_CDEG, P_CSTEP}},   /* SEL again: the chord keys (chord.c) */
+    {"SCALE 2", FAM_SCL, SC_TRACK, GR_SCALE2, {P_SHARE, P_TRANS, P_STRUM, P_SDIR}},   /* (Skipp 0.9.5) TRACKS, SCALE's TRANSP
+                                                                          * and CHORD's (2.5) STRUM and DIR (voice.c) of before */
     {"FOLLOW", FAM_SCL, SC_TRACK, GR_FOLLOW, {P_FOLLOW, P_FMODE, P_FNOTE, 0xFF}},   /* (2.1) again: the chord follow */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},

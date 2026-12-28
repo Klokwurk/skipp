@@ -140,6 +140,9 @@ enum {                          /* per-track parameters */
                                                 * by which of their notes; stored ids 143..145 */
     P_STRUM, P_SDIR,                           /* (2.5, the user's 7B) SCL > CHORD's STRUM (ms) and DIR (DOWN UP ALT,
                                                 * voice.c strum_*); stored ids 146, 147 */
+    P_SHARE, P_PLAY, P_CSTEP, P_CDEG,          /* (Skipp 0.9.5) SCL: whose ROOT and SCALE (KS_*, ui.c key_share); how the
+                                                * recorded notes play (PL_*, seq.c pat_move); a step's one note as a chord
+                                                * (chord.c sch_on); the scale's note KEYS CHORD's chord is on; ids 148..151 */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };

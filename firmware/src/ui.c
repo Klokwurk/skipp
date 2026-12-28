@@ -1095,6 +1095,53 @@ static void follow_hold(void)
     follow.steps = 0;
     ui.bank = (uint8_t)(ui.cursor / 16u);
 }
+/* (Skipp 0.9.5, Jason's) one ROOT and SCALE for every track: changed on one, by whatever (the knobs, SEL's keys, an undo, the
+ * editor), the others with TRACKS ALL take it; OWN keeps out of it, and back on ALL takes the shared one. Kits stay out: they
+ * have no scale, and SLICE's ROOT picks its slices. ks: the key shared last and the tracks (bit k) that had it */
+static struct { int16_t v[2]; uint8_t trk; } ks;
+static void key_share(void)                            /* ui_draw, every pass */
+{
+    uint32_t k, i, on = 0;
+    int from = -1;
+    for (k = 0; k < NTRK; k++)
+        if (trk[k].p[P_SHARE] == KS_ALL && !chord_kit(&trk[k])) {
+            on |= 1u << k;
+            for (i = 0; from < 0 && i < 2u; i++)
+                if (!ks.trk || (((uint32_t)ks.trk >> k) & 1u && motion_base_value(&trk[k], P_ROOT + i) != ks.v[i]))
+                    from = (int)k;
+        }
+    for (i = 0; from >= 0 && i < 2u; i++)
+        ks.v[i] = motion_base_value(&trk[from], P_ROOT + i);
+    if (on)
+        ks.trk = (uint8_t)on;
+    for (k = 0; k < NTRK; k++)
+        for (i = 0; ((on >> k) & 1u) && i < 2u; i++)
+            if (motion_base_value(&trk[k], P_ROOT + i) != ks.v[i])
+                motion_base_set(&trk[k], P_ROOT + i, ks.v[i]);
+}
+/* a project of before (or any whose tracks differ) loaded: a track in another key than the first one that uses its key keeps
+ * it (OWN); one that uses none (CHROMATIC on C, nothing on the scale) takes the shared one */
+static int key_used(const track_t *t) { return !chord_kit(t) && (t->p[P_ROOT] || t->p[P_SCALE] || t->p[P_QUANT] || t->p[P_CHRD]); }
+static void key_share_loaded(void)
+{
+    uint32_t k;
+    int from = -1;
+    for (k = 0; k < NTRK; k++) {
+        track_t *t = &trk[k];
+        if (t->p[P_SHARE] != KS_ALL || !key_used(t))
+            continue;
+        if (from < 0)
+            from = (int)k;
+        else if (t->p[P_ROOT] != trk[from].p[P_ROOT] || t->p[P_SCALE] != trk[from].p[P_SCALE])
+            t->p[P_SHARE] = KS_OWN;
+    }
+    ks.trk = 0;
+    if (from >= 0) {
+        ks.trk = (uint8_t)(1u << from);
+        ks.v[0] = trk[from].p[P_ROOT];
+        ks.v[1] = trk[from].p[P_SCALE];
+    }
+}
 static void follow_poll(void)                          /* ui_input, every pass */
 {
     uint32_t len = (uint32_t)TSEL->p[P_SLEN], want, g = cur_page()->graph;

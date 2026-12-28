@@ -234,18 +234,24 @@ static uint32_t scale_mask(const track_t *t)
     return SCALE_MASK[clamp(t->p[P_SCALE], 0, sizeof SCALE_MASK / sizeof SCALE_MASK[0] - 1)];
 }
 
-/* note n moved down onto the track's scale (ROOT, SCALE): QNT SNAP's keys and QNT SEQ's sequenced notes */
+/* note n moved onto the track's scale (ROOT, SCALE), the nearest way, a tie down ((Skipp 0.9.5) before: always down, a
+ * semitone further in a gap of three): KEYS NEAREST's keys and PATTERN's recorded notes */
 static int32_t scale_snap(const track_t *t, int32_t n)
 {
-    uint32_t mask = scale_mask(t), guard = 12;
-    while (guard-- && !((mask >> (uint32_t)((n - t->p[P_ROOT] + 120) % 12)) & 1u))
-        n--;
+    uint32_t mask = scale_mask(t), at = (uint32_t)((n - t->p[P_ROOT] + 120) % 12);
+    int32_t i;
+    for (i = 0; i < 7; i++) {
+        if ((mask >> ((at + 12u - (uint32_t)i) % 12u)) & 1u)
+            return n - i;
+        if ((mask >> ((at + (uint32_t)i) % 12u)) & 1u)
+            return n + i;
+    }
     return n;
 }
 
-enum { QN_OFF, QN_SNAP, QN_WHITE, QN_SEQ, QN_SEQT, QN_SOLO };   /* P_QUANT ((1.3, from Felucca 1.5.6) SEQ+T: appended;
-                                                         * older firmware loads SEQ. (2.1, #74) SOLO appended: firmware
-                                                         * before loads it as SEQ+T, the keys snapped) */
+enum { QN_OFF, QN_SNAP, QN_WHITE, QN_SEQ, QN_SEQT, QN_SOLO, QN_CHORD };   /* P_QUANT, KEYS (append-only: params.c N_QUANT) */
+enum { PL_ASIS, PL_SCALE, PL_LEAD };             /* (Skipp 0.9.5) P_PLAY, PATTERN */
+enum { KS_ALL, KS_OWN };                         /* P_SHARE, TRACKS */
 #ifndef SOLO_OCT
 #define SOLO_OCT 0                               /* (2.1, #74) QNT SOLO: the black keys this many octaves above the white */
 #endif
@@ -257,12 +263,11 @@ static int32_t kb_engine(const track_t *t, uint32_t k)
     return e->keys ? e->keys(t, k) : -1;
 }
 
-/* the note of the scale's degree d (ROOT, SCALE; 0 the root at C4, below it negative), before TRN and the octave: QNT
- * WHITE's and SOLO's keys. Scales with 5, 6, 8 or 12 notes still have no duplicated degrees. Not inlined: its loops and
+/* the note degree notes of mask (bit i: i semitones above root) up from root, below it negative. Not inlined: its loops and
  * divide stay out of the audio ISR's own cost (tests/target_budget.txt) */
-static __attribute__((noinline)) int32_t kb_degree(const track_t *t, int32_t degree)
+static __attribute__((noinline)) int32_t kb_walk(uint32_t mask, int32_t root, int32_t degree)
 {
-    uint32_t mask = scale_mask(t), i;
+    uint32_t i;
     int32_t count = 0, wo;
     for (i = 0; i < 12u; i++)
         count += (mask >> i) & 1u;
@@ -278,8 +283,12 @@ static __attribute__((noinline)) int32_t kb_degree(const track_t *t, int32_t deg
                 break;
             degree--;
         }
-    return 60 + t->p[P_ROOT] + 12 * wo + (int32_t)i;
+    return root + 12 * wo + (int32_t)i;
 }
+/* the note of the scale's degree d (ROOT, SCALE; 0 the root at C4, below it negative), before TRN and the octave: WHITE's
+ * and SOLO's keys. Scales with 5, 6, 8 or 12 notes still have no duplicated degrees */
+static int32_t kb_degree(const track_t *t, int32_t degree) { return kb_walk(scale_mask(t), 60 + t->p[P_ROOT], degree); }
+static uint32_t chord_lock(const track_t *t, int32_t *root);   /* (chord.c) */
 
 /* key k's note with the octave buttons at oct: QNT, ROOT, SCALE, TRN (KB_SILENT: a black key under WHITE). The keys
  * (kb_map) and the arp's latched keys (arp_list: as the keys play now, the octave they were pressed in) */
@@ -287,7 +296,7 @@ static uint32_t kb_pitch(const track_t *t, uint32_t k, int32_t oct)
 {
     static const int8_t PLACE[12] = {0, 0, 1, 1, 2, 3, 2, 4, 3, 5, 4, 6};   /* among the keys of its colour from C */
     int32_t n = 53 + (int32_t)k, q = t->p[P_QUANT];
-    if (q == QN_SNAP || q == QN_SEQ || q == QN_SEQT)    /* SNAP (and SEQ, SEQ+T): every key, rounded down */
+    if (q == QN_SNAP || q == QN_SEQ || q == QN_SEQT)    /* NEAREST: every key */
         return (uint32_t)clamp(scale_snap(t, n + 12 * oct + t->p[P_TRANS]), 0, 127);
     if (q == QN_WHITE || q == QN_SOLO) {
         /* WHITE: C4 is the root, the white keys walk the scale (below C4 too), the black keys are silent. (2.1, #74)
@@ -298,6 +307,15 @@ static uint32_t kb_pitch(const track_t *t, uint32_t k, int32_t oct)
             n = kb_degree(t, PLACE[n % 12] + (n / 12 - 5) * 5) + 12 * SOLO_OCT;
         else
             return KB_SILENT;
+    }
+    if (q == QN_CHORD) {
+        /* (Skipp 0.9.5, Jason's) no wrong notes: C4 is the chord's lowest, the white keys walk its notes, the black silent */
+        int32_t r;
+        uint32_t mask;
+        if (key_black(k))
+            return KB_SILENT;
+        mask = chord_lock(t, &r);
+        return (uint32_t)clamp(kb_walk(mask, r, PLACE[n % 12] + (n / 12 - 5) * 7) + 12 * oct, 0, 127);
     }
     return (uint32_t)clamp(n + 12 * oct + t->p[P_TRANS], 0, 127);
 }
@@ -314,6 +332,9 @@ static int kb_solo(const track_t *t, uint32_t k)
 {
     return t->p[P_QUANT] == QN_SOLO && key_black(k) && kb_engine(t, k) < 0;
 }
+
+/* key k plays its note alone, whatever CHORD says: SOLO's black keys, a chord's own notes (KEYS CHORD) */
+static int kb_alone(const track_t *t, uint32_t k) { return t->p[P_QUANT] == QN_CHORD || kb_solo(t, k); }
 
 #include "chord.c"
 #include "follow.c"                              /* (2.1) chord follow */
@@ -1057,20 +1078,31 @@ static __attribute__((noinline)) void played_on(uint32_t k, uint32_t note)
     played.last = (uint8_t)(note & 127u);
     played.hit[(note & 127u) / 32u] |= 1u << (note % 32u);
 }
+/* (Skipp 0.9.5) STEPS ON (chord.c sch_on): a chord played by one key is written as that key's note, which plays it. The note
+ * to write for the chord's i-th note (of n): the key's for the first, 255 for the others; in_root: input_on's, input_off's
+ * (0: the note itself) */
+static uint8_t in_root;
+static uint32_t root_of(const track_t *t, uint32_t root, uint32_t i, uint32_t n)
+{
+    return !t->p[P_CSTEP] || n < 2u ? 0u : i ? 255u : root + 1u;
+}
 static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
+    uint32_t w = in_root ? in_root - 1u : note;    /* (254: none) */
     uint32_t arp = t->p[P_AMODE] && !in_solo;      /* ((2.1, #74) a SOLO black key's: as with the ARP off) */
     if (!in_solo)
         fol_key(t, note, 1);                        /* ((2.1) the chord it holds, for the tracks following it) */
     last_note = (uint8_t)note;
     last_hits++;
     played_on(trk_index(t), note);
-    if (cin_left)
-        cin_keep(t, note, vel);
-    if (rec_on(t) && !arp)        /* (ARP on: arp_tick records its notes) */
-        rec_note(t, note, vel);
+    if (cin_left && w < 128u)
+        cin_keep(t, w, vel);
+    if (w > 127u)
+        ;
+    else if (rec_on(t) && !arp)   /* (ARP on: arp_tick records its notes) */
+        rec_note(t, w, vel);
     else if (!arp)
-        take_note(t, note, vel);                    /* (Skiff) not recorded: TAKES' log (take.c) */
+        take_note(t, w, vel);                       /* (Skiff) not recorded: TAKES' log (take.c) */
     if (arp)
         arp_add(t, note);
     else
@@ -1081,6 +1113,7 @@ static int midi_note_held(const track_t *t, uint32_t note);
 static int midi_local_held(const track_t *t, uint32_t note);
 static void input_off(track_t *t, uint32_t note)
 {
+    uint32_t w = in_root ? in_root - 1u : note;
     if (!in_solo)
         fol_key(t, note, 0);                        /* ((2.1) one fewer holding its chord) */
     if (midi_note_held(t, note))
@@ -1088,12 +1121,13 @@ static void input_off(track_t *t, uint32_t note)
     if (cin_left) {                /* a kept note let go before step 1: recorded, then let go */
         uint32_t i = trk_index(t), k;
         for (k = 0; k < cin_n[i]; k++)
-            if (cin_note[i][k] == note)
+            if (cin_note[i][k] == w)
                 cin_up[i] |= (uint8_t)(1u << k);
     }
-    rec_release(t, note);
-    if (!t->p[P_AMODE] || in_solo)
-        take_note(t, note, 0);                      /* (Skiff: its end, for TAKES' holds) */
+    if (w < 128u)
+        rec_release(t, w);
+    if (w < 128u && (!t->p[P_AMODE] || in_solo))
+        take_note(t, w, 0);                      /* (Skiff: its end, for TAKES' holds) */
     if (!in_solo)                                   /* ((2.1, #74) a SOLO black key's never was the ARP's) */
         arp_remove(t, note);                        /* both: the note may have started in the */
     if (!t->p[P_AMODE] || !kb_sol_held(t, note))    /* other mode (ARP switched while held); ((2.1, #74) */
@@ -1114,7 +1148,43 @@ static __attribute__((noinline)) uint32_t kb_chord_of(uint32_t k, track_t *t)
 {
     kb_sol[k] = in_solo = (uint8_t)kb_solo(t, kb_semi(k));
     kb_chord[k][0] = kb_note[k];
-    return in_solo ? 1u : chord_build(t, kb_note[k], kb_chord[k]);
+    return kb_alone(t, kb_semi(k)) ? 1u : chord_build(t, kb_note[k], kb_chord[k]);
+}
+
+/* (Skipp 0.9.5, Jason's) PATTERN LEAD: while the pattern plays, a key doesn't sound but leads: the recorded
+ * notes play moved by its distance from the track's ROOT, onto the scale (pat_move), as long as it is held (KBD HOLD,
+ * ARP 2's HOLD: until the next). Not while the track records or its ARP is on (the keys play then), nor on a kit or with nothing recorded.
+ * lead_by: semitones; lead_key: the key + 1. Not inlined: out of the audio ISR's own cost */
+static int8_t lead_by[NTRK];
+static uint8_t lead_key[NTRK];
+static __attribute__((noinline)) int lead_on(track_t *t, uint32_t k)
+{
+    uint32_t i, j = trk_index(t);
+    if (t->p[P_PLAY] != PL_LEAD || !song.playing || t->p[P_AMODE] || rec_on(t) || chord_kit(t) || kb_note[k] > 127u)
+        return 0;
+    for (i = 0; i < NSTEP && !t->step[i].n; i++)
+        ;
+    if (i == NSTEP)
+        return 0;
+    lead_by[j] = (int8_t)((int32_t)kb_note[k] - 60 - t->p[P_ROOT]);
+    lead_key[j] = (uint8_t)(k + 1u);
+    return 1;
+}
+static void lead_off(const track_t *t, uint32_t k)
+{
+    uint32_t j = trk_index(t);
+    if (lead_key[j] != k + 1u)
+        return;
+    lead_key[j] = 0;
+    lead_by[j] = 0;
+}
+/* how far track t's recorded notes move before they go onto its scale (PATTERN FOLLOWS: by TRANSP; LEAD: the key's distance
+ * too); FINE_NO_Q: they play as they are (AS IS, a kit) */
+static __attribute__((noinline)) int32_t pat_move(const track_t *t)
+{
+    if (t->p[P_PLAY] == PL_ASIS || chord_kit(t))
+        return FINE_NO_Q;
+    return t->p[P_TRANS] + (t->p[P_PLAY] == PL_LEAD ? lead_by[trk_index(t)] : 0);
 }
 
 /* key k plays kb_note[k] on track t: its chord (chord.c; the note alone with CHRD OFF, (2.1, #74) a SOLO black key). A
@@ -1122,17 +1192,21 @@ static __attribute__((noinline)) uint32_t kb_chord_of(uint32_t k, track_t *t)
  * ((2.2) NOTES OUT KEYS: the keys' notes out as pressed; ALL: what the track plays goes out instead, voice.c) */
 static void key_on(uint32_t k, track_t *t)
 {
-    uint32_t n = kb_chord_of(k, t), i;
+    uint32_t n, i;
     kb_chn[k] = 0;
+    if (lead_on(t, k))
+        return;
+    n = kb_chord_of(k, t);
     in_key = (uint8_t)KB_IN(k);                     /* (the arp keeps the key: arp_add) */
     for (i = 0; i < n; i++) {
         uint32_t x = kb_chord[k][i];
         if (midi_local_held(t, x))
             continue;
+        in_root = (uint8_t)root_of(t, kb_note[k], i, n);
         input_on(t, x, KB_VEL(k));
         (void)mo_note(t, x, KB_VEL(k), 1);
     }
-    in_key = in_solo = 0;
+    in_key = in_solo = in_root = 0;
     kb_chn[k] = (uint8_t)n;
     last_note = kb_note[k];                         /* (step entry, the SAMPLE zone: the key's note) */
 #if BOARD_SMK37
@@ -1145,15 +1219,17 @@ static void key_off(uint32_t k, track_t *t)
 {
     uint32_t n = kb_chn[k], i;
     kb_chn[k] = 0;
+    lead_off(t, k);
     in_solo = kb_sol[k];
     for (i = 0; i < n; i++) {
         uint32_t x = kb_chord[k][i];
         if (midi_local_held(t, x))
             continue;
+        in_root = (uint8_t)root_of(t, kb_note[k], i, n);
         input_off(t, x);
         (void)mo_note(t, x, 0, 1);                  /* ((2.2) on the channel its note-on went on) */
     }
-    in_solo = 0;
+    in_solo = in_root = 0;
 }
 
 #ifdef FM1_INPUT_LAT
@@ -1428,7 +1504,7 @@ static void seq_release(track_t *t)
 {
     uint32_t i, k = trk_index(t);
     for (i = 0; i < t->seq_n; i++)
-        trk_note_off(t, t->seq_notes[i]);
+        sch_off(t, t->seq_notes[i]);
     t->seq_n = 0;
     t->seq_hold = 0;
     t->slide_glide = 0;                             /* live MONO / LEG keys must not glide after it */
@@ -1442,7 +1518,7 @@ static __attribute__((noinline)) void seq_keep_only(track_t *t, uint32_t keep)
     uint32_t k = trk_index(t), i, n = 0, km = 0, tm = 0;
     for (i = 0; i < t->seq_n; i++) {
         if (!((keep >> i) & 1u)) {
-            trk_note_off(t, t->seq_notes[i]);
+            sch_off(t, t->seq_notes[i]);
             continue;
         }
         km |= ((seq_k[k] >> i) & 1u) << n;
@@ -1505,6 +1581,8 @@ static void seq_stop(void)
         trk[i].rat_left = 0;
         trk[i].nud = 0;                            /* (Skiff) no NUDGE pending */
     }
+    memset(lead_by, 0, sizeof lead_by);            /* ((Skipp) PATTERN LEAD: back where it was recorded) */
+    memset(lead_key, 0, sizeof lead_key);
     memset(fol_src, 0, sizeof fol_src);            /* ((2.1) no chords: the followers as written until theirs play) */
     if (mn.started) {                              /* ((2.2) CLOCK OUT: Stop, after the notes' ends) */
         mo_rt(0xFCu, mo.tick);
@@ -1596,12 +1674,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
      * early step fires before the GATE that keeps them); miss: it doesn't play, but its tied notes go on */
     uint32_t ties = s->time == ST_TIE ? 0u : step_ties(s), tn = 0, miss = 0;
     uint32_t held = (t->seq_hold || seq_k[k]) && t->seq_n;
-    /* QNT SEQ: the step's notes (not the lane hits) snap to the scale as they play; never on a drum kit, the slices
-     * or another engine that maps the keys itself. (1.3, from Felucca 1.5.6) SEQ+T: moved by TRN first, as the keys
-     * are. seq_notes keeps the notes that sound: their note-offs match */
-    const engine_t *e = ENGINES[eng_idx(t->eng_req)];
-    uint32_t qseq = (t->p[P_QUANT] == QN_SEQ || t->p[P_QUANT] == QN_SEQT) && !(e->keys && e->keys(t, 0) >= 0);
-    int32_t qtrn = qseq && t->p[P_QUANT] == QN_SEQT ? t->p[P_TRANS] : 0;
+    /* PATTERN FOLLOWS, LEAD: the step's notes (not the lane hits) move and go onto the scale as they play (pat_move); never
+     * on a kit. seq_notes keeps the notes that sound: their note-offs match */
+    int32_t qtrn = pat_move(t);
+    uint32_t qseq = qtrn != FINE_NO_Q, chf = sch_step(t, s) ? SCH_ON : 0u;
+    qtrn = qseq ? qtrn : 0;
     if (((ord_sil >> k) & 1u) && song.playing) {
         t->rat_left = 0;
         seq_release(t);
@@ -1680,7 +1757,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         m++;
     }
     if (m && !miss && !(skip & SEQ_REP))
-        fol_step(t, nn, m);                         /* ((2.1) its chord now, for the tracks following it) */
+        fol_step(t, nn, m, chf);                    /* ((2.1) its chord now, for the tracks following it) */
     const uint8_t *lanes = grid_lane_notes(t);
     uint32_t own = s->hit && song.playing ? ring_lanes(t) : 0u;   /* (Skipp) (ring_step's) */
     for (i = 0; i < NLANE; i++)
@@ -1728,13 +1805,13 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             if (!(((sk | on | xs) >> i) & 1u)) {
                 if (fine_live[k])
                     fine_cut(t, nn[i]);             /* ((Skipp) the same pitch still sounding there: ends first) */
-                trk_note_on(t, nn[i], vv[i]);
+                sch_on(t, nn[i], vv[i], !i ? chf : 0u);
             }
         for (i = 0; i < t->seq_n; i++) {            /* release what is not held over (nor plays again) */
             for (j = 0; j < m && (nn[j] != t->seq_notes[i] || ((xs >> j) & 1u)); j++)
                 ;
             if (j == m)
-                trk_note_off(t, t->seq_notes[i]);
+                sch_off(t, t->seq_notes[i]);
         }
         t->seq_n = 0;
         for (i = 0; i < m; i++)

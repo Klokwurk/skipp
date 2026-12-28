@@ -320,10 +320,10 @@ static uint32_t scale_leds(uint32_t *root)
     for (k = 0; k < 27u; k++) {
         if (e->keys && e->keys(t, k) >= 0)
             continue;
-        if (t->p[P_QUANT] == QN_WHITE || t->p[P_QUANT] == QN_SOLO) {
+        if (t->p[P_QUANT] == QN_WHITE || t->p[P_QUANT] == QN_SOLO || t->p[P_QUANT] == QN_CHORD) {
             if ((note = kb_map(t, k)) > 127u)
                 continue;                               /* (a black key: silent) */
-            pc = (int32_t)note - t->p[P_TRANS];         /* (WHITE walks the scale before TRN) */
+            pc = (int32_t)note - (t->p[P_QUANT] == QN_CHORD ? 0 : t->p[P_TRANS]);   /* (WHITE walks the scale before TRN) */
         } else {
             pc = 53 + (int32_t)k + t->p[P_TRANS];
         }
@@ -2210,7 +2210,11 @@ static void seq_entry(uint32_t pressed)
         }
         ch[0] = (uint8_t)note;                          /* (CHRD OFF, a kit, (2.1) a SOLO black key: the note */
         r = (int32_t)note;                              /* alone; MONO: the root) */
-        n = kb_solo(t, k) ? 1u : chord_make(t, note, ch, &r, &mask);
+        n = kb_alone(t, k) ? 1u : chord_make(t, note, ch, &r, &mask);
+        if (n > 1u && root_of(t, note, 0, n)) {         /* ((Skipp 0.9.5) STEPS ON: the step plays the chord) */
+            ch[0] = (uint8_t)note;
+            n = 1;
+        }
         if (t->p[P_VOICE] && !ENGINES[t->engine]->oneshot) {   /* (drums: hits stack as a chord) */
             st->note[0] = (uint8_t)clamp(r, 0, 127);      /* (the chord's root: (2.0.3) with the ARP on, ch is the chord) */
             st->n = 1;

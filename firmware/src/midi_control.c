@@ -101,8 +101,11 @@ static void midi_release(uint32_t ch, uint32_t note)
             m->id = 0;
         }
         for (i = 0; i < n; i++)
-            if (!midi_local_held(&trk[id - 1u], nn[i]))
+            if (!midi_local_held(&trk[id - 1u], nn[i])) {
+                in_root = (uint8_t)root_of(&trk[id - 1u], note, i, n);
                 input_off(&trk[id - 1u], nn[i]);  /* input_off also checks other MIDI owners */
+            }
+        in_root = 0;
     }
 }
 
@@ -120,8 +123,11 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
         nn[0] = (uint8_t)note;
     }
     for (i = 0; i < n; i++)
-        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i]))
+        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i])) {
+            in_root = (uint8_t)root_of(t, note, i, n);
             input_on(t, nn[i], vel);
+        }
+    in_root = 0;
     if (n > 1u || nn[0] != note) {
         mchord_t *m = &mchord[f];
         m->ch = (uint8_t)ch;

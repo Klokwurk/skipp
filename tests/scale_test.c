@@ -70,13 +70,15 @@ static void mapping_test(void)
     t->engine = t->eng_req = ENGI_DRUM;        /* C is the kick */
     for (k = 0; k < 27u; k++)
         assert(kb_map(t, k) == 29u + k);
-    t->engine = t->eng_req = 0;                /* SNAP (QNT 1, the old ON): every key, rounded down */
+    t->engine = t->eng_req = 0;                /* NEAREST: every key, a tie down */
     t->p[P_QUANT] = 1;
     t->p[P_SCALE] = 2;                         /* C minor */
     t->p[P_ROOT] = 0;
     t->p[P_TRANS] = 0;
     song.octave = 0;
     assert(kb_map(t, 11) == 63u && kb_map(t, 10) == 63u && kb_map(t, 7) == 60u && kb_map(t, 8) == 60u);
+    t->p[P_SCALE] = 5;                         /* C pentatonic, gaps of three: F4 -> E4, F#4 -> G4 */
+    assert(kb_map(t, 12) == 64u && kb_map(t, 13) == 67u);
     puts("scales: all 16 scales, 12 roots, octave/transpose ranges, bypass, drums and SNAP ok");
 }
 
@@ -165,7 +167,7 @@ static int stray(const track_t *t)
     return 0;
 }
 
-/* QNT SEQ (#37): the sequencer's notes snap to the scale as they play, the steps stay as written; a scale
+/* PATTERN FOLLOWS (#37's QNT SEQ): the sequencer's notes snap to the scale as they play, the steps stay as written; a scale
  * changed while notes ring ends exactly the notes that sounded (no stuck notes); drum kits never snap */
 static void seq_quant_test(void)
 {
@@ -207,7 +209,7 @@ static void seq_quant_test(void)
     seq_stop();
     assert(gated(t) == 0);
 
-    t->p[P_QUANT] = 3;                             /* SEQ */
+    t->p[P_PLAY] = PL_SCALE;                       /* PATTERN FOLLOWS */
     seq_start();
     events_block(CTL);
     assert(t->seq_n == 2 && t->seq_notes[0] == 60 && t->seq_notes[1] == 64 && gated_note(t, 60) &&
@@ -263,7 +265,7 @@ static void seq_quant_test(void)
     assert(t->seq_n == 3 && t->seq_notes[0] == 37 && t->seq_notes[1] == 39 && t->seq_notes[2] == DRUM_LANE_NOTE[0]);
     seq_stop();
     assert(gated(t) == 0);
-    puts("scales: QNT SEQ snaps the sequence as it plays (steps unchanged), no stuck notes over scale changes, kits never");
+    puts("scales: PATTERN FOLLOWS snaps the sequence as it plays (steps unchanged), no stuck notes over scale changes, kits never");
 }
 
 /* #191: the arp's notes from the keys follow TRN, ROOT, SCALE and QNT as they change (latched with HOLD or held),
@@ -429,7 +431,7 @@ static void arp_follow_test(void)
     puts("scales: the arp's latched / held keys follow TRN, ROOT, SCALE and QNT (#191); octave, MIDI IN, kits as before");
 }
 
-/* QNT SEQ+T (#218): TRN moves the sequence too, before it snaps; with OFF / SNAP / WHITE / SEQ the sequence plays as
+/* PATTERN FOLLOWS (#218's SEQ+T): TRN moves the sequence too, before it snaps; AS IS the sequence plays as
  * written whatever TRN says (saved projects sound the same). A TRN turned while notes ring leaves nothing held;
  * the steps never change; kits are never transposed; the keys play as SNAP */
 static void seq_trn_test(void)
@@ -458,7 +460,7 @@ static void seq_trn_test(void)
     t->p[P_TRANS] = 2;
     period = div_samples((uint32_t)t->p[P_SDIV]);
 
-    for (q = QN_OFF; q <= QN_SEQ; q++) {           /* the four older values: TRN leaves the sequence alone */
+    for (q = QN_OFF; q <= QN_CHORD; q++) {         /* PATTERN AS IS, whatever KEYS: TRN leaves the sequence alone */
         t->p[P_QUANT] = (int16_t)q;
         seq_start();
         events_block(CTL);
@@ -467,7 +469,8 @@ static void seq_trn_test(void)
         assert(gated(t) == 0);
     }
 
-    t->p[P_QUANT] = QN_SEQT;                       /* +2: D4 F#4 -> D4 F4 in C major */
+    t->p[P_QUANT] = QN_SNAP;
+    t->p[P_PLAY] = PL_SCALE;                       /* +2: D4 F#4 -> D4 F4 in C major */
     assert(kb_map(t, 7) == kb_map(t, 8) && kb_map(t, 7) == 62u);   /* the keys as SNAP: C4+2, C#4+2 -> D4 */
     seq_start();
     events_block(CTL);
@@ -501,7 +504,7 @@ static void seq_trn_test(void)
 
     host_preset(t, ENGI_DRUM, 0);                  /* a kit: GM drums, never transposed */
     t->engine = t->eng_req = ENGI_DRUM;
-    t->p[P_QUANT] = QN_SEQT;
+    t->p[P_PLAY] = PL_SCALE;
     t->p[P_TRANS] = 5;
     t->step[0] = (step_t){.note = {37}, .n = 1, .hit = 1u << 0, .time = ST_NOTE};
     seq_start();
@@ -511,7 +514,7 @@ static void seq_trn_test(void)
     assert(gated(t) == 0);
     t->p[P_TRANS] = 0;
     t->p[P_QUANT] = QN_OFF;
-    puts("scales: QNT SEQ+T moves the sequence by TRN then snaps (steps unchanged, nothing held); other QNT values ignore TRN");
+    puts("scales: PATTERN FOLLOWS moves the sequence by TRN then snaps (steps unchanged, nothing held); AS IS ignores TRN");
 }
 
 /* (2.1, #74) QNT SOLO: the white keys as WHITE; the black keys walk the same scale, five an octave, C#4 the root

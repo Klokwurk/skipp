@@ -355,6 +355,120 @@ static int solo(void)
     return bad;
 }
 
+/* (Skipp 0.9.5, Jason's) KEYS CHORD: the white keys walk one chord (CHORD's shape, OFF the triad, on DEGREE), the black are
+ * silent, no chord is built on them. STEPS: a step of one note plays its chord as CHORD and VOICING are then, one of more
+ * notes as written; a chord played by a key is recorded as that key's note. PATTERN LEAD: a key held moves the pattern */
+static int steps_notes(const track_t *t, const uint8_t *want, uint32_t n)
+{
+    uint32_t i, ok = ngated(t) == n;
+    for (i = 0; i < n; i++)
+        ok &= (uint32_t)gate_note(t, want[i]);
+    return (int)ok;
+}
+static int skipp(void)
+{
+    static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
+    static const uint8_t AM[16] = {57 - 12 + 7, 57, 60, 64, 69, 72, 76, 81, 84, 88, 93, 96, 100, 105, 108, 112};
+    int bad = 0, ok;
+    track_t *t = &trk[0];
+    uint32_t i, per;
+    reset();
+    t->p[P_QUANT] = QN_CHORD;
+    t->p[P_CDEG] = 6;                                              /* the sixth of C major: A minor */
+    for (i = 0, ok = 1; i < 16u; i++)
+        ok &= i < 1u || kb_map(t, WK[i]) == AM[i];
+    ok &= kb_map(t, WK[0]) == 52u && kb_map(t, K_C4 + 1u) == KB_SILENT;
+    bad += check("KEYS CHORD, DEGREE 6 of C major: the white keys play A C E up from C4 (A4), the black are silent", ok);
+    t->p[P_CHRD] = CH_DIA7;
+    key_down(K_D4);
+    bad += check("  CHORD DIA7: A C E G; a key plays its one note", ngated(t) == 1u && gate_note(t, 72) && kb_map(t, 12) == 79u);
+    key_up(K_D4);
+
+    reset();                                                       /* STEPS */
+    t->p[P_CHRD] = CH_DIA3;
+    t->p[P_CSTEP] = 1;
+    t->p[P_SLEN] = 3;
+    t->p[P_SGATE] = 64;
+    t->step[0] = (step_t){.note = {62}, .n = 1, .time = ST_NOTE};
+    t->step[1] = (step_t){.note = {60, 67}, .n = 2, .time = ST_NOTE};
+    t->step[2] = (step_t){.note = {62}, .n = 1, .time = ST_NOTE};
+    t->seq_active = 1;
+    per = div_samples((uint32_t)t->p[P_SDIV]);
+    seq_start();
+    events_block(CTL);
+    ok = steps_notes(t, (const uint8_t[]){62, 65, 69}, 3);
+    events_block(per);
+    bad += check("STEPS ON: a step of D plays D F A; a step of two notes as written, D F A ended", ok &&
+                 steps_notes(t, (const uint8_t[]){60, 67}, 2));
+    t->p[P_VOIC] = VC_INV1;
+    events_block(per);
+    ok = steps_notes(t, (const uint8_t[]){65, 69, 74}, 3);
+    t->p[P_CHRD] = CH_DIA7;                                        /* changed while it sounds: it ends as it started */
+    t->p[P_CSTEP] = 0;
+    seq_stop();
+    events_block(CTL);
+    bad += check("  VOICING INV1 now: F A D; changed or off while it sounds, nothing left hanging", ok && !ngated(t));
+    t->p[P_CSTEP] = 1; t->p[P_CHRD] = CH_DIA3; t->p[P_SGATE] = 127;
+    t->step[1] = (step_t){.time = ST_TIE};
+    t->step[0].flags = SF_SLIDE;
+    seq_start();
+    for (i = 0; i < 4000u; i++) {                                  /* everything turned as it plays, held and slid */
+        t->p[P_VOIC] = (int16_t)(i * 7u % 5u);
+        t->p[P_CHRD] = (int16_t)(i * 3u % 10u);
+        t->p[P_CSTEP] = i % 11u != 0u;
+        events_block(CTL * 4u);
+    }
+    seq_stop();
+    events_block(CTL);
+    bad += check("  CHORD, VOICING and STEPS turned all the while over slides and ties: nothing left sounding", !ngated(t));
+
+    reset();                                                       /* recording */
+    t->p[P_CHRD] = CH_DIA3; t->p[P_VOIC] = VC_INV2; t->p[P_CSTEP] = 1;
+    memset(t->step, 0, sizeof t->step);
+    song.playing = song.rec = 1;
+    key_down(K_D4);
+    ok = ngated(t) == 3u && t->step[t->seq_idx].n == 1u && t->step[t->seq_idx].note[0] == 62u;
+    key_up(K_D4);
+    ok &= !ngated(t) && !t->rh_n;
+    midi(0x90, 64, 100);
+    ok &= ngated(t) == 3u;
+    midi(0x80, 64, 0);
+    bad += check("  recorded from a key: the step has the key's note alone, the chord sounds; MIDI IN too", ok && !ngated(t) && !t->rh_n);
+    song.playing = song.rec = 0;
+
+    reset();                                                       /* LEAD */
+    t->p[P_PLAY] = PL_LEAD;
+    t->p[P_CHRD] = CH_DIA3; t->p[P_CSTEP] = 1;
+    t->p[P_SLEN] = 1;
+    key_down(K_D4);
+    ok = ngated(t) == 3u;                                          /* stopped: the keys play */
+    key_up(K_D4);
+    t->step[0] = (step_t){.note = {60}, .n = 1, .time = ST_NOTE};
+    t->seq_active = 1;
+    seq_start();
+    events_block(CTL);
+    ok &= steps_notes(t, (const uint8_t[]){60, 64, 67}, 3);
+    fm1_in.notes = 1u << 14;                                       /* G4 held */
+    events_block(per);
+    ok &= steps_notes(t, (const uint8_t[]){67, 71, 74}, 3);
+    fm1_in.notes = 0;
+    events_block(per);
+    bad += check("PATTERN LEAD, playing: G held, C E G plays G B D (the key itself silent); let go: C E G again", ok &&
+                 steps_notes(t, (const uint8_t[]){60, 64, 67}, 3));
+    memset(t->step, 0, sizeof t->step);
+    events_block(per);
+    fm1_in.notes = 1u << 14;
+    events_block(CTL);
+    ok = ngated(t) == 3u;                                          /* nothing recorded: the key plays */
+    fm1_in.notes = 0;
+    events_block(CTL);
+    seq_stop();
+    events_block(CTL);
+    bad += check("  with nothing recorded the keys play; STOP lets go of it", ok && !ngated(t) && !lead_by[0]);
+    reset();
+    return bad;
+}
+
 /* (2.5, the user's 7B) STRUM and DIR through events_block, as the keys and the sequencer play: D4's DIA7 (D F A C)
  * with STRUM 40 ms DOWN starts low to high, a note every 13.3 ms (to a block of 0.7 ms); UP high to low; ALT down, up,
  * down; a key let go before its notes' time: they never start; STRUM 0, one note, MONO: at once, as before; a step's

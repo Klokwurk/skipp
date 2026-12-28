@@ -16,7 +16,7 @@
  *   STOP     clears the chords: a follower as played
  *   KITS     a DRUM follower plays its lanes as they are; a muted leader still leads; FOLLOW on itself: as played
  *   STORE    the three settings by stored id (143..145), a record of before without them: OFF; a sound load keeps them
- *   PAGE     SCL a third time: FOLLOW; KNOB 1 never the track itself; the graph drawn anew as the chord changes
+ *   PAGE     SCL a fourth time: FOLLOW; KNOB 1 never the track itself; the graph drawn anew as the chord changes
  * Built and run by tests/run_tests.sh. */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -400,9 +400,10 @@ static int page(void)
     press(B_SCL); frames(400);
     press(B_SCL); frames(400);
     press(B_SCL); frames(400);
+    press(B_SCL); frames(400);
     ok = str_eq(cur_page()->title, "FOLLOW") && cur_page()->graph == GR_FOLLOW && cur_page()->fam == FAM_SCL &&
          cur_page()->id[0] == P_FOLLOW && cur_page()->id[1] == P_FMODE && cur_page()->id[2] == P_FNOTE;
-    bad += check("PAGE: SCL a third time: FOLLOW (FOLLOW, MODE, NOTE)", ok);
+    bad += check("PAGE: SCL a fourth time: FOLLOW (FOLLOW, MODE, NOTE)", ok);
     memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
     bad += check("  OFF: the page draws", ui.graph_sig != 0u);
     turn(EN_K1, 1); frame();
@@ -415,7 +416,7 @@ static int page(void)
     bad += check("  KNOB 2: MODE SCALE, KNOB 3: NOTE HIGH", TSEL->p[P_FMODE] == FM_SCALE && TSEL->p[P_FNOTE] == FN_HIGH);
     memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
     sig = ui.graph_sig;
-    fol_step(&trk[1], (const uint8_t[]){57, 60, 65}, 3u);
+    fol_step(&trk[1], (const uint8_t[]){57, 60, 65}, 3u, 0);
     frame();
     bad += check("  T2 plays a chord: the graph draws it anew", ui.graph_sig != sig);
     press(B_SCL); frames(400);

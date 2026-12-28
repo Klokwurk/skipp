@@ -114,6 +114,16 @@ static int16_t motion_base_value(const track_t *t, uint32_t id)
     uint32_t k = trk_index(t);
     return (motion_active[k][id / 32u] >> (id % 32u)) & 1u ? motion_base[k][id] : t->p[id];
 }
+static __attribute__((unused)) void motion_base_set(track_t *t, uint32_t id, int32_t v)   /* .. set (main loop) */
+{
+    uint32_t k = trk_index(t);
+    fm1_irq_off();
+    if ((motion_active[k][id / 32u] >> (id % 32u)) & 1u)
+        motion_base[k][id] = (int16_t)v;
+    else
+        t->p[id] = (int16_t)v;
+    fm1_irq_on();
+}
 static void motion_restore(track_t *t)
 {
     uint32_t k = trk_index(t), id, f = motion_guard();

@@ -535,10 +535,10 @@ static void graph_roll(const track_t *t, uint16_t c)
         }
     }
     {   /* ((Skiff U4, L5) its scale, the footer's before ("C MIN"): under the roll at its right */
-        char sc[12];
+        char sc[16];
         str_cpy(sc, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);
         str_cpy(sc + str_len(sc), " ", 4);
-        str_cpy(sc + str_len(sc), N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)NELEM(N_SCALE) - 1)], 8);
+        str_cpy(sc + str_len(sc), N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)NELEM(N_SCALE) - 1)], 9);
         cv_text_r(PR_X0 + 16 * PR_CW, ybot + 2, &AF_S, sc, T_DIM, T_SURF);
     }
     {   /* (Skipp) what a detent of START and LENGTH moves now, under the roll at its left (SHIFT + KNOB 2 / 3: move_turn) */
@@ -601,23 +601,56 @@ static void graph_grid(const track_t *t, uint16_t c)
     if (song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank)
         cv_rect(40 + (int32_t)(t->seq_idx % 16u) * 12, y0 - 1, 10, 3, T_TEXT);
 }
-/* SCL: the 12 keys as rounded bars (black keys high, white keys low): in the scale THEME, the root the
- * accent, out of the scale RAISE */
+static void panel_note(const char *a, const char *b, const char *c);
+/* SCALE (Skipp 0.9.5): the keys C4 .. C5 as they are on the FM-1, each with the note it plays now (KEYS, TRANSP): the root's
+ * ACCENT, the scale's THEME, one off the scale (KEYS ALL) or silent RAISE. Over them "C MINOR" (KEYS CHORD: the chord)
+ * and whose key it is */
 static void graph_scale(const track_t *t, uint16_t c)
 {
-    static const uint8_t BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
-    uint32_t i, mask = scale_mask(t);
-    for (i = 0; i < 12u; i++) {
-        uint32_t deg = (i + 12u - (uint32_t)t->p[P_ROOT]) % 12u;
-        int32_t x = 13 + (int32_t)i * 18;
-        uint16_t col = (mask >> deg) & 1u ? (deg == 0u ? T_ACCENT : c) : T_RAISE;
-        cv_rrect(x + 3, BLACK[i] ? 6 : 38, 10, 52, 3, col, T_SURF);
+    static const uint8_t WH[8] = {7, 9, 11, 12, 14, 16, 18, 19}, BL[6] = {8, 10, 0, 13, 15, 17};
+    uint32_t i, mask = scale_mask(t), root = (uint32_t)t->p[P_ROOT] % 12u;
+    char b[16];
+    if (chord_kit(t)) {
+        panel_note("NO SCALE ON KITS", 0, 0);
+        return;
+    }
+    if (t->p[P_QUANT] == QN_CHORD) {
+        int32_t r;
+        mask = chord_lock(t, &r);
+        root = (uint32_t)(r + 120) % 12u;
+        chord_name(b, root, mask);
+    } else {
+        str_cpy(b, N_NOTE[root], 4);
+        str_cpy(b + str_len(b), " ", 2);
+        str_cpy(b + str_len(b), N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)NELEM(N_SCALE) - 1)], 9);
+    }
+    cv_text_on(12, 6, &AF_M, b, T_TEXT, T_SURF);
+    GFX_HOOK_ALIGN(0, 0, 0, 6 + AF_M.asc, AL_B, "scale caption on the name's baseline");
+    cv_text_r(228, 6 + AF_M.asc - AF_S.asc, &AF_S, t->p[P_SHARE] == KS_OWN ? "THIS TRACK" : "ALL TRACKS", T_MID, T_SURF);
+    for (i = 0; i < 14u; i++) {                         /* the white keys, then the black over them */
+        uint32_t w = i < 8u, p = w ? i : i - 8u, k = w ? WH[p] : BL[p], n, in;
+        int32_t x = 10 + (int32_t)p * 28, h = w ? 80 : 44;
+        uint16_t col;
+        if (!k)
+            continue;
+        n = kb_pitch(t, k, 0);
+        in = n < 128u && ((mask >> ((n + 120u - root) % 12u)) & 1u);
+        col = !in ? T_RAISE : n % 12u == root ? T_ACCENT : c;
+        if (w) {
+            cv_rrect(x, 80, 25, 34, 3, col, T_SURF);
+            cv_rect(x, 34, 25, 50, col);
+        } else {
+            x += 17;
+            cv_rect(x - 2, 34, 23, h + 2, T_SURF);
+            cv_rrect(x, 34, 19, h, 3, col, T_SURF);
+        }
+        if (n < 128u)
+            cv_text_in(x, 34 + h - 16, w ? 25 : 19, &AF_S, N_NOTE[n % 12u], in ? T_INK : T_MID, col);
     }
 }
 /* CHORD (SCL 2): the chord's name ("Cm7": the last one the track played; before any, the one on its ROOT from
  * C4) over the keys from the C below its lowest note (two octaves, three for a wide one): its notes THEME, its
  * root's ACCENT, the others RAISE. OFF or a kit: what to do instead */
-static void panel_note(const char *a, const char *b, const char *c);
 static void panel_alert(uint32_t id, const char *a);
 /* (2.5, the user's 7B) CHORD with STRUM on (a POLY track): the chord's name, then its notes in time: a row a note (low at
  * the bottom, named), its bar from when the strum plays it (0 .. 120 ms across), the root's ACCENT; the stroke a line
@@ -663,7 +696,7 @@ static void graph_chord(const track_t *t, uint16_t c)
     uint16_t mask;
     char b[12];
     const char *cap = "LAST";
-    if (!t->p[P_CHRD]) {
+    if (!t->p[P_CHRD] && t->p[P_QUANT] != QN_CHORD) {
         panel_note("CHORD KEYS OFF", "[K1] DIA3: IN-KEY CHORDS", 0);   /* (the title says what they are) */
         return;
     }
@@ -671,7 +704,13 @@ static void graph_chord(const track_t *t, uint16_t c)
         panel_note("NO CHORDS ON KITS", 0, 0);
         return;
     }
-    if (chord_last[k].n) {
+    if (t->p[P_QUANT] == QN_CHORD) {                    /* ((Skipp 0.9.5) KEYS CHORD: the one the keys walk, in a row) */
+        mask = (uint16_t)chord_lock(t, &r);
+        for (n = i = 0; i < 12u && n < CHORD_MAX; i++)
+            if ((mask >> i) & 1u)
+                nn[n++] = (uint8_t)((uint32_t)r + i);
+        cap = "THE KEYS PLAY";
+    } else if (chord_last[k].n) {
         r = chord_last[k].root;
         mask = chord_last[k].mask;
         n = chord_last[k].n;
@@ -681,12 +720,8 @@ static void graph_chord(const track_t *t, uint16_t c)
         n = chord_make(t, (uint32_t)(60 + t->p[P_ROOT]), nn, &r, &mask);
         cap = "ON ROOT";
     }
-    if (trk_vmode(t) != V_POLY && !t->p[P_AMODE])
+    if (trk_vmode(t) != V_POLY && !t->p[P_AMODE] && t->p[P_QUANT] != QN_CHORD)
         cap = "ROOT ONLY";                              /* MONO / LEGATO / UNISON ((2.0.3) the ARP takes it whole) */
-    else if (t->p[P_STRUM] && trk_vmode(t) == V_POLY) {   /* ((2.5) STRUM on: the notes in time) */
-        graph_strum(t, c, nn, n, r, mask);
-        return;
-    }
     chord_name(b, (uint32_t)r, mask);
     cv_text_on(14, 8, &AF_M, b, T_TEXT, T_SURF);
     GFX_HOOK_ALIGN(0, 0, 0, 8 + AF_M.asc, AL_B, "chord caption on the name's baseline");
@@ -703,6 +738,18 @@ static void graph_chord(const track_t *t, uint16_t c)
         cv_rrect(x, BLACK[note % 12u] ? 36 : 62, (int32_t)w - 2, 48, w > 6u ? 3 : 2,
                  !on ? T_RAISE : note % 12u == (uint32_t)r % 12u ? T_ACCENT : c, T_SURF);
     }
+}
+/* SCALE 2: SCALE's keys; STRUM on (a POLY track with CHORD on): the chord on its ROOT, its notes in time */
+static void graph_scale2(const track_t *t, uint16_t c)
+{
+    uint8_t nn[CHORD_MAX];
+    int32_t r;
+    uint16_t mask;
+    uint32_t n = !t->p[P_STRUM] || trk_vmode(t) != V_POLY ? 1u : chord_make(t, (uint32_t)(60 + t->p[P_ROOT]), nn, &r, &mask);
+    if (n > 1u)
+        graph_strum(t, c, nn, n, r, mask);
+    else
+        graph_scale(t, c);
 }
 /* (2.1) FOLLOW (SCL 3): the chord of the track it follows, as CHORD draws one: its name over the keys from the C below
  * its lowest note, its notes in that track's colour, the note this track goes by (NOTE) ACCENT; on the name's baseline
@@ -1477,7 +1524,7 @@ static void page_title(char *ti)
     if (pg->graph == GR_ROLL && !drum_track(t)) {  /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);
         str_cpy(ti + str_len(ti), " ", 4);
-        str_cpy(ti + str_len(ti), N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)(sizeof N_SCALE / sizeof N_SCALE[0]) - 1)], 8);
+        str_cpy(ti + str_len(ti), N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)(sizeof N_SCALE / sizeof N_SCALE[0]) - 1)], 9);
     }
 }
 /* (Skiff U4, L5) where the page is in its family, for the footer: "2/3" ("": a family of one; a sheet (
@@ -2473,6 +2520,9 @@ static void draw_graph(void)
             break;
         case GR_SCALE:
             graph_scale(t, c);
+            break;
+        case GR_SCALE2:
+            graph_scale2(t, c);
             break;
         case GR_CHORD:
             cv_oy = pad;

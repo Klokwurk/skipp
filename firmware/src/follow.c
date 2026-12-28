@@ -62,11 +62,18 @@ static void fol_add(uint32_t k, uint32_t note, int fresh)
 }
 
 /* a step of track t starts its n notes (as they sound; not the lane hits): its chord now */
-static __attribute__((noinline)) void fol_step(const track_t *t, const uint8_t *nn, uint32_t n)
+static __attribute__((noinline)) void fol_step(const track_t *t, const uint8_t *nn, uint32_t n, uint32_t ch)
 {
+    uint8_t c[CHORD_MAX];
     uint32_t i;
+    int32_t r;
+    uint16_t mask;
     if (chord_kit(t))
         return;
+    if (ch) {                                       /* ((Skipp 0.9.5) STEPS: the chord it plays) */
+        n = chord_make(t, nn[0], c, &r, &mask);
+        nn = c;
+    }
     for (i = 0; i < n; i++)
         fol_add(trk_index(t), nn[i], !i);
 }
@@ -181,6 +188,7 @@ static __attribute__((noinline)) void fol_drop(const track_t *t)
 {
     memset(fol_map[trk_index(t)], 0, sizeof fol_map[0]);
     memset(&fol_src[trk_index(t)], 0, sizeof fol_src[0]);
+    memset(sch[trk_index(t)], 0, sizeof sch[0]);   /* ((Skipp) the steps' chords ended with the rest) */
 }
 
 /* the order the tracks tick in, 4 bits each from bit 0: the ones another track follows first (on one step their

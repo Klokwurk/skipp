@@ -5718,30 +5718,32 @@ static int test_scale_leds(void)
     return bad;
 }
 
-/* #37: QNT SEQ on the SCL page: the keys as SNAP, the sequence snapped as it plays, saved with the project */
-static int test_seq_quant(void)
+/* (Skipp 0.9.5) the SCALE page: KEYS and PATTERN; one ROOT and SCALE for all tracks, OWN out of it; a project of before */
+static int test_scale_page(void)
 {
     int bad = 0, ok;
     track_t *t = &trk[0];
+    uint32_t i;
     char val[16];
     const char *unit = 0;
     ui_power_on();
     sel_set(0);
     open_family(FAM_SCL);
     frame();
-    ok = cur_page()->id[2] == P_QUANT && t->p[P_QUANT] == 0;
+    ok = cur_page()->id[2] == P_QUANT && cur_page()->id[3] == P_PLAY && t->p[P_QUANT] == 0 && t->p[P_PLAY] == PL_ASIS;
+    turn(EN_K3, 2);
+    ok &= t->p[P_QUANT] == QN_WHITE;
+    turn(EN_K3, 1);
+    ok &= t->p[P_QUANT] == QN_SOLO;                    /* (3 and 4 stepped over) */
     turn(EN_K3, 10);
     param_format(&TP[P_QUANT], t->p[P_QUANT], val, &unit);
-    ok &= t->p[P_QUANT] == QN_SOLO && str_eq(val, "SOLO");   /* ((2.1, #74) SOLO appended) */
-    t->p[P_QUANT] = 4;
-    param_format(&TP[P_QUANT], t->p[P_QUANT], val, &unit);
-    ok &= str_eq(val, "SEQ+T");                         /* ((1.3) SEQ+T appended) */
-    t->p[P_QUANT] = 3;
-    param_format(&TP[P_QUANT], t->p[P_QUANT], val, &unit);
-    bad += check("SCL KNOB 3 QNT: OFF SNAP WHITE SEQ SEQ+T SOLO, SOLO last (default OFF)", ok && str_eq(val, "SEQ"));
-    t->p[P_SCALE] = 1;
-    t->p[P_ROOT] = 0;
-    ok = kb_map(t, 8) == 60u && kb_map(t, 7) == 60u;   /* C#4 key -> C4, as SNAP */
+    ok &= t->p[P_QUANT] == QN_CHORD && str_eq(val, "CHORD");
+    turn(EN_K3, -2);
+    bad += check("SCALE: KEYS (KNOB 3) ALL NEAREST WHITE SOLO CHORD, PATTERN (KNOB 4)", ok && t->p[P_QUANT] == QN_WHITE);
+    t->p[P_QUANT] = QN_SNAP;
+    turn(EN_K2, 1);
+    ok = kb_map(t, 8) == 60u && kb_map(t, 7) == 60u;   /* C#4 key -> C4 */
+    turn(EN_K4, 1);
     t->step[0] = (step_t){.note = {61, 66}, .n = 2, .time = ST_NOTE};
     t->seq_active = 1;
     seq_start();
@@ -5750,17 +5752,42 @@ static int test_seq_quant(void)
           t->step[0].note[1] == 66u;
     transport_req = 2;
     events_block(CTL);
-    bad += check("QNT SEQ: the keys snap as SNAP; C#4 F#4 of a step play C4 F4 in C major, the step keeps C#4 F#4", ok);
-    t->p[P_QUANT] = QN_SOLO;
+    bad += check("  PATTERN FOLLOWS: C#4 F#4 of a step play C4 F4 in C major, the step keeps C#4 F#4", ok);
+
+    for (i = 0, ok = 1; i < NTRK; i++)
+        ok &= chord_kit(&trk[i]) ? !trk[i].p[P_SCALE] : trk[i].p[P_SCALE] == 1;
+    turn(EN_K1, 7);                                    /* G */
+    for (i = 0; i < NTRK; i++)
+        ok &= chord_kit(&trk[i]) || trk[i].p[P_ROOT] == 7;
+    bad += check("  ROOT and SCALE turned on T1: every track's, but a kit's", ok);
+    trk[1].p[P_SHARE] = KS_OWN;
+    host_preset(&trk[1], 0, 0);
+    trk[1].eng_req = trk[1].engine = 0;
+    frame();
+    turn(EN_K1, 2);                                    /* A */
+    ok = trk[1].p[P_ROOT] == 7;
+    trk[1].p[P_ROOT] = 3;
+    frame();
+    ok &= t->p[P_ROOT] == 9 && trk[1].p[P_ROOT] == 3;
     project_save(1);
-    t->p[P_QUANT] = 0;
+    trk[1].p[P_SHARE] = KS_ALL;
+    frame();
+    bad += check("  TRACKS OWN keeps its key and changes no other's; ALL again takes the shared one", ok && trk[1].p[P_ROOT] == 9);
     project_load(1);
-    bad += check("(2.1, #74) QNT SOLO saved and loaded with the project", trk[0].p[P_QUANT] == QN_SOLO);
-    trk[0].p[P_QUANT] = 3;
+    frame();
+    ok = trk[1].p[P_ROOT] == 3 && trk[1].p[P_SHARE] == KS_OWN && trk[0].p[P_ROOT] == 9;
+    trk[1].p[P_SHARE] = KS_ALL;                        /* a project of before: no TRACKS, each its key, SEQ and SEQ+T */
+    trk[1].p[P_ROOT] = 3;
+    trk[0].p[P_QUANT] = 3; trk[0].p[P_TRANS] = 5; trk[0].p[P_PLAY] = 0;
+    trk[1].p[P_QUANT] = 4; trk[1].p[P_TRANS] = -2;
     project_save(1);
-    trk[0].p[P_QUANT] = 0;
     project_load(1);
-    bad += check("QNT SEQ saved and loaded with the project", trk[0].p[P_QUANT] == 3);
+    frames(50);
+    bad += check("  kept with the project; one of before with two keys: the second track's OWN",
+                 ok && trk[0].p[P_ROOT] == 9 && trk[1].p[P_ROOT] == 3 && trk[1].p[P_SHARE] == KS_OWN);
+    bad += check("  its QUANTIZE SEQ, SEQ+T: NEAREST with PATTERN FOLLOWS, SEQ's pattern not transposed",
+                 trk[0].p[P_QUANT] == QN_SNAP && trk[0].p[P_PLAY] == PL_SCALE && !trk[0].p[P_TRANS] &&
+                 trk[1].p[P_QUANT] == QN_SNAP && trk[1].p[P_PLAY] == PL_SCALE && trk[1].p[P_TRANS] == -2);
     return bad;
 }
 
@@ -5781,7 +5808,8 @@ static int lk_same(uint32_t l)                      /* nothing changed but the l
     for (i = 0; i < NTRK; i++)
         for (j = 0; j < P_COUNT; j++) {
             int own = (l == LAYER_GLO && j == P_LEVEL) ||
-                      (l == LAYER_SCL && i == 0u && (j == P_ROOT || j == P_SCALE || j == P_CHRD || j == P_VOIC)) ||
+                      (l == LAYER_SCL && (j == P_ROOT || j == P_SCALE)) ||   /* ((Skipp 0.9.5) every track's: key_share) */
+                      (l == LAYER_SCL && i == 0u && (j == P_CHRD || j == P_VOIC)) ||
                       (l == LAYER_EDIT && i == 0u && (j < P_AMODE || j > P_AORDER));   /* (a load keeps the ARP) */
             if (lk_p[i][j] != trk[i].p[j] && !own)
                 return 0;
@@ -10973,7 +11001,7 @@ int main(void)
     bad += test_play_leds();
     bad += test_cursor_step_leds();
     bad += test_midi_leds();
-    bad += test_seq_quant();
+    bad += test_scale_page();
     bad += test_idle_glow();
     bad += test_breath();
     bad += test_btn_can();

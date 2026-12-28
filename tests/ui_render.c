@@ -815,7 +815,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_CHORD_STRUM, S_CHORD_STRUM_ALT,                                                      /* (2.5, 7B) */
        S_MENU_SYNC, S_MENU_SYNC_R, S_MENU_PPQN, S_MENU_SYNCINV,                               /* MENU > AUDIO > SYNC OUT */
        S_SHIFT_SONG, S_HINT_FREE,                                                             /* (2.5) */
-       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_EUCLID, S_EUCLID_LONG, S_DRUM_OWN, S_SAMPLE_ENV, S_SAMPLE_ENV_PART, S_CHORD_KEY, S_CHORD_MAP, S_NOTE_FINE, S_MOD_DIR, S_PATTERN_PING2, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_COUNT };
+       S_NOTES_PART, S_NOTES_EARLY, S_VAR_MUTED, S_VAR_WRITE, S_SAMPLE_PART, S_EUCLID, S_EUCLID_LONG, S_DRUM_OWN, S_SAMPLE_ENV, S_SAMPLE_ENV_PART, S_CHORD_KEY, S_CHORD_MAP, S_NOTE_FINE, S_MOD_DIR, S_PATTERN_PING2, S_VARIATIONS, S_VARIATION_ON, S_PLAY_CHORD, S_PLAY_LANES, S_PLAY_PAGE, S_PLAY_WIDE, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU, S_SCL_LOCK, S_SCL_NEAR, S_SCL_2, S_CHORD_LOCK, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "project", "lanes", "step", "pattern", "chance", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "mod_env", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -849,7 +849,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "song_sound", "song_sounds", "song_chains", "song_chain_copy", "drum_kit_usr", "lanes_usr",
     "follow", "follow_scale", "follow_fit", "follow_off", "follow_wait", "free_take", "free_take_turned", "dly_mono", "dly_ping", "fx_sends", "pattern_64", "project_new",
     "project_clear", "confirm_clear_song", "confirm_clear_trks", "insert_filter", "insert_filter_hp", "chord_strum",
-    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "euclid", "euclid_long", "drum_own", "sample_env", "sample_env_part", "chord_key", "chord_map", "note_fine", "mod_dir", "pattern_ping2", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu"};
+    "chord_strum_alt", "menu_sync", "menu_sync_r", "menu_ppqn", "menu_syncinv", "shift_song", "hint_free_take", "notes_part", "notes_early", "var_muted", "var_write", "sample_part", "euclid", "euclid_long", "drum_own", "sample_env", "sample_env_part", "chord_key", "chord_map", "note_fine", "mod_dir", "pattern_ping2", "variations", "variation_on", "play_chord", "play_lanes", "play_page", "play_wide", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "scl_lock", "scl_near", "scl_2", "chord_lock"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1003,7 +1003,7 @@ static void setup(int s)
     memset(&play, 0, sizeof play);
     fm1_in.buttons = 0;                             /* (no button held: momentary holds LFO) */
     memset(&scd, 0, sizeof scd);                    /* ((2.5) the scope's levels and notes: none, whatever came before) */
-    if (s >= S_MOCK_HOME) {
+    if (s >= S_MOCK_HOME && s <= S_MOCK_MENU) {
         mock_state(s);
         return;
     }
@@ -1141,6 +1141,12 @@ static void setup(int s)
     case S_SLICER: TSEL->p[P_SLCR] = 1; go_title("SLICER"); break;
     case S_DLY: go_page(GR_DELAY); break;   /* ((U3, N4) GLO's, was FX > DLY) */
     case S_SCL: TSEL->p[P_SCALE] = 2; go_title("SCALE"); break;
+    case S_SCL_LOCK: case S_SCL_NEAR: case S_SCL_2: case S_CHORD_LOCK:   /* (Skipp 0.9.5) KEYS CHORD: Am; NEAREST, FOLLOWS; SCALE 2, OWN */
+        TSEL->p[P_VOICE] = V_POLY; TSEL->p[P_SCALE] = s == S_SCL_NEAR ? 2 : 1; TSEL->p[P_CDEG] = 6;
+        TSEL->p[P_QUANT] = s == S_SCL_NEAR ? QN_SNAP : s == S_SCL_2 ? QN_WHITE : QN_CHORD;
+        TSEL->p[P_PLAY] = s == S_SCL_LOCK ? PL_LEAD : PL_SCALE; TSEL->p[P_SHARE] = s == S_SCL_2;
+        go_title(s == S_SCL_2 ? "SCALE 2" : s == S_CHORD_LOCK ? "CHORD" : "SCALE");
+        break;
     case S_CHORD:                                    /* A minor DIA7, the last chord on B: Bm7b5 */
     case S_CHORD_WIDE:                               /* A harmonic minor DIA7 +OCT on G#: G#dim7 over three octaves */
     case S_CHORD_STRUM: case S_CHORD_STRUM_ALT: {    /* ((2.5, the user's 7B) S_CHORD's with STRUM 40 ms: DOWN, ALT */
@@ -1153,7 +1159,7 @@ static void setup(int s)
             TSEL->p[P_SDIR] = s == S_CHORD_STRUM_ALT ? 2 : 0;
         }
         chord_build(TSEL, wide ? 68u : 71u, out);
-        go_title("CHORD"); ui.hot_col = s == S_CHORD_STRUM_ALT ? 3 : s == S_CHORD_STRUM ? 2 : 0; ui.hot_t = 30;
+        go_title(TSEL->p[P_STRUM] ? "SCALE 2" : "CHORD"); ui.hot_col = s == S_CHORD_STRUM_ALT ? 3 : s == S_CHORD_STRUM ? 2 : 0; ui.hot_t = 30;
         break;
     }
     case S_CHORD_OFF: go_title("CHORD"); break;
@@ -1541,7 +1547,7 @@ static void setup(int s)
         TSEL->p[P_FNOTE] = s == S_FOLLOW_SCALE ? FN_LOW : FN_ROOT;
         TSEL->p[P_SCALE] = 1;
         if (s != S_FOLLOW_WAIT) {
-            fol_step(&trk[1], (const uint8_t[]){57, 60, 65}, 3u);
+            fol_step(&trk[1], (const uint8_t[]){57, 60, 65}, 3u, 0);
         }
         go_title("FOLLOW");
         ui.hot_col = s == S_FOLLOW_SCALE ? 1 : s == S_FOLLOW_FIT ? 1 : 0; ui.hot_t = 30;
