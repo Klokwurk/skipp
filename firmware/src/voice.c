@@ -600,6 +600,13 @@ static void trk_sound_on(track_t *t, uint32_t note, uint32_t vel)
     }
 }
 
+static void voice_off(track_t *t, voice_t *v)          /* its key let go: the release, unless it plays its length */
+{
+    v->gate = 0;
+    if (!smp_rings(t, v))
+        v->stage = 3;
+}
+
 static void trk_note_off(track_t *t, uint32_t note)
 {
     uint32_t i, k = 0, mode = trk_vmode(t);
@@ -622,19 +629,24 @@ static void trk_note_off(track_t *t, uint32_t note)
                 mono_play(t, next, t->v[0].vel, 0, t->p[P_GLIDE] != 0);
             } else {
                 for (i = 0; i < nv; i++)
-                    if (t->v[i].gate) {
-                        t->v[i].gate = 0;
-                        t->v[i].stage = 3;
-                    }
+                    if (t->v[i].gate)
+                        voice_off(t, &t->v[i]);
                 t->mono_note = 0;
             }
         }
     }
     for (i = 0; i < NVOICE; i++)                        /* a fallback above already has its new pitch */
-        if (t->v[i].note == note && t->v[i].gate) {
-            t->v[i].gate = 0;
+        if (t->v[i].note == note && t->v[i].gate)
+            voice_off(t, &t->v[i]);
+}
+
+/* (Skipp 0.9.6) the transport stops: a board's sounds that play on after their key (smp_rings) end too */
+static void trk_rings_off(track_t *t)
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE && t->engine == ENGI_SAMPLE; i++)
+        if (t->v[i].active && !t->v[i].gate && t->v[i].stage < 3u)
             t->v[i].stage = 3;
-        }
 }
 
 static void trk_all_off(track_t *t)

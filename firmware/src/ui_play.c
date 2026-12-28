@@ -122,6 +122,8 @@ static const char *play_now(void)
                     n++;
                     str_cpy(play.s, drum_lane_name(t, i), sizeof play.s);
                 }
+            if (n == 1u && drum_second_lane(last) < NLANE && drum_second(t, drum_lane(last)))
+                str_cpy(play.s + str_len(play.s), " 2", 3);
             if (n > 1u) {
                 str_cpy(play.s + str_len(play.s), " +", 3);
                 fmt_int(play.s + str_len(play.s), (int32_t)n - 1);

@@ -849,6 +849,7 @@ static void layer_keys(uint32_t keys)
 }
 
 /* KNOB 1..4 in the open layer: its own (FX macros, GLO levels, EDIT's sound), else the four of its page */
+static void autosave_soon(void);                       /* (project.c) */
 static void layer_knob(uint32_t k, int32_t s)
 {
     uint32_t l = layer_open();
@@ -885,9 +886,10 @@ static void layer_knob(uint32_t k, int32_t s)
     } else if (l == LAYER_REC) {                        /* CLICK, COUNT-IN, LEVEL, (Skiff) FEEL */
         if (k < 3u)
             rec_set(k, (uint32_t)clamp((int32_t)rp_get(RL_F[k]) + s, 0, 2));
-        else if ((s > 0) != rec_feel) {
+        else if ((s > 0) != rec_free(TSEL)) {           /* (0.9.6) this track's, with the project */
             ui_rec_prefs = (uint8_t)(s > 0 ? ui_rec_prefs | REC_FEEL : ui_rec_prefs & ~REC_FEEL);
-            rp_apply();
+            rec_feel ^= (uint8_t)(1u << song.sel % NTRK);
+            autosave_soon();
             lys.rp_dirty = 1;
         }
     } else if (l == LAYER_SEQ && eu.on) {               /* ((1.3) EUCLID: HITS STEPS ROT; KNOB 4: none) */
@@ -1593,7 +1595,7 @@ static void layer_cards(uint32_t l)
             uint32_t v = rp_get(RL_F[c]);
             draw_column(c, RL_LABEL[c], rl_name(c, v), "", c < 2u && !v ? VR_DIM : VR_LIVE, (int32_t)v * 500, RL_ICON[c]);
         }
-        draw_column(3, "FEEL", rec_feel ? "ON" : "OFF", "", rec_feel ? VR_LIVE : VR_DIM, rec_feel ? 1000 : 0, ICON_TIME);
+        draw_column(3, "TIMING", rec_free(TSEL) ? "FREE" : "STEP", "", VR_LIVE, rec_free(TSEL) ? 1000 : 0, ICON_TIME);
     } else if (l == LAYER_SEQ && eu.on) {               /* ((1.3) EUCLID: HITS STEPS ROT) */
         fmt_int(val, eu.hits);
         draw_column(0, "HITS", val, "", VR_LIVE, eu.steps ? eu.hits * 1000 / eu.steps : 0, ICON_PULSE);

@@ -224,6 +224,8 @@ if [ -f build/gen/felucca_samples.h ]; then
             run "USB drive, $i: folders, WAV files, trim, SAVE, pads" "$OUT/drive_file_test" "$OUT/drive_$i.img" good
         done
         run "the recorder from a computer: record, trim, SAVE, nothing lost to one HOME" "$OUT/drive_file_test" "$OUT/drive_fat32.img" rec
+        run "the recorder's slots: TONAL, DRUM, BOARD, pieces, SPEED, REVERSE, TIMING" "$OUT/drive_file_test" "$OUT/drive_fat32.img" own
+        run "a bank as a kit: a lane's second sound, on the keys, in the grid, recorded" "$OUT/drive_file_test" "$OUT/drive_fat32.img" kit
         run "USB drive, exFAT: says what to do" "$OUT/drive_file_test" "$OUT/drive_exfat.img" exfat
         run "USB drive, blank: says what to do" "$OUT/drive_file_test" "$OUT/drive_blank.img" blank
         $CC -w -fsanitize=address -Ibuild/gen -Ifirmware/src -o "$OUT/drive_file_asan" tests/drive_file_test.c -lm

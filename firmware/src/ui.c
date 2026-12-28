@@ -249,8 +249,9 @@ _Static_assert(PT_N == 8, "settings_persist.c keeps ui_ptag below 8");
  * engine uses, saved with the settings: bits 0-1 CLICK (OFF REC ON), 2-3 CLICK LEVEL (stored 0 MID, 1 LOW, 2 HIGH),
  * 4-5 COUNT-IN (OFF, 1 BAR, 2 BARS); 0 in older settings = OFF / MID / OFF, so nothing clicks or counts in that did
  * not; 3 (unknown) reads as 0 (settings_persist.c puts it back). Bit 6 (1.2): MENU > SCALE LEDS ON (Discussion #127,
- * ui_input.c scale_leds; 0 in older settings = OFF). Bit 7 (Skiff): FEEL ON, the REC layer's KNOB 4 (seq.c rec_feel;
- * 0 in older settings = OFF: REC and TAKES on the grid, as they were) */
+ * ui_input.c scale_leds; 0 in older settings = OFF). Bit 7 (Skiff): FEEL ON, the REC layer's KNOB 4 (0 in older settings =
+ * OFF: REC and TAKES on the grid); (0.9.6) TIMING, each track's own, kept with the project (seq.c rec_feel): the bit is
+ * what it was turned to last, which a new project and one from before start with */
 #define ui_rec_prefs (favorites.factory[15][28])
 #define PREF_REC 0xFF00u                       /* (menu_items.c MENU_FLAGS: a bit of ui_rec_prefs, << 8) */
 #define PREF_MIDI 0xFF0000u                    /* ((2.2) .. of MIDI_BYTE, << 16: CLOCK OUT OFF, CC OUT ON, THRU ON) */
@@ -268,8 +269,8 @@ static void rp_apply(void)                             /* the settings into clic
     click_mode = (uint8_t)rp_get(RP_CLICK);
     click_lvl = (uint8_t)rp_get(RP_LEVEL);
     cin_bars = (uint8_t)rp_get(RP_COUNTIN);
-    rec_feel = (ui_rec_prefs & REC_FEEL) != 0u;         /* (Skiff) */
 }
+static uint8_t rec_feel_def(void) { return ui_rec_prefs & REC_FEEL ? (1u << NTRK) - 1u : 0u; }
 static void rp_put(uint32_t f, uint32_t v)
 {
     uint32_t st = f == RP_LEVEL ? (v == 1u ? 0u : v == 0u ? 1u : 2u) : v % 3u;
@@ -972,6 +973,12 @@ static int grid_on(void)
 static const char *grid_lane_name(const track_t *t, uint32_t l)
 {
     static const char *const names[NLANE] = {"PAD 1", "PAD 2", "PAD 3", "PAD 4", "PAD 5", "PAD 6", "PAD 7", "PAD 8"};
+    static char two[10];
+    if (!sample_grid_track(t) && drum_var_on(t, l)) {   /* (0.9.6: its second sound) */
+        str_cpy(two, drum_lane_name(t, l), 8);
+        str_cpy(two + str_len(two), " 2", 3);
+        return two;
+    }
     return sample_grid_track(t) ? names[l] : drum_lane_name(t, l);
 }
 
@@ -1045,7 +1052,12 @@ static void grid_hit(track_t *t, uint32_t i, uint32_t l, uint32_t on)
         s->time = ST_NOTE;
     }
     grid_own(t, s, l % NLANE);
-    if (on) {
+    if (on && drum_track(t) && drum_var_on(t, l % NLANE) && s->n < 4u) {   /* (0.9.6) the lane's second sound: a note */
+        s->flags |= s->acc & b ? SF_ACCENT : 0u;       /* (its accent the step's) */
+        s->hit &= (uint8_t)~b;
+        s->acc &= s->hit;
+        s->note[s->n++] = DRUM_LANE_NOTE2[l % NLANE];
+    } else if (on) {
         s->hit |= (uint8_t)b;
     } else {
         s->hit &= (uint8_t)~b;
@@ -1066,6 +1078,10 @@ static void grid_acc(track_t *t, uint32_t i, uint32_t l, uint32_t on)
         grid_hit(t, i, l, 1);
     if (!(grid_lanes(t, s) & b))
         return;
+    if (drum_track(t) && (step_second(s) & b)) {     /* (0.9.6: a second sound's is the whole step's) */
+        s->flags = (uint8_t)(on ? s->flags | SF_ACCENT : s->flags & ~SF_ACCENT);
+        return;
+    }
     grid_own(t, s, l % NLANE);
     if (s->flags & SF_ACCENT) {                  /* a step accent: each hit's own from now on */
         s->acc |= s->hit;

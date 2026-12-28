@@ -449,9 +449,23 @@ static uint32_t seq_at(const track_t *t)
 {
     return dir_fwd(t) || !t->seq_cnt ? t->seq_idx : t->seq_cnt - 1u;
 }
-/* (Skiff) FEEL (the REC layer's KNOB 4, ui.c REC_FEEL): REC and TAKES keep where a note was played, pos samples into
- * the playing step, as the NUDGE of the step it goes in (that one, or next: the next one, the note early for it) */
+/* (Skiff) FEEL ((0.9.6) TIMING FREE, the REC layer's KNOB 4, a track's own: bit k; ui.c rec_free, kept with the project):
+ * REC and TAKES keep where a note was played, pos samples into the playing step, as the NUDGE of the step it goes in (that
+ * one, or next: the next one, the note early for it) */
 static uint8_t rec_feel;
+static int rec_free(const track_t *t) { return (int)((rec_feel >> trk_index(t)) & 1u); }
+/* (0.9.6) .. a SAMPLE track's hits (its grid's) as notes, each can have a start of its own then; more than 4: hits still */
+static void sample_grid_free(const track_t *t, step_t *s)
+{
+    uint32_t l;
+    if (!s->hit || s->n + (uint32_t)__builtin_popcount(s->hit) > 4u)
+        return;
+    for (l = 0; l < NLANE; l++)
+        if ((s->hit >> l) & 1u)
+            s->note[s->n++] = grid_lane_notes(t)[l];
+    s->flags |= s->acc & s->hit ? SF_ACCENT : 0u;
+    s->hit = s->acc = 0;
+}
 static int32_t feel_of(const track_t *t, uint32_t pos, uint32_t next)
 {
     uint32_t q = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) / 64u;
@@ -837,12 +851,24 @@ static __attribute__((noinline)) void rec_untie(const track_t *t, step_t *s, uin
         }
 }
 
+/* (0.9.6) the grid's lane key p: its lane; the one picked already (grid_lane: ui_input.c) on a lane with two sounds: the
+ * other one from now on (drum_var) */
+static uint8_t grid_lane;
+static uint8_t grid_lane_key(uint32_t p, const uint8_t *lanes)
+{
+    if (!drum_track(TSEL))
+        return lanes[p];
+    if (p == grid_lane && drum_second(TSEL, p))
+        drum_var[song.sel % NTRK] ^= (uint8_t)(1u << p);
+    return drum_var_on(TSEL, p) ? DRUM_LANE_NOTE2[p] : lanes[p];
+}
+
 /* a recorded note into step s: REC (rec_note) and Skiff's TAKES (ui_take.c) merge alike */
 static int rec_put(track_t *t, step_t *s, uint32_t note, uint32_t vel)
 {
     uint32_t k;
     uint32_t l = drum_track(t) ? drum_lane(note) :
-                 song.grid == 1u && t == TSEL && sample_grid_track(t) ? sample_grid_lane(note) : NLANE;
+                 song.grid == 1u && t == TSEL && sample_grid_track(t) && (s->hit || !rec_free(t)) ? sample_grid_lane(note) : NLANE;
     if (l < NLANE) {
         if (s->time != ST_NOTE || (!s->n && !s->hit)) {
             s->n = s->hit = s->acc = 0;
@@ -907,9 +933,14 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
         rec_untie(t, s, idx);
     if (s->time == ST_TIE)
         s->nudge = 0;                               /* (Skipp: its note's end, tie_frac; the new one on the grid) */
-    if (rec_feel && !(((1u << s->n) - 1u) & ~step_ties(s)) && !s->hit)   /* (Skiff) FEEL: a note into a step with none */
-        s->nudge = (int8_t)feel_of(t, t->seq_pos, next);                 /* starting there keeps its time */
+    if (rec_free(t) && sample_grid_track(t))
+        sample_grid_free(t, s);
+    int free = rec_free(t), own = free && (((1u << s->n) - 1u) & ~step_ties(s)) != 0u;
+    if (free && !own && !s->hit)                    /* (Skiff) FEEL: a note into a step with none starting there keeps */
+        s->nudge = (int8_t)feel_of(t, t->seq_pos, next);   /* its time */
     int lane = rec_put(t, s, note, vel);
+    if (own && !lane && !s->hit && rec_poly(t))     /* (0.9.6) .. beside others: a start of its own (fine.c) */
+        fine_rec(t, idx, note, feel_of(t, t->seq_pos, next));
     t->seq_active = 1;
     if (next && !((t->nud & NUD_DONE) && t->early_idx == idx)) {   /* it sounds now: the step must not trigger it
                                                                        * again ((Skiff) unless it has, early: NUDGE) */
@@ -1413,7 +1444,7 @@ static __attribute__((noinline)) void keyboard_block(void)
             if (song.grid == 2u)                  /* NAME (ui_name.c): every key types, none sounds */
                 kb_note[k] = KB_SILENT;
             else if (song.grid)                   /* a lane key plays its lane, the rest are the UI's */
-                kb_note[k] = key_black(k) && key_place(k) < NLANE ? lanes[key_place(k)] : KB_SILENT;
+                kb_note[k] = key_black(k) && key_place(k) < NLANE ? grid_lane_key(key_place(k), lanes) : KB_SILENT;
             else
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
             if (kb_note[k] == KB_SILENT)
@@ -1577,6 +1608,7 @@ static void seq_stop(void)
     for (i = 0; i < NTRK; i++) {
         seq_release(&trk[i]);
         fine_stop(&trk[i]);
+        trk_rings_off(&trk[i]);
         trk[i].rh_n = 0;                           /* a recorded note held over the stop: as far as it got */
         trk[i].rat_left = 0;
         trk[i].nud = 0;                            /* (Skiff) no NUDGE pending */
@@ -1739,8 +1771,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     full = full && hits == 1u && !(s->flags & SF_FLAM);
     if (fine[k].n && !miss && !(skip & SEQ_REP))    /* (Skipp) the notes with a start or an end of their own: fine.c plays */
         skip |= fine_step(t, f, period, gate, skip, qseq ? qtrn : FINE_NO_Q);   /* them, as notes sounding already here */
+    uint32_t own = (s->hit || s->n) && song.playing ? ring_lanes(t) : 0u;   /* (Skipp) (ring_step's) */
     for (i = 0; i < s->n && i < 4u; i++) {
         uint32_t x = s->note[i];
+        if (own && drum_track(t) && ((own >> drum_second_lane(x)) & 1u))
+            continue;                               /* (0.9.6: a lane's second sound, the lane ring_step's) */
         if (qseq) {                                 /* QNT SEQ: onto the scale now; two notes snapping */
             x = (uint32_t)clamp(scale_snap(t, (int32_t)x + qtrn), 0, 127);   /* together play once */
             for (j = 0; j < m && nn[j] != x; j++)
@@ -1759,7 +1794,6 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     if (m && !miss && !(skip & SEQ_REP))
         fol_step(t, nn, m, chf);                    /* ((2.1) its chord now, for the tracks following it) */
     const uint8_t *lanes = grid_lane_notes(t);
-    uint32_t own = s->hit && song.playing ? ring_lanes(t) : 0u;   /* (Skipp) (ring_step's) */
     for (i = 0; i < NLANE; i++)
         if (((s->hit & ~own) >> i) & 1u) {
             nn[m] = lanes[i];

@@ -99,6 +99,10 @@ loads with ALL, AS IS, OFF and 1. `QUANTIZE` (27) is `KEYS` now: 0 ALL, 1 NEARES
 and SEQ+T, are taken as 1. SCALE's names are spelled out. A SET of ROOT or SCALE on a track with TRACKS ALL changes
 every such track, and the device pushes the change for the selected one as it does any other.
 
+**Skipp 0.9.6 slots:** no command and no parameter changed. A user slot's header says what it is for, in bytes firmware
+before ignores; see "Recorder's banks" under the user sample slot. Projects keep which tracks record FREE (0x80 | a bit a
+track, one byte in SKF4 after the play orders; 0: as the global setting says).
+
 ## Framing
 
 A request is `F0 7D 46 4C <cmd> <args...> F7`:
@@ -285,6 +289,17 @@ int16 values, then a u32 check: "SMX1" (0x31584D53) XOR the CRC-32 of the values
 480-byte header. It is the slot's for that header only: an upload of another header (another sample, other keys, another
 name) finds every sound at LEVEL 127, REV 0, DLY 0, as a slot uploaded before the feature; the same upload again finds
 them back. The header format is unchanged (version 1): older firmware plays such a slot as before.
+
+**Recorder's banks** (Skipp; `src/eng_sample.c`, `src/sample_record_store.c`). The 8 bytes at 24 and the header's byte 7 are
+the FM-1's own; an uploaded slot has them 0 and is a TONAL one.
+- Byte 7 `0xB2`: a bank of pads. Each zone is one key (lo = hi = root = 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76,
+  77, 79 for pads 1..16), its data byte-aligned; its `loop start` fields' predictor and step index are the decoder's state at the pad's
+  first sample. (0.9.6) The u32 at 24, bit 0: a DRUM kit (else a BOARD). A u16 a pad follows the zones at byte 480: bits 0..12
+  the gain (256 = 1), (0.9.6) bit 13 recorded backwards (already so in the data), bits 14..15 how it plays: 0 ONCE, 1 HELD, 2 LOOP.
+- A TONAL recording (byte 7 `0xA6`, bit 0 an odd length): the u32 at 24 is its START, (0.9.6) bit 31: backwards, already so in the data; the u32 at 28 its END,
+  with bit 31 a gain above it.
+- As DRUM's KIT, pads 1..8 are the lanes, (0.9.6) pads 9..16 the lanes' second sounds: in a pattern the notes 24, 26, 27, 30,
+  34, 33, 25, 53 for lanes 1..8. Firmware before 0.9.6 doesn't know them.
 
 `fmt` values (`firmware/src/core.h`):
 

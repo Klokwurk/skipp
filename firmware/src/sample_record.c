@@ -12,12 +12,23 @@ static const uint16_t SR_RATE[] = {22050, 11025, 7350};
 typedef struct { uint32_t start, end; } sr_range_t; /* end is exclusive */
 _Static_assert(sizeof dly_buf >= SMP_USER_SIZE, "delay RAM holds one FSMP bank");
 _Static_assert(SR_MAX_SAMPLES <= SMP_TRIM_MASK, "FSMP trim end fits beside the gain");
+/* (Skipp 0.9.6) what a slot is: TONAL, one sound the keys play in tune; DRUM, a hit a pad for the DRUM engine's lanes;
+ * BOARD, a sound a key, each at its own pitch and length */
+enum { SR_TONAL, SR_DRUM, SR_BOARD, SR_TYPES };
+#define SR_SPEED_MIN (-24)
+#define SR_SPEED_MAX 12
 static struct {
     volatile uint32_t n, meter;
     uint32_t limit;
     volatile uint8_t state, usb_on, fault;
-    uint8_t slot, track, confirm, pair, index, releasing, quality, slices, selected;
-    uint8_t normalize, peak_known, pad_mode, pad, pad_dirty, pad_pending;
+    uint8_t slot, track, confirm, pair, index, releasing, quality, selected;
+    uint8_t type;                               /* SR_TONAL .. */
+    uint8_t chop;                               /* the take in 1 << chop pieces, a key each (0: whole) */
+    uint8_t play, reversed;                     /* SMP_ONCE ..; turned round (sample_record_reverse) */
+    int8_t speed;                               /* semitones (the sound's rate: nothing is resampled) */
+    uint8_t normalize, peak_known, pad, dirty;
+    uint8_t from;                               /* the pad this take was loaded from: slot * 16 + pad + 1 (0: none) */
+    int16_t root16;                             /* a TONAL slot's root key (a recording: C4) */
     uint16_t peak, pad_gain;
     int32_t seed[2];                            /* decoder state before the first stored sample */
     int32_t predictor, sum;
@@ -25,14 +36,14 @@ static struct {
     uint8_t clipped;                            /* the file was longer than the room for it */
     uint8_t fresh;                              /* (Skipp) a recording not saved yet: HOME asks (confirm 2) */
 } srec;
-/* Entire take, then the 16 pads. The recorder has no audio-sized RAM allocation of its own. */
+/* Entire take, then its pieces (CHOP). The recorder has no audio-sized RAM allocation of its own. */
 static sr_range_t sr_ranges[17] __attribute__((section(".ramx")));
 static struct {
     volatile uint32_t remaining;                  /* output frames; published after the decoder state */
-    uint32_t pos, end;
-    int32_t pcm[2], level, step;
+    uint32_t pos, end, inc, frac;                 /* inc: samples a frame, Q16 (never over 1) */
+    int32_t pcm[2], was;
     uint16_t norm_q8;
-    uint8_t factor, phase, fade_in;
+    uint8_t fade_in;
 } sr_preview __attribute__((section(".ramx")));
 #define SR_MONITOR_FRAMES 512u
 /* PCM lives past the FSMP bank in the paused mixer's delay line. */
@@ -44,25 +55,62 @@ static uint8_t sr_monitor_primed;
 static int sample_record_save(void);          /* sample_record_store.c, after storage */
 static int sample_record_load(void);
 static int sample_record_pad_load(void);
-static int sample_record_pad_save(void);
+static int sample_record_pads_save(uint32_t pieces);
 static int sample_record_clear_bank(void);
 static uint32_t sample_record_pad_space(void);
 static uint32_t sample_record_pad_mask(void);
 
-static int sample_record_pad_can_save(void)
+static int sample_record_pads(void) { return srec.type != SR_TONAL; }
+static uint32_t sample_record_pieces(void) { return 1u << srec.chop; }
+static sr_range_t *sample_record_piece(uint32_t i) { return &sr_ranges[srec.chop ? i + 1u : 0u]; }
+/* the pad piece i goes to: from the picked one on, as far as they fit */
+static uint32_t sample_record_piece_pad(uint32_t i)
 {
-    return srec.state == SR_TAKE && (srec.pad_dirty || sr_ranges[0].start || sr_ranges[0].end != srec.n);
+    uint32_t n = sample_record_pieces();
+    return (srec.pad + n > 16u ? 16u - n : srec.pad) + i;
+}
+
+/* the pads the take's pieces go to, a bit each */
+static uint32_t sample_record_targets(void)
+{
+    return (sample_record_pieces() == 16u ? 0xFFFFu : (1u << sample_record_pieces()) - 1u) << sample_record_piece_pad(0);
+}
+
+/* a sound as it was loaded, its pad the picked one: nothing to keep */
+static int sample_record_unchanged(void)
+{
+    return srec.from == srec.slot * 16u + srec.pad + 1u && !srec.dirty && !sr_ranges[0].start && sr_ranges[0].end == srec.n;
+}
+
+/* the stored rate (smp_zone_t.rate) at RATE q, SPEED s; the take's */
+static uint32_t sample_record_rate_of(uint32_t q, int32_t s)
+{
+    return s ? (65536u / SR_DECIMATION[q] * (pow2_q16(s * 16) >> 2)) >> 14 : 65536u / SR_DECIMATION[q];
+}
+static uint32_t sample_record_rate(void) { return sample_record_rate_of(srec.quality, srec.speed); }
+/* .. back to RATE and SPEED, the least SPEED that gives it; 0: not one of ours */
+static int sample_record_rate_find(uint32_t rate)
+{
+    for (int32_t d = 0; d <= -SR_SPEED_MIN; d++)
+        for (int32_t s = -d; s <= d; s += d ? 2 * d : 1)
+            for (uint32_t q = 0; q < NELEM(SR_DECIMATION); q++)
+                if (s <= SR_SPEED_MAX && rate == sample_record_rate_of(q, s)) {
+                    srec.quality = (uint8_t)q;
+                    srec.speed = (int8_t)s;
+                    return 1;
+                }
+    return 0;
 }
 
 static uint32_t sample_record_norm_gain(void)
 {
     if (!srec.normalize)
         return 0;
-    if (srec.pad_mode && srec.pad_gain)
+    if (srec.pad_gain)
         return srec.pad_gain;
     if (!srec.peak_known) {
         uint32_t pos = 0, peak = 0;
-        sr_range_t cut = srec.pad_mode ? sr_ranges[0] : (sr_range_t){0, srec.n};
+        sr_range_t cut = sample_record_pads() ? sr_ranges[0] : (sr_range_t){0, srec.n};
         int32_t pcm[2] = {srec.seed[0], srec.seed[1]};
         while (pos < cut.end) {
             adpcm_data_next(SR_DATA, &pos, pcm);
@@ -143,11 +191,12 @@ static void sample_preview_start(const sr_range_t *cut)
     sr_preview.end = cut->end;
     sr_preview.pcm[0] = pcm[0];
     sr_preview.pcm[1] = pcm[1];
-    sr_preview.factor = SR_DECIMATION[srec.quality];
-    sr_preview.phase = sr_preview.fade_in = 0;
+    sr_preview.was = pcm[0];
+    sr_preview.inc = sample_record_rate();
+    sr_preview.frac = sr_preview.fade_in = 0;
     sr_preview.norm_q8 = (uint16_t)sample_record_norm_gain();
     RING_PUBLISH();
-    sr_preview.remaining = (cut->end - cut->start) * sr_preview.factor;
+    sr_preview.remaining = (uint32_t)(((uint64_t)(cut->end - cut->start) << 16) / sr_preview.inc);
 }
 
 /* Mono audition of the staged stream, at its recorded rate, with short fades at the cut.
@@ -156,19 +205,17 @@ static void sample_preview_render(int32_t *out, uint32_t n, int32_t gain)
 {
     uint32_t left = sr_preview.remaining, count = left < n ? left : n;
     for (uint32_t i = 0; i < count; i++, left--) {
-        if (!sr_preview.phase) {
-            int32_t sample = sr_preview.pcm[0];
+        int32_t fade = left - 1u < sr_preview.fade_in ? (int32_t)left - 1 : sr_preview.fade_in;
+        int32_t x = sr_preview.was + (((sr_preview.pcm[0] - sr_preview.was) * (int32_t)(sr_preview.frac >> 2)) >> 14);
+        x = (smp_normalize(x, sr_preview.norm_q8) * fade) >> 5;
+        out[2u * i] = out[2u * i + 1u] = (x * gain) >> 12;
+        sr_preview.frac += sr_preview.inc;
+        if (sr_preview.frac >= 65536u) {
+            sr_preview.frac -= 65536u;
+            sr_preview.was = sr_preview.pcm[0];
             if (sr_preview.pos < sr_preview.end)
                 adpcm_data_next(SR_DATA, &sr_preview.pos, sr_preview.pcm);
-            sr_preview.level = sample * 256;
-            sr_preview.step = (sr_preview.pcm[0] - sample) * 256 / sr_preview.factor;
-            sr_preview.phase = sr_preview.factor;
         }
-        int32_t fade = left - 1u < sr_preview.fade_in ? left - 1u : sr_preview.fade_in;
-        int32_t x = (smp_normalize(sr_preview.level >> 8, sr_preview.norm_q8) * fade) >> 5;
-        out[2u * i] = out[2u * i + 1u] = (x * gain) >> 12;
-        sr_preview.level += sr_preview.step;
-        sr_preview.phase--;
         if (sr_preview.fade_in < 32u)
             sr_preview.fade_in++;
     }
@@ -177,13 +224,14 @@ static void sample_preview_render(int32_t *out, uint32_t n, int32_t gain)
     sr_preview.remaining = left;
 }
 
+/* CHOP: START .. END in equal pieces, each from a whole byte of the first on */
 static void sample_record_split(void)
 {
-    uint32_t start = sr_ranges[0].start, length = sr_ranges[0].end - start;
+    uint32_t start = sr_ranges[0].start, length = sr_ranges[0].end - start, n = sample_record_pieces();
     srec.selected = 0;
-    for (uint32_t i = 0; i < 16u; i++) {
-        sr_ranges[i + 1u].start = start + length * i / 16u;
-        sr_ranges[i + 1u].end = start + length * (i + 1u) / 16u;
+    for (uint32_t i = 0; i < n && srec.chop; i++) {
+        sr_ranges[i + 1u].start = start + (length * i / n & ~1u);
+        sr_ranges[i + 1u].end = start + (i + 1u < n ? length * (i + 1u) / n & ~1u : length);
     }
 }
 
@@ -191,8 +239,6 @@ static void sample_record_stop(void)
 {
     if (srec.state == SR_RECORD) {
         sr_ranges[0] = (sr_range_t){0, srec.n};
-        if (srec.pad_mode && srec.n && !srec.fault)
-            srec.pad_dirty = 1;
         srec.fresh = srec.n && !srec.fault;
         RING_PUBLISH();
         srec.state = srec.fault ? SR_ERROR : srec.n ? SR_TAKE : SR_IDLE;
@@ -217,8 +263,9 @@ static void sample_record_bad_packet(void)
 static void sample_record_start(void)
 {
     srec.n = srec.meter = 0;
-    srec.selected = 0;
-    sr_ranges[16].end = 0;
+    srec.selected = srec.chop = srec.play = srec.reversed = srec.from = srec.dirty = 0;
+    srec.speed = 0;
+    srec.root16 = 60 * 16;
     srec.fault = srec.confirm = srec.pair = srec.index = 0;
     srec.peak = 0;
     srec.pad_gain = 0;
@@ -232,21 +279,30 @@ static void sample_record_start(void)
     srec.state = SR_RECORD;
 }
 
-/* One mono sample, IMA ADPCM low nibble first, initial state 0/0
- * (eng_sample.c and tools/sampleio.py's format). Called only by the USB owner. */
-static void sample_record_encode(int32_t pcm)
+/* one sample as an IMA ADPCM code (eng_sample.c and tools/sampleio.py's format); *pred, *index the encoder's state */
+static inline uint32_t sample_record_code(int32_t pcm, int32_t *pred, int32_t *index)
 {
-    uint32_t n = srec.n, code = 0;
-    int32_t diff = pcm - srec.predictor, step = IMA_STEP[srec.index], delta = step >> 3;
+    uint32_t code = 0;
+    int32_t diff = pcm - *pred, step = IMA_STEP[*index], delta = step >> 3;
     if (diff < 0) { code = 8; diff = -diff; }
     if (diff >= step) { code |= 4; diff -= step; delta += step; }
     if (diff >= (step >> 1)) { code |= 2; diff -= step >> 1; delta += step >> 1; }
     if (diff >= (step >> 2)) { code |= 1; delta += step >> 2; }
-    srec.predictor = clamp(srec.predictor + (code & 8u ? -delta : delta), -32768, 32767);
+    *pred = clamp(*pred + (code & 8u ? -delta : delta), -32768, 32767);
+    *index = clamp(*index + IMA_IDX[code & 7u], 0, 88);
+    return code;
+}
+
+/* One mono sample, low nibble first, initial state 0/0. Called only by the USB owner. */
+static void sample_record_encode(int32_t pcm)
+{
+    uint32_t n = srec.n, code;
+    int32_t index = srec.index;
+    code = sample_record_code(pcm, &srec.predictor, &index);
+    srec.index = (uint8_t)index;
     uint32_t level = (uint32_t)(srec.predictor < 0 ? -srec.predictor : srec.predictor);
     if (level > srec.peak)
         srec.peak = (uint16_t)level;
-    srec.index = (uint8_t)clamp((int32_t)srec.index + IMA_IDX[code & 7u], 0, 88);
     if (n & 1u)
         SR_DATA[n >> 1] |= (uint8_t)(code << 4);
     else
@@ -285,5 +341,59 @@ static __attribute__((noinline)) void sample_record_pcm(const int16_t *pcm, uint
             srec.pair = 0;
         }
     }
+}
+
+/* (Skipp 0.9.6) the paused delay line past the monitor FIFO (and a drive's file list: ui_sample_record.c reads it again) */
+#define SR_SPARE ((uint8_t *)dly_buf + SMP_USER_SIZE + 2u * SR_MONITOR_FRAMES * sizeof dly_buf[0])
+#define SR_REV_BLOCK 1024u
+typedef struct {
+    int16_t pred[SR_MAX_SAMPLES / SR_REV_BLOCK + 1u], pcm[SR_REV_BLOCK];
+    uint8_t idx[SR_MAX_SAMPLES / SR_REV_BLOCK + 1u], half[(SR_MAX_SAMPLES / 2u + 1u) / 2u];
+} sr_rev_t;
+_Static_assert(sizeof dly_buf >= SMP_USER_SIZE + 2u * SR_MONITOR_FRAMES * sizeof dly_buf[0] + sizeof(sr_rev_t),
+               "delay RAM holds a take and the half of it that REVERSE needs");
+/* REVERSE: the take coded again from its end to its start. A block at a time from the last (the decoder's state at each
+ * is kept by a first pass); the first half of the result waits beside the take, the second goes where the blocks read by
+ * then were. Not while it is recorded or heard */
+static void sample_record_reverse(void)
+{
+    sr_rev_t *r = (sr_rev_t *)SR_SPARE;
+    uint32_t n = srec.n, half = (n / 2u + 1u) / 2u, pos = 0, at = 0, b, i;
+    int32_t pcm[2] = {srec.seed[0], srec.seed[1]}, pred = 0, index = 0;
+    if (srec.state != SR_TAKE || !n)
+        return;
+    sr_preview.remaining = 0;
+    while (pos < n) {
+        if (!(pos % SR_REV_BLOCK)) {
+            r->pred[pos / SR_REV_BLOCK] = (int16_t)pcm[0];
+            r->idx[pos / SR_REV_BLOCK] = (uint8_t)pcm[1];
+            fm1_wdt_feed();
+        }
+        adpcm_data_next(SR_DATA, &pos, pcm);
+    }
+    for (b = (n - 1u) / SR_REV_BLOCK + 1u; b--; ) {
+        pos = b * SR_REV_BLOCK;
+        pcm[0] = r->pred[b];
+        pcm[1] = r->idx[b];
+        for (i = 0; i < SR_REV_BLOCK && pos < n - at; i++) {
+            adpcm_data_next(SR_DATA, &pos, pcm);
+            r->pcm[i] = (int16_t)pcm[0];
+        }
+        while (i--) {
+            uint8_t *d = at / 2u < half ? &r->half[at / 2u] : &SR_DATA[at / 2u];
+            uint32_t code = sample_record_code(r->pcm[i], &pred, &index);
+            *d = (uint8_t)(at & 1u ? *d | code << 4 : code);
+            at++;
+        }
+        fm1_wdt_feed();
+    }
+    memcpy(SR_DATA, r->half, half);
+    for (i = 0; i <= (srec.chop ? sample_record_pieces() : 0u); i++)
+        sr_ranges[i] = (sr_range_t){n - sr_ranges[i].end, n - sr_ranges[i].start};   /* (a piece stays on its key) */
+    srec.seed[0] = srec.seed[1] = 0;
+    srec.reversed ^= 1u;
+    srec.dirty = 1;
+    srec.peak_known = 0;
+    srec.pad_gain = 0;
 }
 #endif

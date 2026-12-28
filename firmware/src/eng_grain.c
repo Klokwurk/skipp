@@ -144,7 +144,7 @@ static int32_t gr_find(uint32_t src, uint32_t note)
     return zl;
 }
 
-static void gr_reset(gr_part_t *P, uint32_t src, uint32_t stamp)
+static __attribute__((noinline)) void gr_reset(gr_part_t *P, uint32_t src, uint32_t stamp)
 {
     uint32_t i, tot = 0, nz = gr_nz(src);
     P->src = (uint8_t)(src + 1u);
@@ -160,8 +160,10 @@ static void gr_reset(gr_part_t *P, uint32_t src, uint32_t stamp)
         P->zcnt[i] = (uint16_t)c;
         P->zdone[i] = c ? 1u : 0u;
         if (c) {
-            P->ipred[tot] = 0;                      /* a zone starts at the state (0, 0) */
-            P->iidx[tot] = 0;
+            const smp_zone_t *z = gr_zone(src, i);  /* a zone starts at the state (0, 0), a pad at its cut's */
+            int cut = z->looped == SMP_TRIM_ZONE && !z->ls;
+            P->ipred[tot] = cut ? z->pred : 0;
+            P->iidx[tot] = cut ? z->idx : 0;
         }
         tot += c;
     }

@@ -78,6 +78,7 @@ static int compact_project(void)
     motion_set_event(t, 3, P_REV, 110);
     project_t before, after; project_store_t packed, corrupt;
     project_capture(&before);
+    before.free = 0;                                  /* (0.9.6: the formats before have no place for it) */
     proj_power_on(&before, PROJ_NT); before.sum = proj_sum(&before);   /* ((Skiff phase 6) SKF1 holds four tracks: the rest
                                                                         * come back as at power-on) */
     before.g[G_DMODE] = DM_MONO; before.sum = proj_sum(&before);        /* ((2.5) and 27 globals: the delay MONO */
@@ -150,6 +151,7 @@ static int fun7_89(void)
     t->p[P_FM1_ATK] = 33; t->p[P_REV] = 20;
     t->step[2] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
     project_capture(&before);
+    before.free = 0;                                  /* (0.9.6: the formats before have no place for it) */
     memset(&m, 0, sizeof m);                                       /* as the 89-parameter firmware numbered them */
     m.count = 3; m.on = 1;
     m.event[0] = (motion_event_t){.place = 3, .id = P_REV, .value = 90};
@@ -539,12 +541,14 @@ static int lock_project(void)
     uint32_t i, ok = 1;
     motion_set_event(t, 1, P_REV, 33);                   /* no lock: as every project before 1.1 */
     project_capture(&before);
+    before.free = 0;                                  /* (0.9.6: the formats before have no place for it) */
     ok = proj_pack(&a, &before) && proj_import(&after, &a, sizeof a) && proj_pack(&b, &after) && !memcmp(&a, &b, sizeof a);
     for (i = 0; i < before.motion.count; i++)
         ok &= !before.motion.event[i].lock;
     bad += check("a project without locks: the bytes as before (ids < 128), the same round trip", ok);
     motion_set_lock(t, 2, P_REV, 101); motion_set_lock(t, 7, P_E4, 77);
     project_capture(&before);
+    before.free = 0;                                  /* (0.9.6: the formats before have no place for it) */
     proj_power_on(&before, PROJ_NT); before.sum = proj_sum(&before);   /* ((Skiff phase 6) four tracks in SKF1) */
     before.g[G_DMODE] = DM_MONO; before.sum = proj_sum(&before);        /* ((2.5) and 27 globals: the delay MONO */
     ok = proj_pack(&a, &before) && proj_import(&after, &a, sizeof a) && !memcmp(&before, &after, sizeof before);
@@ -1334,8 +1338,7 @@ static void at_64th(track_t *t, uint32_t f)          /* on to f 64ths into the p
 static int feel_take(uint32_t on)                     /* LEN 4: notes 10/64 into step 2, 12/64 before step 4; a take */
 {
     track_t *t = dir_track(DIR_FWD);
-    ui_rec_prefs = (uint8_t)(on ? REC_FEEL : 0u);
-    rp_apply();
+    rec_feel = (uint8_t)(on ? 1u : 0u);               /* ((Skipp 0.9.6) a track's own) */
     dir_next(t);
     at_64th(t, 10);
     input_on(t, 60, 100); input_off(t, 60);
@@ -1355,8 +1358,7 @@ static int feel(void)
     bad += check("FEEL: a take keeps where its notes were played (+10 in step 2, -12 before step 4)", feel_take(1));
     bad += check("FEEL:   OFF: the take on the grid, as before", feel_take(0));
     t = dir_track(DIR_FWD);
-    ui_rec_prefs = REC_FEEL;
-    rp_apply();
+    rec_feel = 1;
     song.rec = 1;
     t->p[P_VOICE] = V_POLY;                           /* (a chord: REC keeps one note a step on a MONO part) */
     t->step[1] = (step_t){{67}, 1, ST_NOTE, 0, 100};
@@ -1367,11 +1369,20 @@ static int feel(void)
     dir_next(t);
     at_64th(t, 20);
     input_on(t, 62, 100); input_off(t, 62);          /* into empty step 3 */
-    ok = t->step[1].n == 2u && t->step[1].nudge == 5 && t->step[2].note[0] == 62 && t->step[2].nudge == 20;
+    ok = t->step[1].n == 2u && t->step[1].nudge == 5 && t->step[2].note[0] == 62 && t->step[2].nudge == 20 &&
+         fine[0].n == 1u && fine[0].e[0].step == 1u && fine[0].e[0].note == 60 && fine[0].e[0].start == 15;
     seq_stop();
-    ui_rec_prefs = 0;
-    rp_apply();
-    bad += check("FEEL:   REC: a note into an empty step +20; into a step with notes, its nudge kept", ok);
+    fine[0].n = 0;
+    rec_feel = 2;                                     /* (0.9.6: track 2's; this one on the grid) */
+    t = dir_track(DIR_FWD);
+    song.rec = 1;
+    dir_next(t);
+    at_64th(t, 20);
+    input_on(t, 60, 100); input_off(t, 60);
+    ok &= t->step[t->seq_idx].n == 1u && !t->step[t->seq_idx].nudge && !fine[0].n;
+    seq_stop();
+    rec_feel = 0;
+    bad += check("FEEL:   REC: a note into an empty step +20; into a step with notes, its nudge kept, the note's own start +20; another track's: no", ok);
     return bad;
 }
 

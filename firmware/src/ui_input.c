@@ -1439,6 +1439,10 @@ static void sel_copy(const track_t *t)
         if (!nsel.picked && (w[i].hit || lane != CLIP_ALL)) {   /* (no hits: acc holds a chord's ties) */
             c->hit = lane == CLIP_ALL ? w[i].hit : (uint8_t)(1u << lane);
             c->acc = lane == CLIP_ALL ? w[i].acc & c->hit : (uint8_t)(grid_accents(t, &w[i]) & c->hit);
+            if (lane != CLIP_ALL && drum_track(t) && ((step_second(&w[i]) >> lane) & 1u)) {   /* (0.9.6: its second */
+                c->hit = c->acc = 0;                     /* sound) */
+                c->note[c->n++] = DRUM_LANE_NOTE2[lane];
+            }
         }
         for (k = 0; lane == CLIP_ALL && k < w[i].n; k++) {
             if (!sel_voice(i, k) || step_tied(&w[i], k))
@@ -1487,7 +1491,7 @@ static void sel_paste(track_t *t)
         step_t *s = &w[at + i];
         uint32_t had = (uint32_t)step_starts(s);
         for (k = 0; k < c->n; k++)
-            if (!ed_add(s, c->note[k], step_tied(c, k)))
+            if (!ed_add(s, on && drum_track(t) ? DRUM_LANE_NOTE2[ui.lane % NLANE] : c->note[k], step_tied(c, k)))
                 break;
         if (k < c->n || (c->hit && step_ties(s))) {
             sel_taken(at + i);
@@ -1627,7 +1631,9 @@ static void grid_keys(uint32_t pressed)
                 const step_t *st = &TSEL->step[i];
                 uint64_t b = (uint64_t)1 << i;
                 uint32_t acc = (uint32_t)black_held(GK_ACC);
-                if (((acc ? grid_accents(TSEL, st) : grid_lanes(TSEL, st)) >> ui.lane) & 1u) {
+                int other = !acc && drum_track(TSEL) && drum_second(TSEL, ui.lane) &&   /* (0.9.6: the lane's other */
+                            ((step_second(st) >> ui.lane) & 1u) != (uint32_t)drum_var_on(TSEL, ui.lane);   /* sound is there) */
+                if (!other && (((acc ? grid_accents(TSEL, st) : grid_lanes(TSEL, st)) >> ui.lane) & 1u)) {
                     ui.plk_rm |= b;
                     ui.plk_acc = acc ? ui.plk_acc | b : ui.plk_acc & ~b;
                     ui.plk_lane = ui.lane;
@@ -2776,6 +2782,7 @@ static void ui_input(void)
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;
         }
+    grid_lane = ui.lane;
     song.grid = (uint8_t)keys_mode();                 /* (the menu, a dialog: the keys play again; NAME: silent) */
     if (home == BT_TAP && ui.menu) {                    /* HOME (pressed, or held) closes the menu, from ABOUT too; */
         menu_close();                                   /* the release of the hold that opened it is no tap */
@@ -2970,6 +2977,7 @@ static void ui_input(void)
     }
     if (!fr.on && !tl_eu_on())                           /* (Skipp) notes gone take their own starts and lengths along (not */
         fine_tidy(TSEL);                              /* while a FREE TAKE or EUCLID may still put them back) */
+    grid_lane = ui.lane;
     song.grid = (uint8_t)keys_mode();                 /* (seq.c: the keys are the grid's) */
 #if FELUCCA_SLICE
     if (notes && slice_page_on())                       /* SLICES: a key picks the slice it plays */

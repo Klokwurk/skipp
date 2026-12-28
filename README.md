@@ -6,7 +6,7 @@ Firmware for the M-VAVE FM-1, a pocket groovebox with six tracks. Skipp is Klokw
 
 **Website: <https://klokwurk.github.io/skipp/>** (installer, editor, manual, and the firmware running in your browser)
 
-This is a pre-release: 0.9.5. Skipp 0.8 has run on one FM-1; 0.9.5 has not yet. Install it at your own risk; the installer saves a backup of your music first.
+This is a pre-release: 0.9.6. Skipp 0.8 has run on one FM-1; 0.9.6 has not yet. Install it at your own risk; the installer saves a backup of your music first.
 
 ## What it adds to Skiff 2.8
 
@@ -19,9 +19,12 @@ This is a pre-release: 0.9.5. Skipp 0.8 has run on one FM-1; 0.9.5 has not yet. 
 - **One key for all tracks:** set ROOT and SCALE once (hold SEL and tap a key), and any track can opt out. KEYS decides what the keyboard plays: every note, the nearest in the scale, the scale on the white keys, or only the notes of one chord. The page draws the keyboard with the note on each key.
 - **Chords from single notes:** with CHORD's STEPS on, each single note in a pattern plays a whole chord, and turning CHORD or VOICING changes it while it runs. With PATTERN on LEAD, holding a key moves the whole pattern to it, in key.
 - **Sampling over USB** from a phone or computer (after [skiff-hybrid](https://github.com/voxelobj/skiff-hybrid)), and WAV files from a FAT32 thumb drive.
+- **Three kinds of slot for your own sounds.** TONAL is one sound played up and down the keys. DRUM is a kit on the eight lanes. BOARD is a sound board: every white key has a sound of its own, always at its own pitch and for its own length, however short the tap. Each sound on a BOARD can instead sound only while its key is held, or loop until you let go.
+- **Record straight to a drum lane or a key:** choose where a cut goes by tapping its key. A lane holds two sounds, such as BD1 and BD2, and the grid shows which one a step plays. Any sound can be played faster, slower or backwards before you save it.
+- **TIMING for each track** (hold REC, KNOB 4): STEP puts what you record on the nearest step, FREE keeps it where you played it.
 - **START and END** for a sample, per track, while the pattern runs. Trimming a recording lands on a zero crossing, so a cut doesn't click, one take can be cut into several slots, and ENV shows the envelope over the sound.
 - **What you play, at the top of the screen:** the selected track's note or chord by name, a drum's lane, a slice or a pad. Only what your hands play, not the pattern.
-- **Your own drum kit:** DRUM's KIT USR1 to USR3 plays a bank you recorded or loaded from a drive, pads 1 to 8 on its eight lanes, with a level, pan, tune and decay for each.
+- **Your own drum kit:** DRUM's KIT USR1 to USR3 plays a bank you recorded or loaded from a drive, pads 1 to 8 on its eight lanes and pads 9 to 16 as their second sounds, with a level, pan, tune and decay for each.
 - **Its own look:** the captain at the wheel, nodding on 2 and 4, and the sea, and five themes after [Lospec](https://lospec.com/palette-list) palettes: REEF (*Coral Reef* by Xandre), KELP (*seaflower15* by un_deady), DUSK (*Pirate's Adventure* by Siegraas), SUNSET (*Sunset 8* by SamRI) and CALM (*Calm Sunset* by Paulina Riva).
 - **Less to get lost in:** Skiff's song playback (SONG ON, SONG ONCE), its RANDOM and COOK tools, and the FX pages that repeated GLO's delay and reverb are out. FX is one track's amounts; GLO is the delay and reverb all tracks share.
 - Left out to make room: Skiff's CRYPT, NEON and QUARK themes and its DRUM-X engine. A project that used DRUM-X plays DRUM in its place.

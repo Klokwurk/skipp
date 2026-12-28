@@ -80,7 +80,7 @@ static uint32_t take_notes(uint32_t k, step_t *tmp, uint32_t len, uint32_t want,
         d = &tmp[e->step];
         if (d->time == ST_TIE)
             d->nudge = 0;                             /* (Skipp: core.h tie_frac) */
-        if (rec_feel && !(((1u << d->n) - 1u) & ~step_ties(d)) && !d->hit)
+        if (rec_free(t) && !(((1u << d->n) - 1u) & ~step_ties(d)) && !d->hit)
             d->nudge = e->feel;                       /* (Skiff) FEEL: a step with no note starting plays where its */
         rec_put(t, d, e->note, e->vel);               /* note was played */
         notes++;
@@ -391,7 +391,7 @@ static void fr_render(void)
             continue;
         if (tmp[s].time == ST_TIE)
             tmp[s].nudge = 0;                           /* (Skipp: core.h tie_frac) */
-        if (rec_feel && !(((1u << tmp[s].n) - 1u) & ~step_ties(&tmp[s])) && !tmp[s].hit)
+        if (rec_free(t) && !(((1u << tmp[s].n) - 1u) & ~step_ties(&tmp[s])) && !tmp[s].hit)
             tmp[s].nudge = (int8_t)clamp(f, NUDGE_MIN, NUDGE_MAX);   /* (FEEL: where it was played) */
         rec_put(t, &tmp[s], note, FE_VEL(e));
         if (drum)
@@ -564,7 +564,7 @@ static void take_commit(uint32_t k)
             ed_close(t, tmp, len, 0);                 /* (folded: TIEs where they can be; at once, the IRQ off) */
             t->seq_active = 1;
         } else {
-            ring_keep(ring_lanes(t), tmp, t->step);               /* ((Skipp) a lane with a length of its own: not a take's) */
+            ring_keep(t, ring_lanes(t), tmp, t->step);               /* ((Skipp) a lane with a length of its own: not a take's) */
             fm1_irq_off();                            /* the audio ISR must not see half a pattern */
             memcpy(t->step, tmp, sizeof tmp);
             t->seq_active = 1;
@@ -574,6 +574,14 @@ static void take_commit(uint32_t k)
             const take_kv_t *m = &take_kv[i];
             if (m->trk == k && m->pass == want && m->step < len && motion_set_event(t, m->step, m->param, m->value))
                 full = 1;
+        }
+        for (i = take_ev_n > TAKE_EV ? take_ev_n - TAKE_EV : 0u; rec_free(t) && !drum_track(t) && i < take_ev_n; i++) {
+            const take_ev_t *e = &take_ev[i % TAKE_EV];   /* (0.9.6) FREE: each note of a chord its own start */
+            fm1_irq_off();
+            if (e->trk == k && e->vel && e->pass == want && e->step < len && !t->step[e->step].hit &&
+                fine_starts(t, e->step, e->note))
+                fine_rec(t, e->step, e->note, e->feel);
+            fm1_irq_on();
         }
         load_end(t);
     }

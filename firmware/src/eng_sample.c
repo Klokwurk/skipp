@@ -65,6 +65,7 @@ _Static_assert(SMP_USER_BASE + SMP_USER_FLASH_SLOTS * SMP_USER_SIZE <= FL_SLOT_H
 #define SMP_USER_DATA 512u
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_TRIM_ZONE 2u                            /* ls/pred/idx are also the initial decoder position/state */
+enum { SMP_ONCE, SMP_HELD, SMP_LOOP };              /* (0.9.6) smp_play */
 #if FELUCCA_SAMPLER
 #define SMP_TRIM_META 0xA6u                         /* FSMP reserved byte: bit 0 is odd source length */
 #define SMP_PADS_META 0xB2u                         /* independent, byte-aligned takes with per-zone gains */
@@ -72,6 +73,15 @@ _Static_assert(SMP_USER_BASE + SMP_USER_FLASH_SLOTS * SMP_USER_SIZE <= FL_SLOT_H
 #define SMP_TRIM_MASK ((1u << SMP_TRIM_BITS) - 1u)
 #define SMP_NORM_TAG 0x80000000u                   /* gain in the upper bits of rsv2[1], below the tag */
 #define SMP_NORM_MAX (16u * 256u)
+/* (Skipp 0.9.6) a bank of pads is a BOARD (each key a sound of its own) or, SMP_BANK_DRUM in rsv2[0], a DRUM kit (pads
+ * 1..8 the lanes, 9..16 their second sounds). A pad's gain word: the gain in bits 0..12, SMP_PAD_REV recorded backwards
+ * (told in the recorder), how it plays in the top two: SMP_ONCE its whole length however short the tap, SMP_HELD while
+ * the key is down, SMP_LOOP round and round while it is */
+#define SMP_BANK_DRUM 1u
+#define SMP_PAD_REV 0x2000u
+#define SMP_PAD_GAIN(w) ((w) & 0x1FFFu)
+#define SMP_PAD_PLAY(w) ((uint32_t)(w) >> 14)
+#define SMP_REV_TAG 0x80000000u                    /* (a whole sample's: beside its START, rsv2[0]) */
 static inline int32_t smp_normalize(int32_t pcm, uint32_t gain)
 {
     return gain ? clamp((pcm * (int32_t)gain) >> 8, -32768, 32767) : pcm;
@@ -94,7 +104,7 @@ typedef struct {
 _Static_assert(sizeof(smp_pad_bank_t) == SMP_USER_DATA, "pad bank metadata fits before the payload");
 static const uint8_t SMP_PAD_KEYS[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 static uint8_t usr_pads[SMP_USER_SLOTS];
-static uint16_t usr_pad_gain_q8[SMP_USER_SLOTS][16];
+static uint16_t usr_pad_word[SMP_USER_SLOTS][16];    /* (0 past the gain: none, as an older bank) */
 #endif
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
 static uint8_t usr_nz[SMP_USER_SLOTS];
@@ -105,7 +115,7 @@ static uint32_t smp_zone_gain(uint32_t zi)
     uint32_t bank = (zi >> 5) & 3u;
     if (zi < 0x8000u || bank >= SMP_USER_SLOTS)
         return 0;
-    return usr_pads[bank] ? usr_pad_gain_q8[bank][zi & 15u] : usr_norm_q8[bank];
+    return usr_pads[bank] ? SMP_PAD_GAIN(usr_pad_word[bank][zi & 15u]) : usr_norm_q8[bank];
 }
 #endif
 /* (Skiff, #21) each sound of a user slot (a zone) has its own LEVEL, and sends more to the REVERB and the DELAY than
@@ -176,7 +186,8 @@ static void smp_user_scan(uint32_t k)
         const smp_pad_bank_t *pads = (const smp_pad_bank_t *)h;
         for (i = 0; i < nz; i++) {
             usr_zone[k][i].n = zt[i].le + 1u;       /* in flash n includes the untrimmed tail */
-            usr_pad_gain_q8[k][i] = pads->gain[i] <= SMP_NORM_MAX ? pads->gain[i] : 0;
+            usr_pad_word[k][i] = SMP_PAD_GAIN(pads->gain[i]) <= SMP_NORM_MAX && SMP_PAD_PLAY(pads->gain[i]) <= SMP_LOOP ?
+                pads->gain[i] : 0;
         }
     }
 #endif
@@ -225,6 +236,31 @@ static int smp_set_missing(uint32_t si)
 static inline const smp_zone_t *smp_zone(uint32_t zi)
 {
     return zi < 0x8000u ? &SMP_ZONES[zi] : &usr_zone[(zi >> 5) & 3u][zi & 31u];
+}
+
+#if FELUCCA_SAMPLER
+/* slot k holds a sound a key at its own pitch: pads, or a take cut in 16 (before 0.9.6) */
+static int smp_board(uint32_t k)
+{
+    return k < SMP_USER_SLOTS && (usr_pads[k] || (usr_nz[k] == 16u && usr_zone[k][0].looped == SMP_TRIM_ZONE));
+}
+#endif
+/* how zone zi plays on track t: LOOP on the track loops every sound; a board's have their own way (SMP_ONCE ..) */
+static uint32_t smp_play(const track_t *t, uint32_t zi)
+{
+#if FELUCCA_SAMPLER
+    uint32_t k = (zi >> 5) & 3u;
+    if (!t->p[P_E3] && zi >= 0x8000u && smp_board(k))
+        return usr_pads[k] ? SMP_PAD_PLAY(usr_pad_word[k][zi & 15u]) : SMP_ONCE;
+#endif
+    return t->p[P_E3] ? SMP_LOOP : SMP_HELD;
+}
+
+/* (Skipp 0.9.6) a board's sound plays its set length: its key let go is not its end (voice.c trk_note_off); a stop is
+ * (trk_all_off, seq_stop) */
+static __attribute__((noinline)) int smp_rings(const track_t *t, const voice_t *v)
+{
+    return t->engine == ENGI_SAMPLE && v->s[6] != 2 && smp_play(t, (uint32_t)v->s[4]) == SMP_ONCE;
 }
 
 /* zone z's IMA ADPCM code at *pos decoded: ps[0] the predictor (the sample), ps[1] the step index; *pos on by one.
@@ -407,7 +443,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     const smp_zone_t *z = smp_zone((uint32_t)v->s[4]);
     smp_zone_t w;
     int part = v->s[6] != 2 && smp_part(t, (uint32_t)v->s[4], &w);
-    uint32_t i, frac = v->ph[1];
+    uint32_t i, frac = v->ph[1], loop = smp_play(t, (uint32_t)v->s[4]) == SMP_LOOP;
     int32_t d16 = clamp(m->pitch16 + p[P_E1] * 16 - z->root16, -1536, 576);   /* <= 3 octaves up: bounded decode load */
     uint32_t r = pow2_q16(d16), stepq = (r >> 8) * (z->rate >> 8);   /* Q16 samples per output */
     int32_t bits = p[P_E2], lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
@@ -430,7 +466,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         stepq = ((r >> 8) * z->rate) >> 8;
 #endif
     if (v->ph[0] == 0 && v->ph[1] == 0 && v->s[3] == 0)
-        v->s[3] = sample_next(z, v, p[P_E3]);         /* prime the interpolator */
+        v->s[3] = sample_next(z, v, (int)loop);         /* prime the interpolator */
     for (i = 0; i < n; i++) {
         int32_t s;
         frac += stepq;
@@ -446,7 +482,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 }
                 break;
             }
-            v->s[3] = sample_next(z, v, p[P_E3]);
+            v->s[3] = sample_next(z, v, (int)loop);
         }
         s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
         if (sh)                                       /* BITS: 0 = clean, up to 12 bits removed */
@@ -470,8 +506,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 static int32_t sample_keys(const track_t *t, uint32_t k)
 {
     uint32_t slot = (uint32_t)t->p[P_E0] - SMP_NSETS;
-    if (slot < SMP_USER_SLOTS && (usr_pads[slot] ||
-        (usr_nz[slot] == 16u && usr_zone[slot][0].looped == SMP_TRIM_ZONE)))
+    if (smp_board(slot))
         return (int32_t)(53u + k);                  /* fixed pads even if the track is transposed or quantised */
     return -1;
 }

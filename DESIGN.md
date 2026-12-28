@@ -61,7 +61,7 @@ Things to avoid:
 | SEL | SCALE, CHORD, SCALE 2 (Skipp 0.9.5), FOLLOW (1.2.1, #8: the button is printed SEL; the page was SCL) | SEL layer: root on the keys, every track's (Skipp 0.9.5) | Lock |
 | EDIT | EDIT pages, on every page (U2; on NOTES with REC armed it clears the cursor step, with a step held its locks) | EDIT layer: engine on the keys | Lock |
 | SEQ | SEQ pages | SEQ TOOLS, on every page (U2; 0.9.4: C4 BEAT on a kit, EUCLID on a melodic track; RANDOM and COOK are out; 0.9.5: the lane row, CLEAR REVERSE FILL, on SAMPLE's pads 1..8 too) | Lock |
-| REC | Arm, on the press (U2); on an armed track every track disarmed (1.4.1) | — | REC layer, locked: CLEAR (held), CLICK, COUNT-IN, LEVEL, FEEL |
+| REC | Arm, on the press (U2); on an armed track every track disarmed (1.4.1) | — | REC layer, locked: CLEAR (held), CLICK, COUNT-IN, LEVEL, TIMING |
 | HOME | HOME (a locked layer closes); on HOME, the tracks or the scope; with a layer's button held: locks that layer (1.2.1, #13) | MENU, at once (not over a dialog or NAME, U2) | — |
 | PLAY | Start / stop | — | — |
 | OCT− / OCT+ | Octave, when let go; both together: back to 0. In dialogs and on action pages: OCT− cancel (or HOME, as its footer says), OCT+ do it. While the undo box (or message) shows: OCT− undo further, OCT+ redo (on action pages too, U2) | OCT−: **SHIFT**. OCT+: **VARIATIONS**. Both for 5 s: UPDATE MODE | — |
@@ -171,7 +171,14 @@ curve.
 - **The song's lists** (2.5, `UNDO_LISTS`): CLEAR VARIANTS and SHIFT + EDIT's entry clear keep the lists in the copy's step room (`lists_undo`; a static assert checks they fit): SAVE held swaps them back, the tracks as they are.
 - **Not undoable:** project and user-sound saves, a project load, a scene stored over another (U2: its dialog), erasing a sound, clearing an entry (KNOB 2's CLEAR, which may erase its pattern) or a pattern. Their dialogs say CAN'T BE UNDONE. (U1) EDIT's step clear on NOTES and the grid takes a copy: a run of them (under 1.5 s apart, nothing else changed) is one. (U2) A recording pass is one: REC arming takes a copy (RECORDING), dropped again when it recorded nothing.
 
-**Several cuts of one take** (Skipp 0.9.5, Jason's; `ui_sample_record.c`): SAVE keeps the recorder and the take open. KNOB 1 to another slot, trim again, SAVE, and that cut is there too. A slot with a sound in it asks first, also the one just saved. HOME leaves; the track plays the slot saved last.
+**Slots: TONAL, DRUM, BOARD** (Skipp 0.9.6, Jason's; `eng_sample.c`, `sample_record.c`): what a slot is for, KNOB 3 TYPE before recording, OCT- + KNOB 1 with a take.
+- TONAL: one sound over the keys, as an uploaded one. DRUM: up to 16 pads, 1..8 on DRUM's lanes, 9..16 their second sounds; the track saved from goes on DRUM with the slot as its KIT. BOARD: up to 16 pads on SAMPLE's white keys, each at its own pitch.
+- A BOARD's pad plays START to END however short the tap (ONCE, the default: note-off does not release it, `voice_off`), only while held (HELD), or round and round while held (LOOP). STOP ends them all (`trk_rings_off`). The track's own LOOP ON loops every pad. Banks recorded before 0.9.6 are BOARDs, ONCE.
+**The recorder's page** (0.9.6, `ui_sample_record.c`): one take, cut and saved as often as wanted; the take stays whole in RAM.
+- Before recording: SLOT, RATE, TYPE, NORM. With a take: SLOT, CHOP (OFF, 2, 4, 8, 16 pieces; on a TONAL take it makes a BOARD), START, END. OCT- held: TYPE, SPEED (-24..+12 semitones, pitch and length together), REVERSE, PLAY (BOARD). OCT+ held: bigger steps. SEL zooms, FX is NORM, EDIT goes round all pieces, one piece, load.
+- A white key says where a cut goes (BOARD: its pad; DRUM: its lane, the black keys the lanes too, again: the lane's second sound). SAVE with a pad picked writes that pad only, the others and their LEVEL, REV and DLY stay. It asks only before replacing another sound. HOME leaves.
+- REVERSE re-encodes the take in RAM, so turning it many times costs a little quality. SPEED is only a rate until SAVE.
+**Second drum sounds** (0.9.6, `eng_drum.c` `drum_second*`, `fine.c` `step_second`): on a kit from a bank, lane n's second sound is pad n + 8, stored in a step as a note of its own (24, 26, 27, 30, 34, 33, 25, 53, lanes 1..8). A lane is one voice, so BD2 cuts BD1. Tap the picked lane's black key again to switch BD and BD2; the grid draws a second sound hollow. The step's accent is for both.
 
 **FLAM** (`seq.c`): RATCHET's fifth value on SEQ › FEEL (2.0; KNOB 2: X1–X4, then FLAM; SEQ › CHANCE's knob 3 before). The step plays a grace hit at 9/16 of its velocity, then the full hit 15 ms later (at most half the step). Chords and drum hits flam too; the chance is rolled once for both.
 
@@ -198,7 +205,7 @@ curve.
 - A trig condition on an early step counts the pass that step opens.
 - TIE and REST steps keep to the grid.
 - The piano roll and the DRUM grid draw a nudged note where it plays. The card reads +12 /64.
-- **FEEL** (REC held, knob 4; OFF by default): REC and takes keep where you played. A note going into an empty step sets that step's nudge, so it plays back as played. A step that already has notes keeps its own nudge. With FEEL OFF, recording lands on the grid as before.
+- **TIMING** (REC held, knob 4; FEEL, one for all tracks, before Skipp 0.9.6): a track's own. STEP: recording lands on the nearest step. FREE: REC and takes keep where you played, each note with its own start (`fine.c` `fine_rec`), up to four in a step; on a DRUM track the lanes in one step share the first one's nudge. Kept in the project (`project_t.free`); an older project takes the setting it was saved under.
 - **Saved** with the pattern. Felucca's FUN9 projects still load, every step on the grid (they become SKF3 projects, their steps patterns: see Patterns).
 - User presets are sounds only since phase 5: SAVE › USER writes no pattern, and SEQ › PHRASES is gone with the factory phrases.
 

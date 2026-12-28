@@ -204,16 +204,16 @@ static void good(void)
         press(B_REC);
     }
     turn(EN_K3, 2);
-    check("K3: PADS, an empty bank", srec.pad_mode && sample_record_files(), 0);
+    check("K3: BOARD, an empty slot", srec.type == SR_BOARD && sample_record_files(), 0);
     shot("pads");
     while (df.dir) { turn(EN_PRESET, -900); press(B_PLAY); }
     host_notes = 1u << SMP_PAD_KEYS[2]; frame();
     find("KICK.WAV"); press(B_PLAY);
-    check("a file onto pad 3", srec.state == SR_TAKE && srec.pad == 2u && srec.pad_dirty, 0);
+    check("a file onto pad 3", srec.state == SR_TAKE && srec.pad == 2u && sample_record_can_save(), 0);
     press(B_SAVE);
-    check("SAVE keeps it and goes back to the files", sample_record_files() && sample_record_pad_mask() == 1u << SMP_PAD_KEYS[2], "%x", sample_record_pad_mask());
+    check("SAVE keeps it, the take stays; REC goes back to the files", srec.confirm == SR_SAVED && (press(B_REC), sample_record_files()) && sample_record_pad_mask() == 1u << SMP_PAD_KEYS[2], "%x", sample_record_pad_mask());
     host_notes = 1u << SMP_PAD_KEYS[5]; frame();
-    find("up16k.wav"); press(B_PLAY); press(B_SAVE);
+    find("up16k.wav"); press(B_PLAY); press(B_SAVE); press(B_REC);
     check("another onto pad 6", usr_nz[0] == 2u && usr_pads[0], "%u pads", usr_nz[0]);
     host_gen = 0;
     frames(100);
@@ -284,8 +284,8 @@ static void rec(void)
     check("REC records", srec.state == SR_RECORD && srec.n == 22000u, "%u samples", srec.n);
     check("LEDs: recording: REC, SAVE, HOME", rec_leds() == (BB(REC) | BB(HOME) | BB(SAVE)), "%x", rec_leds());
     press(B_HOME); frame();
-    check("LEDs: a take: SAVE REC PLAY HOME, FX NORMALIZE, OCT+ big steps", rec_leds() ==
-          (BB(REC) | BB(HOME) | BB(SAVE) | BB(PLAY) | BB(FX) | BB(OCTUP)), "%x", rec_leds());
+    check("LEDs: a take: SAVE REC PLAY HOME, FX NORMALIZE, OCT+ big steps, OCT- more knobs, SEL zoom, EDIT back", rec_leds() ==
+          (BB(REC) | BB(HOME) | BB(SAVE) | BB(PLAY) | BB(FX) | BB(OCTUP) | BB(OCTDN) | BB(EDIT) | BB(SCL)), "%x", rec_leds());
     check("HOME while recording stops it, the take kept", srec.state == SR_TAKE && sample_modal && take_tone(441.0, &amp) > 0.97, 0);
     shot("rec_take");
     press(B_HOME); frame();
@@ -327,18 +327,334 @@ static void rec(void)
     check("HOME twice leaves it", !sample_modal && usr_nz[0] == 1u, 0);
     files_open();
     turn(EN_K1, 1); turn(EN_K3, 2);
-    check("bank 2, pads", srec.slot == 1u && srec.pad_mode, 0);
+    check("slot 2, a BOARD", srec.slot == 1u && srec.type == SR_BOARD, 0);
     press(B_REC); sound(300, 441.0); press(B_REC);
     shot("rec_pad");
-    check("LEDs: a pad's take: SEL FIT and EDIT BACK too", rec_leds() ==
-          (BB(REC) | BB(HOME) | BB(SAVE) | BB(PLAY) | BB(FX) | BB(OCTUP) | BB(EDIT) | BB(SCL)), "%x", rec_leds());
+    check("LEDs: a pad's take: the same", rec_leds() ==
+          (BB(REC) | BB(HOME) | BB(SAVE) | BB(PLAY) | BB(FX) | BB(OCTUP) | BB(OCTDN) | BB(EDIT) | BB(SCL)), "%x", rec_leds());
     press(B_SAVE);
-    check("a pad kept", usr_pads[1] && usr_nz[1] == 1u && srec.state == SR_IDLE, 0);
+    check("a pad kept", usr_pads[1] && usr_nz[1] == 1u && srec.confirm == SR_SAVED, 0);
+    press(B_EDIT);
+    check("EDIT puts the take aside: the pads", srec.state == SR_IDLE, 0);
     shot("rec_pads");
     turn(EN_K1, -1);
-    check("back on a bank with a whole sample: WHOLE", srec.slot == 0u && !srec.pad_mode, 0);
+    check("back on a bank with one sound: TONAL", srec.slot == 0u && srec.type == SR_TONAL, 0);
     turn(EN_K1, 1);
-    check("on the pads again: PADS", srec.slot == 1u && srec.pad_mode, 0);
+    check("on the pads again: BOARD", srec.slot == 1u && srec.type == SR_BOARD, 0);
+}
+
+static void alt_turn(uint32_t k, int32_t n)              /* a knob with OCT- held */
+{
+    fm1_in.buttons = 1u << panel.btn[B_OCTDN];
+    turn(k, n);
+    fm1_in.buttons = 0;
+    frame();
+}
+static void key(uint32_t pad) { host_notes = 1u << SMP_PAD_KEYS[pad]; frame(); }
+/* a take of four tones, 0.25 s each */
+static const double FOUR[4] = {441.0, 882.0, 1323.0, 1764.0};
+static void take4(void)
+{
+    press(B_REC);
+    for (uint32_t i = 0; i < 4u; i++) sound(250, FOUR[i]);
+    press(B_REC);
+}
+/* key note struck on the selected track, let go after ms: its sound's length (ms) and its tone's share of the energy */
+static uint32_t strike(uint32_t note, uint32_t ms, double hz, double *share)
+{
+    static int32_t o[2 * CTL];
+    static float y[2 * 44100 + CTL];
+    double re = 0, im = 0, e = 0, top = 0;
+    uint32_t b, i, n = 0, last = 0;
+    TSEL->p[P_DLY] = TSEL->p[P_REV] = 0;
+    TSEL->p[P_REL] = 20;
+    song.master_q12 = MASTER_FULL;
+    trk_all_off(TSEL);
+    for (b = 0; b < 3000u; b++) mix_block(o, CTL);
+    trk_note_on(TSEL, note, 100);
+    for (b = 0; b < 2u * 44100u / CTL; b++) {
+        if (b == ms * 44u / CTL) trk_note_off(TSEL, note);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            double x = o[2u * i];
+            re += x * cos(n * 2.0 * M_PI * hz / 44100.0);
+            im += x * sin(n * 2.0 * M_PI * hz / 44100.0);
+            e += x * x;
+            y[n] = (float)fabs(x);
+            top = fmax(top, y[n]);
+        }
+    }
+    for (i = 0; i < n; i++) last = y[i] > top / 10.0 ? i : last;
+    *share = e > 0 ? 2.0 * (re * re + im * im) / ((last + 1u) * e) : 0;
+    return last * 1000u / 44100u;
+}
+static void leave(void) { press(B_HOME); frame(); if (sample_modal) press(B_HOME); frame(); frame(); frames(320); }
+
+/* (0.9.6) TONAL, DRUM, BOARD; SPEED, REVERSE, CHOP, PLAY; a take cut onto several keys */
+static void own(void)
+{
+    static uint8_t was[0x14000];
+    uint32_t i, n, a, b, bad, ms;
+    double amp, share, s2;
+    int32_t before[64];
+    sample_input_pref = SAMPLE_INPUT_EXT;
+    usb_settings_apply();
+    host_rx = 1;
+    for (i = bad = 0; i < 3u; i++) {
+        bad += sample_record_rate_of(i, 0) != 65536u / SR_DECIMATION[i];
+        for (int32_t s = SR_SPEED_MIN; s <= SR_SPEED_MAX; s++)
+            bad += !sample_record_rate_find(sample_record_rate_of(i, s)) ||
+                   sample_record_rate() != sample_record_rate_of(i, s) || abs(srec.speed) > abs(s);
+    }
+    check("each RATE and SPEED is found again from what is stored, SPEED 100% exact", !bad, "%u", bad);
+    files_open();
+    take4();
+    n = srec.n;
+    /* REVERSE */
+    turn(EN_K3, 100);
+    a = sr_ranges[0].start;
+    for (i = 0; i < 64u; i++) before[i] = take_at(300u * i + 700u);
+    alt_turn(EN_K3, 1);
+    for (i = 0, amp = 0; i < 64u; i++) amp = fmax(amp, fabs((double)before[i] - take_at(n - 1u - (300u * i + 700u))));
+    check("OCT- + KNOB 3: the take turned round, its cut with it", srec.reversed && sr_ranges[0].end == n - a && !sr_ranges[0].start &&
+          amp < 1200.0 && sr_preview.remaining, "off by %.0f of 8000 at most", amp);
+    shot("own_alt");
+    alt_turn(EN_K3, -1);
+    for (i = 0, amp = 0; i < 64u; i++) amp = fmax(amp, fabs((double)before[i] - take_at(300u * i + 700u)));
+    check("  .. and back", !srec.reversed && sr_ranges[0].start == a && amp < 1600.0, "off by %.0f", amp);
+    /* SPEED */
+    turn(EN_K3, -200);
+    alt_turn(EN_K2, -12);
+    check("OCT- + KNOB 2: SPEED 50%, heard at once", srec.speed == -12 && sr_preview.remaining > n * 3u, "%u frames of %u", sr_preview.remaining, n);
+    sr_ranges[0].end = n / 4u;
+    press(B_SAVE);
+    check("a TONAL slot kept", usr_nz[0] == 1u && srec.confirm == SR_SAVED && sample_record_slot_type(0) == SR_TONAL, 0);
+    leave();
+    strike(60, 900, 220.5, &share);
+    check("  C4 plays it an octave down", share > 0.8, "%.0f %% at 220 Hz", share * 100);
+    ms = strike(60, 200, 220.5, &share);
+    check("  a TONAL key let go ends it", ms < 400u, "%u ms", ms);
+    chord(B_OCTDN, B_EDIT);
+    check("  opened again: 50% still, or its equal", srec.state == SR_TAKE && sample_record_rate() == sample_record_rate_of(0, -12), "%d", srec.speed);
+    leave();
+    /* a BOARD: one take cut onto three keys */
+    files_open();
+    turn(EN_K1, 1); turn(EN_K3, 2); key(0);
+    take4();
+    shot("own_board");
+    for (i = 0; i < 3u; i++) {
+        key(i * 2u);
+        sr_ranges[0] = (sr_range_t){n * i / 4u, n * (i + 1u) / 4u};
+        srec.confirm = 0; ui.force = 1; frame();
+        press(B_SAVE);
+        check("  a cut of the take to a key, the take still there", srec.confirm == SR_SAVED && srec.n == n && usr_nz[1] == i + 1u, "%u sounds", usr_nz[1]);
+        shot("own_saved");
+    }
+    press(B_SAVE);
+    check("  the same key again: it asks", srec.confirm == 1u && usr_nz[1] == 3u, 0);
+    leave();
+    for (i = 0; i < 3u; i++) {
+        ms = strike(53u + SMP_PAD_KEYS[i * 2u], 30, FOUR[i], &share);
+        check("  a short tap plays all of its own sound, at its own pitch", ms > 230u && ms < 275u && share > 0.85, "%u ms, %.0f %% at %.0f Hz", ms, share * 100, FOUR[i]);
+    }
+    {
+        static int32_t o[2 * CTL];
+        trk_note_on(TSEL, 53, 100); mix_block(o, CTL); trk_note_off(TSEL, 53);
+        song.playing = 1; seq_stop();
+        for (b = 0; b < 16000u / CTL; b++) mix_block(o, CTL);
+        for (i = a = 0; i < NVOICE; i++) a += TSEL->v[i].active;
+        check("  STOP ends it", !a, "%u voices", a);
+    }
+    for (i = 0; i < 16u; i++) usr_mix[1][0][i] = (int16_t)(40 + i);
+    /* a pad again: HELD, LOOP; the others and their LEVEL stay */
+    chord(B_OCTDN, B_EDIT);
+    check("OCT- + EDIT: the first key's sound", srec.state == SR_TAKE && srec.pad == 0u && !sample_record_can_save(), 0);
+    alt_turn(EN_K4, 2);
+    press(B_SAVE);
+    check("  PLAY LOOP: SAVE keeps it without asking", srec.confirm == SR_SAVED && usr_nz[1] == 3u && usr_pad_word[1][2] >> 14 == SMP_LOOP, "%x", usr_pad_word[1][2]);
+    check("  the others' LEVEL went with them", usr_mix[1][0][0] == 41 && usr_mix[1][0][1] == 42 && usr_mix[1][0][2] == 127, "%d %d", usr_mix[1][0][0], usr_mix[1][0][1]);
+    leave();
+    for (i = 0; i < 16u; i++) usr_mix[1][0][i] = 127;
+    ms = strike(53, 900, FOUR[0], &share);
+    check("  it goes round while held, and ends when let go", ms > 850u && ms < 1500u, "%u ms", ms);
+    ms = strike(53u + SMP_PAD_KEYS[4], 30, FOUR[2], &s2);
+    check("  the others as they were", ms > 230u && ms < 270u && s2 > 0.9, "%u ms, %.0f %%", ms, s2 * 100);
+    /* CHOP */
+    files_open();
+    turn(EN_K1, 2); turn(EN_K3, 2);
+    take4();
+    turn(EN_K2, 2);
+    check("CHOP 4: a piece a key", srec.chop == 2u && sr_ranges[4].end == n && sr_ranges[2].start == sr_ranges[1].end, 0);
+    shot("own_chop");
+    key(2);
+    check("  its key: that piece, heard", srec.selected == 3u && sr_preview.remaining, 0);
+    shot("own_piece");
+    press(B_EDIT);
+    alt_turn(EN_K1, -1);
+    check("  OCT- + KNOB 1: DRUM", srec.type == SR_DRUM, 0);
+    press(B_SAVE);
+    check("  SAVE: a kit, the track on DRUM with it", usr_nz[2] == 4u && sample_record_slot_type(2) == SR_DRUM && TSEL->eng_req == ENGI_DRUM &&
+          TSEL->p[P_E0] == DK_USR3, 0);
+    shot("own_drum");
+    leave();
+    for (i = 0; i < 4u; i++) {
+        ms = strike(DRUM_LANE_NOTE[i], 20, FOUR[i], &share);
+        check("  a piece on each lane", ms > 230u && ms < 270u && share > 0.9, "%u ms, %.0f %%", ms, share * 100);
+    }
+    go_home(); frame();
+    chord(B_OCTDN, B_REC);
+    check("the recorder opens from a DRUM track too, on its kit", sample_modal && srec.slot == 2u && srec.type == SR_DRUM && srec.state == SR_IDLE, 0);
+    shot("own_kit");
+    memcpy(was, nor + 0xA0000u + 2u * 0x14000u, sizeof was);
+    turn(EN_K3, 1);
+    check("  KNOB 3 BOARD: SAVE offers it", srec.type == SR_BOARD && sample_record_can_save(), 0);
+    press(B_SAVE);
+    a = memcmp(was + 512, nor + 0xA0000u + 2u * 0x14000u + 512, 4u * 2756u);
+    check("  the same sounds, a BOARD on SAMPLE", !a && sample_record_slot_type(2) == SR_BOARD && usr_nz[2] == 4u && TSEL->eng_req == ENGI_SAMPLE, 0);
+    /* full: no room said, nothing written */
+    press(B_REC); for (i = 0; i < 8u; i++) sound(1000, 441.0);
+    check("a take as long as a slot", srec.state == SR_TAKE && srec.n == SR_MAX_SAMPLES, 0);
+    key(9);
+    check("  no room beside the others: SAVE does nothing", !sample_record_can_save() && (press(B_SAVE), usr_nz[2] == 4u && !srec.confirm), 0);
+    shot("own_full");
+    turn(EN_K1, -2); turn(EN_K2, 4); press(B_SAVE); press(B_SAVE);
+    check("  16 pieces of it fill a slot (a TONAL one: asked first)", usr_nz[0] == 16u && usr_pads[0] && srec.confirm == SR_SAVED, "%u", usr_nz[0]);
+    alt_turn(EN_K3, 1);
+    check("  the longest take turns round", srec.reversed && take_tone(441.0, &amp) > 0.97, 0);
+    a = nor_erases;
+    leave();
+    power_cycle();
+    check("all there after a power cycle", usr_nz[0] == 16u && usr_nz[1] == 3u && usr_nz[2] == 4u && !nor_refused, 0);
+}
+
+static uint32_t black(uint32_t p) { uint32_t k = 0; while (!key_black(k) || key_place(k) != p) k++; return k; }
+static uint32_t zone_now(void)                          /* the kit's pad (1..) struck last */
+{
+    static int32_t o[2 * CTL];
+    uint32_t i, best = 0;
+    mix_block(o, CTL);
+    for (i = 0; i < NVOICE; i++)
+        if (TSEL->v[i].active && TSEL->v[i].ph[0] < 200u)
+            best = 1u + sample_record_note_pad(usr_zone[0][TSEL->v[i].s[5] & 31].lo);
+    return best;
+}
+/* the keyboard's key k pressed and let go: the pad heard */
+static uint32_t tap(uint32_t k)
+{
+    uint32_t z;
+    fm1_in.notes = 1u << k; keyboard_block(); z = zone_now(); host_notes = 1u << k; frame();
+    fm1_in.notes = 0; keyboard_block(); frame();
+    return z;
+}
+/* (0.9.6) a lane's second sound: recorded, on the keys, the grid, in the pattern; TIMING FREE, a track's own */
+static void kit(void)
+{
+    static project_t q;
+    track_t *t = TSEL;
+    uint32_t i, a, b, c;
+    sample_input_pref = SAMPLE_INPUT_EXT;
+    usb_settings_apply();
+    host_rx = 1;
+    files_open();
+    turn(EN_K3, 1);
+    take4();
+    turn(EN_K2, 3);
+    press(B_SAVE);
+    key(0); press(B_EDIT); turn(EN_K2, -3);
+    key(8); shot("kit_bd2"); press(B_SAVE);
+    check("8 pieces on the lanes, a second BD on pad 9", usr_nz[0] == 9u && sample_record_slot_type(0) == SR_DRUM, "%u", usr_nz[0]);
+    leave();
+    check("the track is on DRUM; BD has two sounds, SD one", drum_track(t) && drum_second(t, 0) && !drum_second(t, 1), 0);
+    frames(3000);
+    a = tap(SMP_PAD_KEYS[0]); frames(1500);
+    b = tap(SMP_PAD_KEYS[8]); frames(1500);
+    c = tap(SMP_PAD_KEYS[9]); frames(1500);
+    check("the white keys: pad 1, pad 9; pad 10, not recorded: lane 2's first", a == 1u && b == 9u && c == 2u, "%u %u %u", a, b, c);
+    for (i = 0; i < NPAGES && PAGES[i].graph != GR_ROLL; i++)
+        ;
+    ui.home = 0; ui.page = (uint8_t)i; ui.lane = 1; frame();
+    check("the grid", grid_on() && song.grid == 1u, "%u", ui.page);
+    memset(t->step, 0, sizeof t->step); frame();
+    a = tap(black(0)); frames(1500);
+    tap(SMP_PAD_KEYS[0]);
+    b = tap(black(0)); frames(1500);
+    shot("kit_grid0");
+    tap(SMP_PAD_KEYS[4]);
+    check("lane key: BD; again: BD 2, heard", a == 1u && b == 9u && drum_var_on(t, 0), "%u %u", a, b);
+    check("  step 1 has BD, step 5 BD 2", t->step[0].hit == 1u && !t->step[0].n && !t->step[4].hit && t->step[4].n == 1u && t->step[4].note[0] == DRUM_LANE_NOTE2[0], 0);
+    shot("kit_grid");
+    tap(SMP_PAD_KEYS[0]);
+    check("  BD's step on BD 2: it becomes that", !t->step[0].hit && t->step[0].n == 1u, 0);
+    tap(SMP_PAD_KEYS[0]);
+    check("  .. and again: out", !step_starts(&t->step[0]), 0);
+    grid_acc(t, 4, 0, 1);
+    check("  an accent on it: kept, heard as the step's", (t->step[4].flags & SF_ACCENT) && t->step[4].note[0] == DRUM_LANE_NOTE2[0] && (grid_accents(t, &t->step[4]) & 1u), 0);
+    grid_hit(t, 4, 1, 1);
+    check("  another lane beside it leaves it", t->step[4].hit == 2u && t->step[4].n == 1u, 0);
+    tap(black(0)); frames(1500);
+    grid_hit(t, 4, 0, 0);
+    check("  the lane off: both ways of it out, the other lane stays", t->step[4].hit == 2u && !t->step[4].n, 0);
+    memset(t->step, 0, sizeof t->step);
+    tap(black(0)); frames(1500);
+    grid_hit(t, 0, 0, 1);
+    nsel.a1 = 0; ui.cursor = 0; ui.bank = 0; clip.at = 0;
+    sel_copy(t);
+    ui.cursor = 2; nsel.a1 = 0; sel_paste(t);
+    check("  a lane copied: BD 2 with it", t->step[2].n == 1u && t->step[2].note[0] == DRUM_LANE_NOTE2[0] && !t->step[2].hit, "%u %u", t->step[2].n, t->step[2].note[0]);
+    tap(black(0)); frames(1500);
+    /* a lane with a length of its own plays them in its round */
+    memset(t->step, 0, sizeof t->step);
+    tap(black(0)); frames(1500);
+    grid_hit(t, 0, 0, 1);
+    fine[trk_index(t)].len[0] = 3;
+    transport_req = 1;
+    for (i = a = b = 0; i < 16u * 5512u / CTL; i++) {
+        uint32_t z = zone_now();
+        a += z == 9u && b != 9u;
+        b = z;
+    }
+    transport_req = 2; frames(100);
+    check("  a lane of 3 steps: BD 2 every third", a >= 5u && a <= 7u, "%u in 16 steps", a);
+    fine[trk_index(t)].len[0] = 0;
+    drum_var[0] = 0;
+    /* TIMING */
+    rec_feel = 1u << 0 | 1u << 3;
+    project_capture(&q);
+    {
+        project_store_t st;
+        project_t back;
+        a = proj_pack4(&st, &q) && proj_unpack4(&back, st.raw) && back.free == (PROJ_FREE | 9u);
+        q.free = 0;
+        a &= proj_pack4(&st, &q) && proj_unpack4(&back, st.raw) && !back.free;
+    }
+    check("TIMING FREE of tracks 1 and 4 goes with the project; one from before has none", a, 0);
+    set_engine_of(t, ENGI_SAMPLE); t->p[P_E0] = SMP_NSETS; t->p[P_VOICE] = 0;
+    frames(300);
+    memset(t->step, 0, sizeof t->step);
+    t->step[1] = (step_t){{0}, 0, ST_NOTE}; t->step[1].hit = 1;       /* (from the sample grid) */
+    for (i = 0; i < NPAGES && PAGES[i].graph != GR_SAMPLE_GRID; i++)
+        ;
+    ui.home = 0; ui.page = (uint8_t)i; frame();
+    song.rec = 1; transport_req = 1;
+    {
+        static int32_t o[2 * CTL];
+        uint32_t len16;
+        do mix_block(o, CTL); while (!song.playing || t->seq_idx != 1u);
+        len16 = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), 1);
+        while (t->seq_pos < len16 / 4u) mix_block(o, CTL);
+        input_on(t, 55, 100); input_off(t, 55);
+        while (t->seq_pos < len16 * 3u / 8u) mix_block(o, CTL);
+        input_on(t, 57, 100); input_off(t, 57);
+        a = fine_start(t, 1, 53); b = fine_start(t, 1, 55); c = fine_start(t, 1, 57);
+        check("a BOARD, FREE: three sounds in one step, each its own time", t->step[1].n == 3u && !t->step[1].hit && !a && b >= 15u && b <= 17u && c >= 23u && c <= 25u,
+              "%u notes, at %d %d %d of 64", t->step[1].n, a, b, c);
+        rec_feel = 0;
+        do mix_block(o, CTL); while (t->seq_idx != 3u);
+        while (t->seq_pos < len16 / 4u) mix_block(o, CTL);
+        input_on(t, 55, 100); input_off(t, 55);
+        check("  STEP: on the step", step_starts(&t->step[3]) && !t->step[3].nudge, 0);
+    }
+    song.rec = 0; transport_req = 2; frames(100);
 }
 
 int main(int argc, char **argv)
@@ -359,6 +675,10 @@ int main(int argc, char **argv)
         good();
     else if (!strcmp(argv[2], "rec"))
         rec();
+    else if (!strcmp(argv[2], "own"))
+        own();
+    else if (!strcmp(argv[2], "kit"))
+        kit();
     else if (!strcmp(argv[2], "fuzz")) {                /* broken volumes and files: no crash (built with -fsanitize) */
         FILE *real = host_img;
         uint32_t size = host_sectors * 512u, loaded = 0;

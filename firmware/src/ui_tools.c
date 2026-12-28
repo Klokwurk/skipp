@@ -472,7 +472,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     case TL_HALF:
         str_cpy(b, p == TL_DOUBLE ? "DOUBLED: " : "HALVED: ", sizeof b);
         fmt_int(b + str_len(b), (int32_t)(p == TL_DOUBLE ? tl_double(t, len) : tl_half(t, len)));
-        ring_keep(ring_lanes(t), t->step, undo.step);               /* ((Skipp) a lane with a length of its own: as it was) */
+        ring_keep(t, ring_lanes(t), t->step, undo.step);               /* ((Skipp) a lane with a length of its own: as it was) */
         str_cpy(b + str_len(b), " STEPS", sizeof b - str_len(b));
         return b;                                       /* (nothing emptied inside the new LEN: no unlock) */
     case TL_NEW:                                        /* four on the floor, the backbeat, 8th hats */
@@ -491,12 +491,15 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
             tl_lane_clear(t, len, l);
             msg = " CLEARED";
         } else if (p == TL_LREV) {
+            uint8_t *var = &drum_var[trk_index(t)], was = *var;
             for (i = 0; i < len; i++) {
                 const step_t *s = &undo.step[len - 1u - i];
+                *var = (uint8_t)((was & ~(1u << l)) | (step_second(s) & 1u << l));   /* (0.9.6: which sound it has) */
                 grid_hit(t, i, l, tl_lane(t, s, l));
                 if (tl_lane(t, s, l))
                     grid_acc(t, i, l, (grid_accents(t, s) >> l) & 1u);
             }
+            *var = was;
             msg = " REVERSED";
         } else {
             n = tl_fill(t, len, l);
@@ -507,7 +510,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         break;
     }
     if (p < TL_NEW)
-        ring_keep(ring_lanes(t), t->step, undo.step);               /* ((Skipp) .. here too: these go by the pattern's LEN) */
+        ring_keep(t, ring_lanes(t), t->step, undo.step);               /* ((Skipp) .. here too: these go by the pattern's LEN) */
     tl_unlock(t, was, len);
     return msg;
 }

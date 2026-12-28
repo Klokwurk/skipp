@@ -127,13 +127,24 @@ static uint32_t drum_swaps(const track_t *t)
 /* (2.0, #35) user kit slot k's sample for lane l: the narrowest zone holding the lane's note (DRUM_LANE_NOTE, as
  * SAMPLE picks one), as a voice keeps it (0x8000 | k << 5 | zone); 0 none: the lane silent. (Skipp) A bank recorded on the unit or loaded off a drive has pads,
  * not a kit's keys: pads 1..8 play lanes 1..8 */
-static uint32_t drum_user_zone(uint32_t k, uint32_t l)
+/* (0.9.6) .. its pads 9..16 the lanes' second sounds (BD2 ..): a step has one as a note of its own, DRUM_LANE_NOTE2, a
+ * pitch that every kit without one plays as the lane itself (drum_gm folds it there) */
+static const uint8_t DRUM_LANE_NOTE2[NLANE] = {24, 26, 27, 30, 34, 33, 25, 53};
+static uint32_t drum_second_lane(uint32_t note)          /* the lane note is the second sound of (31: none) */
+{
+    uint32_t l;
+    for (l = 0; l < NLANE; l++)
+        if (note == DRUM_LANE_NOTE2[l])
+            return l;
+    return 31u;
+}
+static uint32_t drum_user_zone(uint32_t k, uint32_t l)   /* (l + NLANE: the second; the first for one not there) */
 {
     uint32_t i, zi = 0, w = 128u, note = DRUM_LANE_NOTE[l & (NLANE - 1u)];
     k %= SMP_USER_SLOTS;
 #if FELUCCA_SAMPLER
     if (usr_pads[k])                                 /* (Skipp) a bank of pads: pads 1..8 on lanes 1..8 */
-        note = 53u + SMP_PAD_KEYS[l & (NLANE - 1u)];
+        note = 53u + SMP_PAD_KEYS[l & (2u * NLANE - 1u)];
 #endif
     for (i = 0; i < usr_nz[k]; i++) {
         const smp_zone_t *z = &usr_zone[k][i];
@@ -142,7 +153,23 @@ static uint32_t drum_user_zone(uint32_t k, uint32_t l)
             w = (uint32_t)(z->hi - z->lo);
         }
     }
-    return zi;
+    return zi || l < NLANE ? zi : drum_user_zone(k, l - NLANE);
+}
+/* lane l of track t has a second sound (its KIT a bank of pads with one there) */
+static int drum_second(const track_t *t, uint32_t l)
+{
+#if FELUCCA_SAMPLER
+    uint32_t u = t->eng_req % NENGINES == ENGI_DRUM ? drum_user(t->p) : 0u;
+    return u && usr_pads[u - 1u] && drum_user_zone(u - 1u, l + NLANE) != drum_user_zone(u - 1u, l);
+#else
+    (void)t, (void)l;
+    return 0;
+#endif
+}
+static uint8_t drum_var[NTRK];                           /* bit l: lane l's key and the grid's hits are its second sound */
+static int drum_var_on(const track_t *t, uint32_t l)
+{
+    return ((drum_var[(uint32_t)(t - trk) % NTRK] >> l) & 1u) && drum_second(t, l);
 }
 /* .. lane l of track t sounds: a user kit's has a sample (LANES and LANE MIX draw one without it empty); every other's */
 static int drum_lane_has(const track_t *t, uint32_t l)
@@ -156,28 +183,28 @@ static int drum_lane_has(const track_t *t, uint32_t l)
  * layer's black keys 1..8 (ui_layer.c). Performance state: not saved; a sound load clears the track's, a project load
  * every track's. A muted lane's voice rings on unheard (its hits still take a voice: un-muting is seamless) */
 static uint8_t drum_mute[NTRK];
+static const char *const DRUM_LANE_NAMES[NLANE] = {"KICK", "SNARE", "CLAP", "CL HAT", "OP HAT", "TOM", "RIM", "BELL"};
+static const char *const DRUM_LANE_ABBR[NLANE] = {"BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"};
 static const char *drum_lane_name(const track_t *t, uint32_t l)
 {
-    static const char *const N[NLANE] = {"KICK", "SNARE", "CLAP", "CL HAT", "OP HAT", "TOM", "RIM", "BELL"};
     uint32_t kit = drum_swaps(t);
     l &= NLANE - 1u;
     if (l == DV_TOM && (kit & 1u))
         return "CONGA";
     if (l == DV_RIM && (kit & 2u))
         return "CLAVE";
-    return (kit & 4u) && l == DV_BELL ? "CYM" : N[l];
+    return (kit & 4u) && l == DV_BELL ? "CYM" : DRUM_LANE_NAMES[l];
 }
 /* .. in two letters, the drum machine way (the grid's lane column) */
 static const char *drum_lane_abbr(const track_t *t, uint32_t l)
 {
-    static const char *const N[NLANE] = {"BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"};
     uint32_t kit = drum_swaps(t);
     l &= NLANE - 1u;
     if (l == DV_TOM && (kit & 1u))
         return "CG";
     if (l == DV_RIM && (kit & 2u))
         return "CL";
-    return (kit & 4u) && l == DV_BELL ? "CY" : N[l];
+    return (kit & 4u) && l == DV_BELL ? "CY" : DRUM_LANE_ABBR[l];
 }
 
 /* the lanes step s strikes: its hits, and its notes on their lanes (a NOTE step only) */
@@ -275,9 +302,17 @@ static void drum_note_on(track_t *t, voice_t *v)
         L->st = (int8_t)st;
         L->owner = (uint8_t)(i + 1u);
         v->s[0] = (int32_t)lane;
-        v->s[5] = (int32_t)drum_user_zone(u - 1u, lane);
+        role = drum_second_lane(v->note) < NLANE ? NLANE : 0u;   /* (its second sound) */
+        L->st = role ? 0 : L->st;
+        v->s[5] = (int32_t)drum_user_zone(u - 1u, lane + role);
         v->ph[0] = v->ph[1] = v->ph[2] = 0;
         v->s[1] = v->s[2] = v->s[3] = 0;
+        if (v->s[5] && smp_zone((uint32_t)v->s[5])->looped == SMP_TRIM_ZONE) {   /* (0.9.6: cut out of a take: the */
+            const smp_zone_t *z = smp_zone((uint32_t)v->s[5]);                   /* decoder starts as it was there) */
+            v->ph[0] = z->ls;
+            v->s[1] = z->pred;
+            v->s[2] = z->idx;
+        }
         v->s[6] = !v->s[5];                              /* (no sample: ended, the lane silent) */
         v->s[7] = 1 << 24;
         v->env_out = v->vel * 258;
@@ -471,9 +506,23 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 }
 
 /* the GM drum map, the first C (key 7) is the kick (C2, 36) */
+/* (0.9.6) a bank of pads as the kit: the white keys are its pads, as in the recorder, the black ones the lanes, as on the
+ * grid */
 static int32_t drum_keys(const track_t *t, uint32_t k)
 {
+#if FELUCCA_SAMPLER
+    uint32_t u = drum_user(t->p), i, b = k;
+    if (u && usr_pads[u - 1u]) {
+        for (i = 0; i < 16u && SMP_PAD_KEYS[i] <= k; i++) {
+            if (SMP_PAD_KEYS[i] == k)
+                return i < NLANE ? DRUM_LANE_NOTE[i] : DRUM_LANE_NOTE2[i - NLANE];
+            b--;
+        }
+        return DRUM_LANE_NOTE[b % NLANE];
+    }
+#else
     (void)t;
+#endif
     return clamp(29 + 12 * song.octave + (int32_t)k, 0, 127);
 }
 

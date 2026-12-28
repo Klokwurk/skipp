@@ -774,7 +774,7 @@ static __attribute__((noinline)) void take_part(uint32_t k, uint32_t j, uint32_t
     undo.pid = (uint8_t)(id + 1u);
     i = (uint32_t)pat_decode(t, id, undo.step, v, &undo.motion_backup, &undo.fine);
     if (!i)
-        ring_keep(ring_track(t) ? ring_mask(&fn) : 0u, tmp, undo.step);   /* ((Skipp) as take_commit) */
+        ring_keep(t, ring_track(t) ? ring_mask(&fn) : 0u, tmp, undo.step);   /* ((Skipp) as take_commit) */
     if (i || !bk_pack_raw(bk_rec, k, tmp, v, &ms, (ms.on >> k) & 1u, &fn) || pat_keep_rec(id, bk_rec)) {
         undo.trk = 0;                              /* (not kept: nothing to undo) */
         return;

@@ -29,6 +29,7 @@ static int dir_open(uint32_t d);
 static uint32_t seq_after(uint32_t d, uint32_t i, uint32_t down, uint32_t len);
 static uint32_t step_samples(const track_t *t, uint32_t period, uint32_t idx);
 static int rec_put(track_t *t, step_t *s, uint32_t note, uint32_t vel);
+static uint32_t motion_count(const track_t *t);
 
 /* the lanes of f with a length of their own, bit l */
 static __attribute__((noinline)) uint32_t ring_mask(const fine_t *f)
@@ -145,6 +146,23 @@ static int fine_step_on(const track_t *t, const step_t *s)
 {
     return s->time == ST_NOTE && s->n && !s->hit && step_rflam(s) == 1u && !t->p[P_VOICE] && !ENGINES[t->engine]->oneshot;
 }
+/* (0.9.6) FREE: the note recorded into step i, with others starting there, keeps where it was played, at 64ths from the
+ * step (fine_t's room: past it the others' time). The caller keeps the ISR out, or is it */
+static void fine_rec(track_t *t, uint32_t i, uint32_t p, int32_t at)
+{
+    fine_t *f = &fine[trk_index(t)];
+    fine_note_t *e = fine_in(f, i, p);
+    int32_t v = at - t->step[i].nudge;
+    if (!e) {
+        if (!v || f->n >= FINE_N || !fine_room(motion_count(t), f->n + 1u, ring_mask(f)))
+            return;
+        e = &f->e[f->n++];
+        *e = (fine_note_t){0};
+        e->step = (uint8_t)i;
+        e->note = (uint8_t)p;
+    }
+    e->start = (int8_t)(v < -FINE_FAR ? -FINE_FAR : v > FINE_FAR ? FINE_FAR : v);
+}
 /* where the note of pitch p at step i starts, 64ths from the step (its step's NUDGE, its own) */
 static int32_t fine_start(const track_t *t, uint32_t i, uint32_t p)
 {
@@ -217,6 +235,13 @@ static __attribute__((noinline)) void ring_end(track_t *t)
         if ((on >> l) & 1u)
             trk_note_off(t, nn[l]);
 }
+static uint32_t step_second(const step_t *s)           /* the lanes whose second sound is in step s (eng_drum.c), bit l */
+{
+    uint32_t i, m = 0;
+    for (i = 0; s->time == ST_NOTE && i < s->n && i < 4u; i++)
+        m |= 1u << drum_second_lane(s->note[i]);
+    return m & ((1u << NLANE) - 1u);
+}
 /* the track goes on a step (seq_tick); sil: its place in the PLAY ORDER is muted */
 static __attribute__((noinline)) void ring_step(track_t *t, uint32_t period, uint32_t sil)
 {
@@ -229,14 +254,15 @@ static __attribute__((noinline)) void ring_step(track_t *t, uint32_t period, uin
     }
     for (l = 0; l < NLANE; l++) {
         const step_t *s = &t->step[c % ring_len(t, l) % NSTEP];
-        if (!((m >> l) & 1u) || s->time != ST_NOTE || !((s->hit >> l) & 1u) || ((skip >> l) & 1u))
+        uint32_t two = drum_track(t) ? step_second(s) >> l & 1u : 0u;
+        if (!((m >> l) & 1u) || s->time != ST_NOTE || !(((s->hit >> l) & 1u) | two) || ((skip >> l) & 1u))
             continue;
         if (step_chance(s) < 100u && rng() % 100u >= step_chance(s))
             continue;
         if (!on)
             ring_end(t);
         on |= 1u << l;
-        trk_note_on(t, nn[l], (s->flags & SF_ACCENT) || ((s->acc >> l) & 1u) ? 127u : s->vel ? s->vel : 96u);
+        trk_note_on(t, two ? DRUM_LANE_NOTE2[l] : nn[l], (s->flags & SF_ACCENT) || ((s->acc >> l) & 1u) ? 127u : s->vel ? s->vel : 96u);
     }
     if (on) {
         ring_on[k] = (uint8_t)on;
@@ -249,7 +275,7 @@ static __attribute__((noinline)) int ring_rec(track_t *t, uint32_t note, uint32_
 {
     uint32_t k = trk_index(t), l, c = ring_cnt[k] + late, m = ring_lanes(t);
     const uint8_t *nn = grid_lane_notes(t);
-    for (l = 0; l < NLANE && nn[l] != note; l++)
+    for (l = 0; l < NLANE && nn[l] != note && !(drum_track(t) && DRUM_LANE_NOTE2[l] == note); l++)
         ;
     if (l == NLANE || !((m >> l) & 1u))
         return 0;
@@ -259,19 +285,26 @@ static __attribute__((noinline)) int ring_rec(track_t *t, uint32_t note, uint32_
     return 1;
 }
 /* the main loop: lanes m (those) of steps to as from has them (a tool or a take went by the pattern's LEN) */
-static void ring_keep(uint32_t m, step_t *to, const step_t *from)
+static void ring_keep(const track_t *t, uint32_t m, step_t *to, const step_t *from)
 {
-    uint32_t i;
+    uint32_t i, j, n, two = drum_track(t) ? m : 0u;   /* (two: their second sounds, notes) */
     for (i = 0; m && i < NSTEP; i++) {
         uint32_t h = from[i].time == ST_NOTE ? from[i].hit & m : 0u;
         if (to[i].time != ST_NOTE) {
-            if (!h)
+            if (!h && !(step_second(&from[i]) & two))
                 continue;
             to[i] = (step_t){{0}, 0, ST_NOTE};
         }
         to[i].hit = (uint8_t)((to[i].hit & ~m) | h);
         if (to[i].hit)                                 /* (without hits: acc holds a chord's ties) */
             to[i].acc = (uint8_t)((to[i].acc & ~m) | (from[i].acc & h));
+        for (n = j = 0; j < to[i].n && j < 4u; j++)    /* (0.9.6) */
+            if (!((two >> drum_second_lane(to[i].note[j])) & 1u))
+                to[i].note[n++] = to[i].note[j];
+        for (j = 0; from[i].time == ST_NOTE && j < from[i].n && n < 4u; j++)
+            if ((two >> drum_second_lane(from[i].note[j])) & 1u)
+                to[i].note[n++] = from[i].note[j];
+        to[i].n = (uint8_t)n;
         if (!to[i].hit && !to[i].n)
             to[i] = (step_t){{0}, 0, ST_REST};
     }

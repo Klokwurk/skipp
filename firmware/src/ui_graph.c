@@ -572,7 +572,10 @@ static void graph_grid(const track_t *t, uint16_t c)
         GFX_HOOK_ALIGN(0, y + 2, 0, y + 12, AL_V, "drum lane label on its hits' line");
         char pad[] = "P1";
         pad[1] += (char)l;
-        cv_text_on(10, y - 1, &AF_S, sample ? pad : drum_lane_abbr(t, l),
+        char lane[4];
+        str_cpy(lane, sample ? pad : drum_lane_abbr(t, l), 3);
+        str_cpy(lane + 2, !sample && drum_var_on(t, l) ? "2" : "", 2);
+        cv_text_on(10, y - 1, &AF_S, lane,
                    !sample && ((drum_mute[trk_index(t)] >> l) & 1u) ? T_DIM : sel ? T_ACCENT : T_MID, row);
         uint32_t own = fine[trk_index(t)].len[l], at = ring_pos(t, l);   /* (Skipp) its own length: its steps end */
         if (own && at < len && at / 16u == ui.bank)                       /* there, where it is marked under it */
@@ -589,6 +592,8 @@ static void graph_grid(const track_t *t, uint16_t c)
             if (step_ratchet(st) > 1u)
                 pr_split(hx, y + 2, 10, 10, ink, step_ratchet(st));
             else cv_rrect(hx, y + 2, 10, 10, 2, ink, row);
+            if (!sample && (step_second(st) & b))      /* (0.9.6) the lane's second sound: hollow */
+                cv_rect(hx + 3, y + 5, 4, 4, row);
         }
         if (sel) {                                     /* the cursor ((2.0) the range): a 1 px frame */
             int32_t a = (int32_t)sel_lo() - (int32_t)base, b = (int32_t)sel_hi() - (int32_t)base;
@@ -1691,7 +1696,7 @@ static uint32_t graph_signature(void)
         if (pg->graph != GR_STEPS && ph / 16u != ui.bank)
             ph = 0xFFFFu;                            /* the roll shows the cursor's bank only */
         h ^= steps_hash(t) + ph * 31u + ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 613u +
-             drum_mute[trk_index(t)] * 2654435761u + (song.playing ? dir_now(t) : (uint32_t)t->p[P_DIR]) * 6007u;   /* ((1.3) the lanes' mutes: the
+             (drum_mute[trk_index(t)] | drum_var[trk_index(t)] << 8) * 2654435761u + (song.playing ? dir_now(t) : (uint32_t)t->p[P_DIR]) * 6007u;   /* ((1.3) the lanes' mutes: the
                                                       * names dim; (2.0) PATTERN's DIR) */
         if (pg->graph != GR_STEPS) {                 /* the parameter locks' marks (the roll, the grid) */
             uint64_t lk = motion_lock_steps(trk_index(t));

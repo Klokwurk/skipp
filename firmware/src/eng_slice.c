@@ -51,6 +51,7 @@
 
 typedef struct {
     uint32_t off, at, n;             /* data (SMP_DATA index), material position of its first sample, samples */
+    uint32_t st;                     /* the decoder's state there (as grid's): 0, or a pad's cut out of a take */
 } slc_seg_t;
 typedef struct {
     uint32_t len, rate, nseg, nauto; /* material samples (0 = none), rate (as smp_zone_t), segments, AUTO slices */
@@ -122,7 +123,7 @@ static const slc_src_t *slc_get(uint32_t src)
     return src < SMP_USER_SLOTS && usr_nz[src] && slc_usr[src].len ? &slc_usr[src] : 0;
 }
 
-/* ---- the ADPCM decoder over the material (segments one after the other, each from 0 / 0) */
+/* ---- the ADPCM decoder over the material (segments one after the other, each from its st) */
 typedef struct {
     int32_t pred, idx;
     uint32_t pos, seg;
@@ -144,12 +145,12 @@ static inline int32_t slc_dec_next(const slc_src_t *s, slc_dec_t *d)
     const slc_seg_t *g = &s->seg[d->seg];
     uint32_t rel = d->pos - g->at, b, code;
     int32_t step, vd;
-    if (rel >= g->n && d->seg + 1u < s->nseg) {         /* into the next zone: its data starts from 0 / 0 */
+    if (rel >= g->n && d->seg + 1u < s->nseg) {         /* into the next zone: its data starts from its st */
         d->seg++;
         g++;
         rel = d->pos - g->at;
-        d->pred = 0;
-        d->idx = 0;
+        d->pred = (int16_t)(g->st & 0xFFFFu);
+        d->idx = (int32_t)((g->st >> 16) & 127u);
     }
     b = SMP_DATA[g->off + (rel >> 1)];
     code = (rel & 1u) ? (b >> 4) : (b & 15u);
@@ -227,9 +228,9 @@ static void slc_bounds_v(const slc_src_t *s, const voice_t *v, uint32_t *a, uint
 static void slc_scan(slc_src_t *s, uint32_t len)
 {
     slc_dec_t d;
-    uint32_t pos = 0, k = 0, gap = ((s->rate >> 4) * 44100u >> 12) / 20u, last = 0, h0 = 0, st0 = 0;
+    uint32_t pos = 0, k = 0, gap = ((s->rate >> 4) * 44100u >> 12) / 20u, last = 0, h0 = 0, st0 = s->seg[0].st;
     int32_t prev = 0, pkd = 0, pkr = 0, envd = 0, envr = 0, thd, thr;
-    slc_dec_at(&d, 0, 0);
+    slc_dec_at(&d, 0, s->seg[0].st);
     while (pos++ < len) {                               /* pass 1: the largest step and sample */
         int32_t x = slc_dec_next(s, &d), a = x - prev;
         a = a < 0 ? -a : a;
@@ -242,8 +243,8 @@ static void slc_scan(slc_src_t *s, uint32_t len)
     thr = pkr / 8;
     s->nauto = 1;
     s->apos[0] = 0;
-    s->ast[0] = 0;
-    slc_dec_at(&d, 0, 0);
+    s->ast[0] = s->seg[0].st;
+    slc_dec_at(&d, 0, s->seg[0].st);
     prev = 0;
     for (pos = 0; pos < len;) {                         /* pass 2: grid states, onsets */
         uint32_t hs = pos, hst = slc_dec_st(&d), e = len - pos > SLC_HOP ? pos + SLC_HOP : len;
@@ -302,6 +303,7 @@ static void slc_user_scan(uint32_t k, int valid)
             break;
         s->seg[s->nseg].off = z->off;
         s->seg[s->nseg].at = at;
+        s->seg[s->nseg].st = z->looped == SMP_TRIM_ZONE && !z->ls ? (uint32_t)(uint16_t)z->pred | (uint32_t)z->idx << 16 : 0u;
         s->seg[s->nseg++].n = z->n;
         at += z->n;
     }
