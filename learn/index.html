@@ -299,7 +299,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <h3>Change the sound</h3>
       <p><kbd>PRESETS</kbd> changes the selected track's <a href="#g-sound">sound</a>, a detent a sound, through every
         <a href="#g-engine">engine</a>'s: ACID, SINE KEY, RAVE. Two detents back and it's ACID again. On SEQ's NOTES and FEEL PRESETS
-        moves the step cursor instead. On PATTERN, the DELAY pages and INSERT it turns a setting of the page, and a card there says
+        moves the step cursor instead. On PATTERN, GLO's DELAY page and INSERT it turns a setting of the page, and a card there says
         PRESETS, with a small knob, and which one: DIR, MODE, MIX. <a href="#sounds">Chapter 4</a> finds sounds by type.</p>
     </li>
     <li class="step" id="find-your-way/pages">
@@ -360,7 +360,9 @@ footer p { max-width: 1240px; margin: 6px auto; }
   <div class="note-moves" id="three-holds" style="display:block"><div><h3>New in Skipp: three buttons to hold</h3>
     <p><kbd>OCT−</kbd> held adds the extra functions, <kbd>OCT+</kbd> held shows the <a href="#song">variations</a>, and <kbd>HOME</kbd> held opens the settings. In Skiff
       the first and the last were both on HOME, and ARP held the variations. Letting go after a long hold never does what a tap does, on
-      any button.</p></div></div>
+      any button.</p>
+    <p>The top line names what you play yourself, on the keys or over MIDI: the note, the chord, or the drum. It doesn't follow the pattern, and
+      with the arp on it names the chord you hold.</p></div></div>
 </section>
 
 <section class="chapter" id="first-beat" data-n="3" data-group="START HERE" data-video="RUFVIT5l7b8">
@@ -952,18 +954,18 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="variation/tools">
       <h3>SEQ tools</h3>
       <p>Tap <kbd>HOME</kbd> and hold <kbd>SEQ</kbd>: the SEQ TOOLS on the white keys, on any page. <kbd>F3</kbd> CLEAR,
-        <kbd>G3</kbd> REVERSE, <kbd>A3</kbd> and <kbd>B3</kbd> SHIFT the steps left or right, <kbd>C4</kbd> RANDOM, <kbd>D4</kbd> COOK
-        (a few notes changed), <kbd>F4</kbd> EUCLID, <kbd>D5</kbd> DOUBLE and <kbd>E5</kbd> HALF the length with its steps; on a drum
-        track <kbd>E4</kbd> BEAT (a basic beat) and the lane tools on G4 to C5. The knobs are the PATTERN page's. Here REVERSE, then
+        <kbd>G3</kbd> REVERSE, <kbd>A3</kbd> and <kbd>B3</kbd> SHIFT the steps left or right, <kbd>C4</kbd> EUCLID,
+        <kbd>D5</kbd> DOUBLE and <kbd>E5</kbd> HALF the length with its steps. On a drum track <kbd>C4</kbd> is BEAT (a basic beat), and
+        <kbd>G4</kbd>, <kbd>A4</kbd> and <kbd>B4</kbd> clear, reverse or fill the selected lane. Skiff's RANDOM and COOK, still in the video, aren't in Skipp. The knobs are the PATTERN page's. Here REVERSE, then
         SHIFT &gt;. Each tool is one undo (SAVE held, once SEQ is let go); OCT− puts back the track as it was when the layer
         opened. On notes that overlap REVERSE goes note by note, each starting where it ended.</p>
     </li>
     <li class="step" id="variation/euclid">
       <h3>Euclid</h3>
-      <p>Hold <kbd>SEQ</kbd> and tap <kbd>F4</kbd>: EUCLID spreads HITS as evenly as they go over STEPS, turned by ROTATE, and plays it
+      <p>On a melodic track, hold <kbd>SEQ</kbd> and tap <kbd>C4</kbd> (F4 in the video): EUCLID spreads HITS as evenly as they go over STEPS, turned by ROTATE, and plays it
         at once. A hit on a note keeps it, one on an empty step plays the scale's root. <kbd>KNOB 1</kbd> HITS 5, <kbd>KNOB 3</kbd>
         ROTATE 2, and <kbd>OCT+</kbd>
-        applies it (OCT− cancels). On a drum track it fills the selected lane.</p>
+        applies it (OCT− cancels). Drum tracks have <a href="#euclid-rings">a page for it</a>.</p>
     </li>
   </ol>
   <div class="note-moves" id="euclid-rings">
@@ -1433,18 +1435,17 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="track-fx/fx">
       <h3>The FX page</h3>
       <p>The beat from <a href="#first-beat">chapter 3</a> plays, with two chords on track 2. Tap <kbd>PLAY</kbd>, then <kbd>FX</kbd>:
-        track 1's FX page, the first of seven. (The header says HOLD FX: SHORTCUTS for a moment: held, FX is the FX layer,
+        track 1's FX page, the first of five. (The header says HOLD FX: SHORTCUTS for a moment: held, FX is the FX layer,
         <a href="#fx-layer">chapter 16</a>.) DIST is the track's own distortion, set on DRIVE, below. CHORUS, DELAY and REVERB are sends:
         how much of the track goes to the three effects every track shares, which GLO sets up (<a href="#mixer">chapter 13</a>). The
         faders draw all four. ACID sends 35 % to the delay; <kbd>KNOB 3</kbd> up to 71 %, and its echoes come forward.</p>
-      <p>The next two pages put a send beside the effect it goes to. DELAY: <kbd>KNOB 1</kbd>, SEND, is this track's DELAY send, and
-        TIME, FEEDBACK and COLOR are the shared delay's, its MODE on <kbd>PRESETS</kbd>. REVERB: SEND, then the reverb's TYPE, SIZE and
-        DAMP. Those are GLO's DELAY and REVERB settings (<a href="#mixer/delay">chapter 13</a>), every track's; the graphs draw this
-        track's echoes and tail.</p>
+      <p>FX is how much of each effect this track gets. How the delay and the reverb themselves sound is set once for all tracks, on
+        <a href="#mixer/delay">GLO's DELAY</a> and <a href="#mixer/reverb">REVERB</a> pages. Skiff repeats those two here, and Skipp doesn't, so
+        there are two pages fewer than in the video.</p>
     </li>
     <li class="step" id="track-fx/drive">
       <h3>Drive</h3>
-      <p>Tap <kbd>FX</kbd> three times more, past DELAY and REVERB, for DRIVE: DIST, TYPE and TONE. DIST pushes the track into the
+      <p>Tap <kbd>FX</kbd> again for DRIVE: DIST, TYPE and TONE. DIST pushes the track into the
         TYPE's curve, from none at 0 % (TYPE and TONE then change nothing) to about nine times; the graph draws the curve with a sine
         going through it. <kbd>KNOB 1</kbd>, DIST, from ACID's 16 % to 55 %: the bass growls.</p>
     </li>
@@ -1547,7 +1548,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <p><kbd>PRESETS</kbd> turns its MODE, on the card at the graph's top right (the footer says PRESETS: MODE): MONO, the echoes in
         the middle; STEREO, a left and a right line, so each echo stays where its track is panned; PING, the echoes going left, right,
         left. In STEREO and PING each track's PAN reaches the delay. A new project starts on STEREO; a song saved before 2.5 loads on
-        MONO and sounds as it did. FX's DELAY page has these beside the track's send (<a href="#track-fx/fx">chapter 12</a>).</p>
+        MONO and sounds as it did. How much of a track goes to it is that track's DELAY send, on <a href="#track-fx/fx">FX</a>.</p>
     </li>
     <li class="step" id="mixer/reverb">
       <h3>Reverb</h3>
@@ -1673,8 +1674,8 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <p>They are all in SAVE › PATTERNS, 64 patterns shared by every project. <kbd>KNOB 1</kbd> picks one, and <kbd>KNOB 4</kbd>, ACTION, can clear the ones nothing uses. A <a href="#projects">project</a> remembers which pattern is in which place.</p>
     </li>
   </ol>
-  <p class="meta" id="song-skiff"><b>A project from Skiff with SONG on.</b> It still plays its song on Skipp. Turn <kbd>KNOB 4</kbd> on
-    VARIATIONS and the song goes off (SONG OFF: LOOP): from then on each track loops the variation it's on. To play them
+  <p class="meta" id="song-skiff"><b>A project from Skiff with SONG on.</b> It loads with all its patterns, as variations, and each
+    track loops the one it's on: Skipp has no song playback. To play them
     in turn, give the track a <a href="#song/order">play order</a>. To change every track at once, use <a href="#perform/scenes">scenes</a>.</p>
   <p class="meta" id="song-sounds"><b>A sound of its own.</b> <kbd>KNOB 2</kbd> on past CLEAR is SOUND: <kbd>OCT+</kbd> ties the track's
     sound to the variation, and it loads whenever the track comes onto it. An edited sound has to be saved on SAVE › USER first.
@@ -1695,7 +1696,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="perform/launch-point">
       <h3>When it lands</h3>
-      <p><kbd>SELECT</kbd> turns LAUNCH, when a mute or a scene comes in: LOOP (the default) at the end of the track's own loop, BAR on the next bar, BEAT on the next beat, NOW on the next step. The header shows it: PERFORM BAR. It's the same LAUNCH as with <kbd>OCT+</kbd> held, and it's kept with the settings.</p>
+      <p><kbd>SELECT</kbd> turns LAUNCH, when a mute or a scene comes in: LOOP (the default) at the end of the track's own loop, BAR on the next bar, BEAT on the next beat, NOW on the next step. The header shows it: PERFORM BAR. It's the same setting as SWITCH on <a href="#song/launch">VARIATIONS</a>, and it's kept with the settings.</p>
     </li>
     <li class="step" id="perform/mutes">
       <h3>Stage a mute</h3>
@@ -1838,10 +1839,10 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <h3>Four projects</h3>
       <p><kbd>HOME</kbd> closes the MENU. Tap <kbd>SAVE</kbd> (USER, the first time) and turn <kbd>SELECT</kbd> on to PROJECT, the last
         of SAVE's pages: four <a href="#g-project">project</a> slots, A to D, each with its name (USED when it has none); -- is an empty
-        one. <kbd>KNOB 1</kbd> is the SLOT, <kbd>KNOB 2</kbd> DELETE, <kbd>KNOB 3</kbd> LOAD, NEW, CLEAR SONG or CLEAR TRACKS (on an
+        one. <kbd>KNOB 1</kbd> is the SLOT, <kbd>KNOB 2</kbd> DELETE, <kbd>KNOB 3</kbd> LOAD, NEW, CLEAR VARIANTS or CLEAR TRACKS (on an
         empty slot, from NEW), <kbd>KNOB 4</kbd> SAVE: a knob turned right picks its action, <kbd>OCT+</kbd> does it and
         <kbd>OCT−</kbd> drops the pick, or goes HOME. A project keeps the sounds, the mix and the effects, the tempo, the lists and the
-        entry each track is on, SONG, the scenes, the FM6 patches and its name; its patterns stay in the pool, named by
+        variation each track is on, the scenes, the FM6 patches and its name; its patterns stay in the pool, named by
         the lists. The unit's own settings (the MENU's, CLOCK, MIDI IN and TUNE among them) are never part of it.</p>
     </li>
     <li class="step" id="projects/save">
@@ -1863,7 +1864,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
         it: the power-on sounds, no notes, 120 BPM. It's on no slot until it's saved, so NEW works from a used slot too, and the
         project there stays as it is. Had the music changed since its last save, it would ask first (NEW PROJECT? the music now goes).
         <kbd>HOME</kbd>: six tracks, nothing in their lanes.</p>
-      <p>Past NEW, <kbd>KNOB 3</kbd> has two clears for the music now, and <kbd>OCT+</kbd> asks first. CLEAR SONG empties every track's
+      <p>Past NEW, <kbd>KNOB 3</kbd> has two clears for the music now, and <kbd>OCT+</kbd> asks first. CLEAR VARIANTS empties every track's
         places (<a href="#song">chapter 14</a>): the tracks keep the patterns they're on, the pool keeps every pattern,
         and SAVE held brings them back. CLEAR TRACKS stops the music and empties every track's steps, the sounds kept; each
         track's pattern is kept in the pool first, so SAVE › PATTERNS and the variations still have it.</p>
@@ -2227,7 +2228,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <tr data-ctrl="MASTER"><th scope="row"><kbd>MASTER</kbd></th><td>The volume.</td><td class="in"></td></tr>
       <tr data-ctrl="SELECT"><th scope="row"><kbd>SELECT</kbd></th><td>The page before or after in the family. With <kbd>GLO</kbd> held: the tempo.</td><td class="in"></td></tr>
       <tr data-ctrl="ALGORITHM"><th scope="row"><kbd>ALGORITHM</kbd></th><td>The track, T1–T6, on every page. In the MENU: the tab.</td><td class="in"></td></tr>
-      <tr data-ctrl="PRESETS"><th scope="row"><kbd>PRESETS</kbd></th><td>The track's sound. On NOTES and FEEL: the step cursor (OCT− + PRESETS: a range); on PATTERN: the direction; on the DELAY pages: the MODE; on INSERT: the MIX. In lists: the row.</td><td class="in"></td></tr>
+      <tr data-ctrl="PRESETS"><th scope="row"><kbd>PRESETS</kbd></th><td>The track's sound. On NOTES and FEEL: the step cursor (OCT− + PRESETS: a range); on PATTERN: the direction; on GLO's DELAY page: the MODE; on INSERT: the MIX. In lists: the row.</td><td class="in"></td></tr>
       <tr data-ctrl="KNOB1"><th scope="row"><kbd>KNOB 1</kbd>–<kbd>KNOB 4</kbd></th><td>The four cards across the top of the page.</td><td class="in"></td></tr>
       <tr data-ctrl="FX"><th scope="row"><kbd>FX</kbd></th><td>Tap: the track's effects, SLICER and DUCK. Hold: the FX layer.</td><td class="in"></td></tr>
       <tr data-ctrl="SEL"><th scope="row"><kbd>SEL</kbd></th><td>Tap: SCALE, CHORD and FOLLOW. Hold: a key sets the root.</td><td class="in"></td></tr>

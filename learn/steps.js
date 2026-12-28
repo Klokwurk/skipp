@@ -119,7 +119,7 @@ const LEARN = {"chapters": {"first-beat":{"dur":146.5,"poster":true},"find-your-
   "variation/automation": {"t":105.5,"ctrl":{"HOME":"press","REC":"press","KNOB1":"turn"}},
   "variation/auto-list": {"t":117,"ctrl":{"SEQ":"press","SELECT":"turn"}},
   "variation/tools": {"t":125.5,"ctrl":{"HOME":"press","SEQ":"hold","KEY2":"press","KEY6":"press"}},
-  "variation/euclid": {"t":132.7,"ctrl":{"SEQ":"hold","KEY12":"press","KNOB1":"turn","KNOB3":"turn","OCT+":"press"}},
+  "variation/euclid": {"t":132.7,"ctrl":{"SEQ":"hold","KEY7":"press","KNOB1":"turn","KNOB3":"turn","OCT+":"press"}},
   "modulation/env": {"t":4,"ctrl":{"PLAY":"press","ENV":"press","KNOB2":"turn"}},
   "modulation/env-2": {"t":14,"ctrl":{"ENV":"press","KNOB2":"turn"}},
   "modulation/lfo": {"t":22,"ctrl":{"LFO":"press","KNOB1":"turn","KNOB2":"turn"}},

@@ -148,6 +148,14 @@ const chapters = {
     d.hold("OCTDN"); d.wait(900); d.turn("K2", -3); d.wait(200); d.shot("steps/skipp-size");
     d.free("OCTDN"); d.turn("K2", 1); settle(d); d.shot("steps/skipp-fine"); d.turn("PRESETS", -4); d.wait(200); d.hold("OCTDN"); d.wait(500); d.turn("PRESETS", 15); d.tap("ENV"); d.wait(100); d.shot("steps/clear");
   },
+  async pages() {
+    const d = await unit();
+    bass(d); d.tap("HOME"); d.tap("PLAY"); d.wait(900);
+    d.hold("SEQ"); d.wait(700); d.key("G3"); d.key("B3"); d.wait(100); d.shot("variation/tools"); d.free("SEQ"); settle(d);
+    d.hold("SEQ"); d.wait(700); d.key("C4"); d.wait(200); d.turn("K1", 1); d.turn("K3", 2); d.wait(200); d.shot("variation/euclid"); d.tap("OCTDN"); d.free("SEQ"); settle(d);
+    d.tap("FX"); d.wait(3000); d.turn("K3", 45); settle(d); d.shot("track-fx/fx");
+    d.tap("FX"); d.turn("K1", 50); settle(d); d.shot("track-fx/drive");
+  },
   async euclid() {
     const d = await unit();
     d.turn("ALGO", 3); d.tap("SEQ"); d.turn("SELECT", 3); d.wait(300);
