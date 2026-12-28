@@ -75,11 +75,11 @@ static int ord_off(uint32_t k, uint32_t i);
 static void ord_set(uint32_t k, uint32_t i, uint32_t e);
 static void ord_mute(uint32_t k, uint32_t i);
 static int ord_here(uint32_t k);
-static void ord_jump(uint32_t k, int32_t d, uint32_t e);
+static void ord_jump(uint32_t k, uint32_t e);
 #define ORD_JUMP 0x40u                            /* ord_to: the place staged by ord_jump */
 static uint8_t ord_to[NTRK] __attribute__((section(".pool")));
 static int user_staged(uint32_t k);
-static int ent_swap(uint32_t k, uint32_t e, uint32_t f);
+static int ord_move(uint32_t k, uint32_t i, int32_t d);
 static uint8_t ord_pos[NTRK] __attribute__((section(".pool")));
 static uint32_t pool_len(uint32_t id);         /* (Skiff phase 5) SAVE > PATTERNS, the pool view (bank.c) */
 static uint32_t pool_refs(uint32_t id);
