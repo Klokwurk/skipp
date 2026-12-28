@@ -347,6 +347,7 @@
   .sq-hit { position: absolute; box-sizing: border-box; border-radius: 4px; margin: 3px; pointer-events: none;
     background: color-mix(in srgb, var(--trk) var(--vm, 100%), var(--bg)); }
   .sq-hit.acc { box-shadow: inset 0 0 0 2px var(--fg); }
+  .sq-hit.two { background: none; border: 4px solid color-mix(in srgb, var(--trk) var(--vm, 100%), var(--bg)); }   /* (Skipp 0.9.6) the lane's second sound: hollow, as on the unit */
   .sq-hit.sel { outline: 2px solid var(--fg); }
   .sq-col { position: absolute; top: 0; bottom: 0; pointer-events: none; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .sq-lanes { border-top: 2px solid var(--line); }
@@ -4478,7 +4479,7 @@ function sqDrawNotes(notes, grid) {
     for (let i = 0; i < len; i++) {
       const s = dev.steps[i], lanes = stepLanes(s), acc = stepAccents(s);
       for (let l = 0; l < LANES.length; l++) if (lanes >> l & 1)
-        items.push(el("div", { class: ["sq-hit", acc >> l & 1 && "acc", i === sq.step && "sel"].filter(Boolean).join(" "),
+        items.push(el("div", { class: ["sq-hit", acc >> l & 1 && "acc", stepSecond(s) >> l & 1 && "two", i === sq.step && "sel"].filter(Boolean).join(" "),
           style: `left:${i * cw}px;top:${l * SQ_DRH}px;width:${cw - 6}px;height:${SQ_DRH - 6}px;--vm:${35 + Math.round((s.flags & 1 ? 127 : s.vel || 96) / 127 * 65)}%` }));
     }
   } else {

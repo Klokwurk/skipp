@@ -48,6 +48,9 @@ const LANE_ALIAS = { CONGA: 5, CLAVE: 6, CYM: 7, BD: 0, SD: 1, CP: 2, CH: 3, OH:
 const drumLane = (n) => +LANE_OF[(n >= 35 && n <= 81 ? n : 36 + ((n + 120 - 36) % 12)) - 35];
 /* the lanes a step strikes (its hits, its notes on their lanes) and which are accented (step_lanes / step_accents) */
 const stepLanes = (s) => (s.time !== 0 ? 0 : s.notes.slice(0, s.n).reduce((m, n) => m | (1 << drumLane(n)), s.hit | 0));
+/* (Skipp 0.9.6) a lane's second sound, on a kit from a bank of pads, is a note of its own (eng_drum.c DRUM_LANE_NOTE2) */
+const LANE_NOTE2 = [24, 26, 27, 30, 34, 33, 25, 53];
+const stepSecond = (s) => (s.time !== 0 ? 0 : s.notes.slice(0, s.n).reduce((m, n) => (LANE_NOTE2.includes(n) ? m | (1 << LANE_NOTE2.indexOf(n)) : m), 0));
 const stepAccents = (s) => (s.flags & 1 ? stepLanes(s) : (s.acc | 0) & stepLanes(s));
 /* hits as text, an accent marked ">" ("KICK >SNARE HATCL"), and back: null when a word is not a lane */
 const hitsText = (hit, acc) => LANES.map((nm, l) => (hit >> l & 1 ? (acc >> l & 1 ? ">" : "") + nm : "")).filter(Boolean).join(" ");

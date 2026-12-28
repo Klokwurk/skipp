@@ -59,7 +59,7 @@ const proto = smpJs + html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("
 const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, songReply, req, Link, parseWav, resample, normalize, takeSample, kitZones, LANES, portPairs, apcPorts, apcAction, apcLeds, apcNear, APC, autoTrim, zoomView, rootFromName, buildSlot, nearZero, shapeSound, findHits, makeMockDevice, CMD, SMP,
    UP, bank, bankPlan, capturePatch, auditionPatch, lightRefuses, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
-   mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, TC_NAMES, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6, enumShown, F,
+   mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_NOTE2, stepLanes, stepSecond, LANE_OF, readDevicePreferences, devicePresetRows, TC_NAMES, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6, enumShown, F,
    FM4, fromDigital, fromPerc, DRUM_KIT_E,
    PAL_BUILTIN, PAL_ROLES, colorWarnings, customTokens, hex565, from565hex, mix565, luma565,
    MENU: typeof MENU === "undefined" ? null : MENU, MENU_TABS: typeof MENU_TABS === "undefined" ? null : MENU_TABS,
@@ -534,6 +534,10 @@ function mockTables() {
   cmp("firmware: G_ENGSEL names == engine names", fw.GP[fw.G_ENGSEL].names, fw.ENG.map((e) => e.name));
   cmp("FM6 patches (init, factory, bank size)", T.FM6, fw.FM6);
   cmp("DRUM grid: the lanes' GM notes", [...E.LANE_NOTE], fw.LANE_NOTE);
+  const c2 = readFileSync(join(HERE, "../firmware/src/eng_drum.c"), "utf8").match(/DRUM_LANE_NOTE2\[NLANE\] = \{([^}]*)\}/);
+  cmp("DRUM grid: (Skipp 0.9.6) the lanes' second sounds", [...E.LANE_NOTE2], c2[1].split(",").map(Number));
+  ok([...E.LANE_NOTE2].every((n, l) => { const s = { time: 0, n: 1, notes: [n, 0, 0, 0], hit: 0 }; return E.stepLanes(s) === 1 << l && E.stepSecond(s) === 1 << l; })
+     && E.stepSecond({ time: 0, n: 1, notes: [36, 0, 0, 0], hit: 1 }) === 0, "DRUM grid: a second sound is a hit in its lane, drawn hollow");
   cmp("DRUM grid: the lane of GM 35..81", E.LANE_OF, fw.LANE_OF);
   const mj = join(DESC, "../menu.json");
   if (E.MENU && existsSync(mj)) {                   /* the MENU settings: tests/editor_test.c's MENU_DESC replies */
