@@ -873,6 +873,8 @@ static void sample_record_trim_wave(const sr_range_t *cut)
         cv_line(12 + x, SR_WAVE_H / 2 - smp_normalize(sr_wave.hi[x], gain) * 42 / 32768,
                 12 + x, SR_WAVE_H / 2 - smp_normalize(sr_wave.lo[x], gain) * 42 / 32768,
                 x >= left && x <= right ? T_TEXT : T_DIM);
+    for (uint32_t i = 1; !srec.selected && i < sample_record_pieces(); i++)    /* (CHOP: where it cuts) */
+        cv_rect(12 + (int)((sample_record_piece(i)->start - sr_wave.start) * (SR_WAVE_W - 1u) / span), 0, 2, SR_WAVE_H, T_ACCENT);
     cv_rect(12 + left, 0, 2, SR_WAVE_H, T_THEME);
     cv_rect(12 + (right < SR_WAVE_W - 1u ? right : SR_WAVE_W - 2u), 0, 2, SR_WAVE_H, T_ACCENT);
     cv_blit(0, 86);
