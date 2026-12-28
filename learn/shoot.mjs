@@ -69,6 +69,7 @@ function bass(d) {
   for (const n of ["A3", null, "A3", null, "C4", null, "A3", "G3", null, "A3", null, "E4", "C4", null, "G3", null]) n ? d.key(n) : d.turn("PRESETS", 1);
   d.tap("REC");
 }
+const ex_hold = (d, n, ms) => { d.ex.web_keys(key(n)); d.wait(ms); d.ex.web_keys(0); d.wait(60); };
 const settle = (d) => d.wait(1600);                   // a footer message gone
 
 const chapters = {
@@ -119,9 +120,12 @@ const chapters = {
     d.ex.shoot_usb(1); d.wait(300); d.shot("sampling/recorder");
     d.tap("REC"); feed(d, 900); d.shot("sampling/record");
     feed(d, 1090); d.tap("REC"); d.wait(500);
-   
     d.turn("K3", 30); d.turn("K4", -30); d.wait(300); d.shot("sampling/trim");
+    d.hold("OCTDN"); d.turn("K2", -5); d.turn("K3", 1); d.wait(300); d.shot("sampling/more");
+    d.turn("K2", 5); d.turn("K3", -1); d.free("OCTDN");
     d.tap("SAVE"); d.wait(600); d.shot("sampling/save");
+    d.turn("K1", 1); d.turn("K2", 3); d.wait(300); d.shot("sampling/chop");
+    d.turn("K2", -3); d.turn("K1", -1);
     d.tap("HOME"); settle(d); d.tap("EDIT"); d.turn("SELECT", 1); settle(d);
     d.turn("K2", 24); d.turn("K4", -16); settle(d); d.shot("sampling/tone");
     d.tap("ENV"); d.turn("K2", -12); d.turn("K3", -127); settle(d); d.shot("sampling/env");
@@ -134,6 +138,30 @@ const chapters = {
     d.ex.shoot_plug(1); d.wait(500); d.shot("sampling/files");
     d.turn("PRESETS", 1); d.wait(200);
     d.tap("PLAY"); d.wait(1500); d.shot("sampling/loaded");
+  },
+  async kit() {                                       // a kit from one take: its lanes' second sounds
+    const d = await unit();
+    d.turn("ALGO", 3); d.wait(300);
+    d.hold("OCTDN"); d.tap("REC"); d.free("OCTDN"); d.wait(300);
+    d.ex.shoot_usb(1); d.wait(300); d.shot("sampling/drum");
+    d.tap("REC"); feed(d, 1990); d.tap("REC"); d.wait(500);
+    d.key("G4"); d.wait(300); d.shot("sampling/where");
+    d.turn("K2", 4); d.wait(300); d.tap("SAVE"); d.wait(900); d.tap("SAVE"); d.wait(900);
+    d.tap("HOME"); settle(d); d.tap("SEQ"); d.wait(300);
+    for (const n of ["F3", "C4"]) d.key(n);
+    d.key("F#3"); for (const n of ["A3", "E4"]) d.key(n);
+    settle(d); d.shot("sampling/second");
+  },
+  async recording() {
+    const d = await unit();
+    d.turn("ALGO", 4); d.tap("PLAY"); d.wait(600); d.tap("REC");
+    for (const n of ["E5", "D5", "C5", "A4"]) { d.key(n, 120); d.wait(90); }
+    d.tap("REC"); settle(d);
+    d.hold("OCTDN"); d.tap("REC"); d.free("OCTDN"); d.wait(300); settle(d); d.shot("recording/rec-layer");
+    d.turn("K1", 1); d.wait(300); d.shot("recording/click");
+    d.turn("K2", 1); d.wait(300); d.shot("recording/count-in");
+    d.turn("K4", 1); d.wait(300); d.shot("recording/feel");
+    ex_hold(d, "F3", 1500); d.shot("recording/clear");
   },
   async settings() {
     const d = await unit();

@@ -827,7 +827,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <h3>The REC layer</h3>
       <p>Hold <kbd>OCT−</kbd> and tap <kbd>REC</kbd>: the REC <a href="#g-layer">layer</a> opens locked,
         REC LOCKED in the header. Its white keys are CLEAR, CLICK, COUNT-IN and CLICK LVL, each press the next value; its knobs are
-        CLICK, COUNT-IN, CLICK LVL and FEEL. While it's open the keys are the layer's, so nothing plays or records, and
+        CLICK, COUNT-IN, CLICK LVL and TIMING. While it's open the keys are the layer's, so nothing plays or records, and
         <kbd>OCT−</kbd> puts back everything changed since it opened.</p>
     </li>
     <li class="step" id="recording/click">
@@ -842,10 +842,10 @@ footer p { max-width: 1240px; margin: 6px auto; }
         first, whatever CLICK says. A note played in the last half beat of the count-in lands on step 1.</p>
     </li>
     <li class="step" id="recording/feel">
-      <h3>Feel</h3>
-      <p><kbd>KNOB 4</kbd>, FEEL ON: a note recorded into an empty step keeps where you played it, as the step's NUDGE, instead of
-        landing square on the step (NUDGE: <a href="#variation">chapter 8</a>). A take keeps it too. A step that already has notes keeps
-        its own timing.</p>
+      <h3>Timing</h3>
+      <p><kbd>KNOB 4</kbd>, TIMING, is each track's own, and the project keeps it. (The video says FEEL, one setting for every track.) STEP puts what you
+        record on the nearest step. FREE keeps it where you played it, each note of a step at its own moment; a take does too. On a drum
+        track the lanes in one step move together, as the step's NUDGE (<a href="#variation">chapter 8</a>).</p>
     </li>
     <li class="step" id="recording/clear">
       <h3>Clear</h3>
@@ -861,9 +861,9 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="recording/loose">
       <h3>As played</h3>
-      <p>The riff again, a little behind the beat: with FEEL on, each note keeps its lateness. <kbd>REC</kbd> disarms, and
-        <kbd>SEQ</kbd> opens NOTES, the piano roll: every note sits a third of a step after its line, where it was played. With FEEL
-        OFF they would sit on the lines.</p>
+      <p>The riff again, a little behind the beat: with TIMING on FREE, each note keeps its lateness. <kbd>REC</kbd> disarms, and
+        <kbd>SEQ</kbd> opens NOTES, the piano roll: every note sits a third of a step after its line, where it was played. With STEP
+        they would sit on the lines.</p>
     </li>
     <li class="step" id="recording/take">
       <h3>Take</h3>
@@ -954,7 +954,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <h3>Nudge</h3>
       <p><kbd>SELECT</kbd> back to FEEL, <kbd>PRESETS</kbd> to step 7 and <kbd>KNOB 3</kbd>, NUDGE: the step plays early or late, −32
         to +31 sixty-fourths of a step. At +16 /64 it's a quarter of a step late, and NOTES draws it where it plays. The REC layer's
-        FEEL sets nudges as you record (<a href="#recording/feel">chapter 7</a>).</p>
+        TIMING on FREE keeps your timing as you record (<a href="#recording/feel">chapter 7</a>).</p>
     </li>
     <li class="step" id="variation/step-gate">
       <h3>A step's gate</h3>
@@ -1225,7 +1225,8 @@ footer p { max-width: 1240px; margin: 6px auto; }
         snare.</p>
       <p>On past PERC, USR1, USR2 and USR3 play a sample slot of your own as the kit: each lane the slot's sample on its key, with the
         lanes, LANE MIX and the hat choke as on any kit; a lane with no sample stays silent. The web editor's Samples tab builds such a
-        slot, a WAV a lane (<a href="#web-editor/sample">chapter 20</a>).</p>
+        slot, a WAV a lane (<a href="#web-editor/sample">chapter 20</a>). On Skipp you can also <a href="#sampling/drum">record one</a>, with two
+        sounds a lane.</p>
     </li>
     <li class="step" id="engines/lanes">
       <h3>Lanes</h3>
@@ -1249,7 +1250,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="engines/sources">
       <h3>Sources</h3>
-      <p><kbd>SELECT</kbd> back to EDIT 1, SLICE: <kbd>KNOB 1</kbd>, SOURCE, runs BREAK, USR1, USR2, USR3, PIANO and FUNK (BREAK and FUNK need a bank of that name: <a href="#library">chapter 22</a>); DIV cuts it in
+      <p><kbd>SELECT</kbd> back to EDIT 1, SLICE: <kbd>KNOB 1</kbd>, SOURCE, runs BREAK, USR1, USR2, USR3, PIANO and FUNK (BREAK and FUNK need a slot of that name: <a href="#library">chapter 22</a>); DIV cuts it in
         4 to 32 or where the hits are (AUTO). USR1–3 are your own samples, recorded or loaded
         on the unit (<a href="#sampling">chapter 22</a>) or sent with the web editor's Samples tab (<a href="#web-editor/samples">chapter 20</a>); SAMPLE and GRAIN play them too. An empty one plays a
         sine and says NO SAMPLE. On a SAMPLE track playing one, EDIT › SAMPLES, after EDIT 2, gives each sample in it a LEVEL, REVERB and
@@ -1268,7 +1269,8 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="sampling/recorder">
       <h3>Open the recorder</h3>
-      <p>Hold <kbd>OCT−</kbd> and tap <kbd>REC</kbd>. Connect the phone or computer and choose the FM-1 as its sound output. <kbd>KNOB 1</kbd> picks the bank it will go to, USR1 to USR3. <kbd>KNOB 2</kbd> is the quality: less quality gives more time, from about 7 seconds to 22. <kbd>KNOB 3</kbd> is the shape: one whole sound, 16 slices, or 16 separate pads. <kbd>KNOB 4</kbd> evens out the level.</p>
+      <p>Hold <kbd>OCT−</kbd> and tap <kbd>REC</kbd>. Connect the phone or computer and choose the FM-1 as its sound output. <kbd>KNOB 1</kbd> picks the slot it will go to, USR1 to USR3. <kbd>KNOB 2</kbd> is the quality: less quality gives more time, from about 7 seconds to 22. <kbd>KNOB 3</kbd> is what the slot is for, and <kbd>KNOB 4</kbd> evens out the level.</p>
+      <p>TONAL is one sound, played up and down the keys. DRUM is a <a href="#sampling/drum">drum kit</a>. BOARD is a sound board: up to 16 sounds, one on each white key, each at its own pitch. You can still change this after recording.</p>
     </li>
     <li class="step" id="sampling/record">
       <h3>Record</h3>
@@ -1276,17 +1278,39 @@ footer p { max-width: 1240px; margin: 6px auto; }
     </li>
     <li class="step" id="sampling/trim">
       <h3>Trim</h3>
-      <p><kbd>KNOB 3</kbd> moves the start and <kbd>KNOB 4</kbd> the end. Both land where the wave crosses zero, so the cuts don't click. <kbd>PLAY</kbd> plays what's between them. <kbd>KNOB 2</kbd> cuts it into 16 pads instead, one on each white key. <kbd>REC</kbd> records again, over this take.</p>
+      <p><kbd>KNOB 3</kbd> moves the start and <kbd>KNOB 4</kbd> the end. Both land where the wave crosses zero, so the cuts don't click. Hold <kbd>OCT+</kbd> for bigger steps, and tap <kbd>SEL</kbd> to zoom in on the cut. <kbd>PLAY</kbd> plays it. <kbd>REC</kbd> records again, over this take.</p>
       <p><b>Press <kbd>SAVE</kbd> when you are done trimming, or the take isn't kept.</b></p>
+    </li>
+    <li class="step" id="sampling/more">
+      <h3>Faster, slower, backwards</h3>
+      <p>Hold <kbd>OCT−</kbd> for four more knobs. <kbd>KNOB 1</kbd>, TYPE, changes what the slot is for. <kbd>KNOB 2</kbd>, SPEED, moves pitch and length together, from two octaves down to one up. <kbd>KNOB 3</kbd>, REVERSE, turns the take around. You hear each change as you make it.</p>
+      <p><kbd>KNOB 4</kbd>, PLAY, is for a sound on a BOARD. ONCE plays it to its end however short the tap, HELD only while you hold the key, and LOOP goes round until you let go.</p>
     </li>
     <li class="step" id="sampling/save">
       <h3>Keep it</h3>
-      <p><kbd>SAVE</kbd> writes it to the bank, and the track plays it: SAVED! The take stays open, so you can cut another piece from it: <kbd>KNOB 1</kbd> to another bank, trim, and <kbd>SAVE</kbd> again. <kbd>HOME</kbd> leaves. Over a bank that's in use it asks for <kbd>SAVE</kbd> again. With a take you haven't saved, <kbd>HOME</kbd> asks first, NOT SAVED!, and <kbd>HOME</kbd> again leaves without it.</p>
-      <p>A bank stays on the unit with nothing plugged in. To trim it again later, hold <kbd>OCT−</kbd> and tap <kbd>EDIT</kbd>. To clear one, open the recorder, hold <kbd>OCT−</kbd> and tap <kbd>OCT+</kbd>.</p>
+      <p><kbd>SAVE</kbd> writes it to the slot, and the track plays it: SAVED! The take stays open, so you can cut another piece from it: <kbd>KNOB 1</kbd> to another slot, trim, and <kbd>SAVE</kbd> again. On a BOARD or a DRUM slot, tap the white key the cut should go to instead. The slot's other sounds stay. It asks for <kbd>SAVE</kbd> again only when another sound would be replaced.</p>
+      <p><kbd>HOME</kbd> leaves. With a take you haven't saved it asks first, NOT SAVED!, and <kbd>HOME</kbd> again leaves without it.</p>
+      <p>A slot keeps its sounds with nothing plugged in. To trim one again later, hold <kbd>OCT−</kbd> and tap <kbd>EDIT</kbd>. To clear a slot, open the recorder, hold <kbd>OCT−</kbd> and tap <kbd>OCT+</kbd>.</p>
+    </li>
+    <li class="step" id="sampling/chop">
+      <h3>Chop it up</h3>
+      <p><kbd>KNOB 2</kbd>, CHOP, cuts the take into 2, 4, 8 or 16 equal pieces, and the wave shows where. A TONAL take becomes a BOARD, a key for each piece. Tap a white key to hear a piece and trim it with <kbd>KNOB 3</kbd> and <kbd>KNOB 4</kbd>. <kbd>EDIT</kbd> goes back to all of them, and <kbd>SAVE</kbd> keeps them all.</p>
+    </li>
+    <li class="step" id="sampling/drum">
+      <h3>A drum kit of your own</h3>
+      <p>Open the recorder on a DRUM track and the type is DRUM. The two rows at the bottom are the kit: the eight lanes, and a second sound for each, BD2 to CB2. Tap a white key to pick one: <kbd>F3</kbd> to <kbd>F4</kbd> are the lanes, <kbd>G4</kbd> to <kbd>G5</kbd> their second sounds.</p>
+    </li>
+    <li class="step" id="sampling/where">
+      <h3>Record to a lane</h3>
+      <p>Tap <kbd>REC</kbd>, record a hit, and tap <kbd>REC</kbd> again. The line over the wave says where it goes, here KICK 2, and a white key moves it. Trim, then <kbd>SAVE</kbd>. Tap the next key, trim another hit out of the same take, and <kbd>SAVE</kbd> that too. The track's KIT is now this slot.</p>
+    </li>
+    <li class="step" id="sampling/second">
+      <h3>Two sounds in a lane</h3>
+      <p>In the grid (<kbd>SEQ</kbd>), a lane's black key picks it. Tap that key again for its second sound: BD becomes BD2, and the steps you tap now play that one. The grid draws them hollow. The two share a voice, so BD2 cuts BD off. Tap the key once more to go back.</p>
     </li>
     <li class="step" id="sampling/tone">
       <h3>Start and end, live</h3>
-      <p>Tap <kbd>EDIT</kbd> and turn <kbd>SELECT</kbd> to TONE. <kbd>KNOB 2</kbd>, START, and <kbd>KNOB 4</kbd>, END, choose which part of the recording this track plays, while the pattern runs. The recording itself isn't cut, so two tracks can play different parts of one bank. A step can have its own: hold it and turn the knob. The built-in sounds don't have these two.</p>
+      <p>Tap <kbd>EDIT</kbd> and turn <kbd>SELECT</kbd> to TONE. <kbd>KNOB 2</kbd>, START, and <kbd>KNOB 4</kbd>, END, choose which part of the recording this track plays, while the pattern runs. The recording itself isn't cut, so two tracks can play different parts of one slot. A step can have its own: hold it and turn the knob. The built-in sounds don't have these two.</p>
     </li>
     <li class="step" id="sampling/env">
       <h3>Shape it</h3>
@@ -1319,15 +1343,15 @@ footer p { max-width: 1240px; margin: 6px auto; }
     <li class="step" id="sampling/library">
       <h3>Swap a sound library</h3>
       <p>With the FM-1 on a computer or an Android phone, open the <a href="../webapp/editor/">editor</a>, connect, and go to its Samples tab. Under Sound libraries, press Listen to hear one and USR1, USR2 or USR3 to put it in that slot. It takes up to ten seconds and replaces what the slot held.</p>
-      <p>An instrument plays on a SAMPLE track with SET at that slot, a drum kit on a DRUM track with KIT at that slot, and a loop on a SLICE track with SOURCE at that slot. The slots are the same three banks the recorder saves to.</p>
+      <p>An instrument plays on a SAMPLE track with SET at that slot, a drum kit on a DRUM track with KIT at that slot, and a loop on a SLICE track with SOURCE at that slot. The slots are the same three slots the recorder saves to.</p>
       <p>To keep or share sounds of your own, add them under a slot, give the slot a name and press Save as pack. It saves a .zip with your
         sounds, a title and your name.</p>
     </li>
   </ol>
   <p class="meta" id="library"><b>BREAK and FUNK.</b> Skiff's two drum loops aren't in Skipp's firmware. They are in
-    <a href="../library/skipp-library.zip">the library</a> instead. Put one in a bank from a drive, or with one press on the
-    <a href="../webapp/editor/">editor</a>'s Samples tab. A bank named BREAK or FUNK plays wherever SLICE's factory sounds want that loop.
-    Each loop needs a bank of its own.</p>
+    <a href="../library/skipp-library.zip">the library</a> instead. Put one in a slot from a drive, or with one press on the
+    <a href="../webapp/editor/">editor</a>'s Samples tab. A slot named BREAK or FUNK plays wherever SLICE's factory sounds want that loop.
+    Each loop needs a slot of its own.</p>
 </section>
 
 <section class="chapter" id="fm6-lab" data-n="11" data-group="SHAPE SOUND" data-video="Uz0gjK06j8M">
@@ -2268,7 +2292,7 @@ footer p { max-width: 1240px; margin: 6px auto; }
       <tr data-ctrl="SEQ"><th scope="row"><kbd>SEQ</kbd></th><td>Tap: NOTES, FEEL, PATTERN, EUCLID (drum tracks), AUTOMATION, VARIATIONS. Hold: SEQ TOOLS.</td><td class="in"></td></tr>
       <tr data-ctrl="PLAY"><th scope="row"><kbd>PLAY</kbd></th><td>Start and stop; green while playing. With <kbd>GLO</kbd> held: from the top. </td><td class="in"></td></tr>
       <tr data-ctrl="REC"><th scope="row"><kbd>REC</kbd></th><td>Arms the selected track; on an armed track, disarms every track. OCT− + REC: the REC layer.</td><td class="in"></td></tr>
-      <tr data-ctrl="OCT-"><th scope="row"><kbd>OCT−</kbd> <kbd>OCT+</kbd></th><td>Tap: the octave, when you let go; both together reset it. In dialogs: back, and do it. Hold OCT−: the extra functions, with a map. Hold OCT+: the variations; with it, EDIT tapped writes the play order and the black keys mute its places. OCT− + ENV / LFO on NOTES and FEEL: copy and paste the selection. OCT− + REC / EDIT on HOME, a SAMPLE track, stopped: the recorder, and trim.</td><td class="in"></td></tr>
+      <tr data-ctrl="OCT-"><th scope="row"><kbd>OCT−</kbd> <kbd>OCT+</kbd></th><td>Tap: the octave, when you let go; both together reset it. In dialogs: back, and do it. Hold OCT−: the extra functions, with a map. Hold OCT+: the variations; with it, EDIT tapped writes the play order and the black keys mute its places. OCT− + ENV / LFO on NOTES and FEEL: copy and paste the selection. OCT− + REC / EDIT on HOME, a SAMPLE or DRUM track, stopped: the recorder, and trim.</td><td class="in"></td></tr>
       <tr data-ctrl="KEYS"><th scope="row">The keys</th><td>F3–G5: notes. On NOTES with REC off, a key picks its note in the selection; on a drum grid the white keys are steps 1–16 and the black keys pick the row.</td><td class="in"></td></tr>
     </tbody>
   </table>
