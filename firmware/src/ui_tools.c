@@ -5,7 +5,7 @@
  * (TL_*):
  *   F3 CLEAR  G3 REVERSE  A3 SHIFT <  B3 SHIFT >       the whole sequence
  *   C4 BEAT (DRUM), EUCLID (a melodic track: 1.5.5, below; a kit has SEQ > EUCLID)
- *   G4 CLEAR  A4 REVERSE  B4 FILL                        the selected lane (DRUM: ui.lane, black keys 1..8 pick it)
+ *   G4 CLEAR  A4 REVERSE  B4 FILL                        the selected lane (DRUM, SAMPLE: ui.lane, black keys 1..8 pick it)
  *   D5 DOUBLE E5 HALF                                    LEN x2 / half (1.5.5, below)
  * Each works on the selected track's steps 1..LEN (the steps past LEN stay) and is one undo: SAVE held swaps back
  * the copy taken just before it (ui.c undo, UNDO_PAT; unlike a load the track's automation stays), the last one
@@ -19,13 +19,13 @@ enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_NEW, TL_LCLR = 8, TL_LREV, TL_LFI
 static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP); }
 static int tl_gate(const step_t *s) { return s->time == ST_NOTE && s->n && step_ties(s) != (1u << s->n) - 1u; }   /* ((2.0)
                                                     * a note starts there: one whose notes all go on is a tie) */
-static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> l) & 1u; }
-/* place p's action is there for this track (the lane row: DRUM only; TL_NEW: BEAT there, EUCLID on a melodic one,
+static uint32_t tl_lane(const track_t *t, const step_t *s, uint32_t l) { return (grid_lanes(t, s) >> l) & 1u; }
+/* place p's action is there for this track (the lane row: DRUM and, (Skipp 0.9.5, Jason's) SAMPLE's pads; TL_NEW: BEAT there, EUCLID on a melodic one,
  * none on a sample grid) */
 static int tl_cell(const track_t *t, uint32_t p)
 {
     return p < TL_NEW || (p == TL_NEW && !sample_grid_track(t)) || p == TL_DOUBLE || p == TL_HALF ||
-           (p >= TL_LCLR && p <= TL_LFILL && drum_track(t));
+           (p >= TL_LCLR && p <= TL_LFILL && ring_track(t));
 }
 
 /* the undo copy of t as it is now (ui.c load_begin, but the automation is copied and stays): one action, named */
@@ -233,7 +233,7 @@ static uint32_t tl_fill(track_t *t, uint32_t len, uint32_t l)
     static const uint8_t E[3] = {1, 2, 4};
     uint32_t e, i, now = 0;
     for (e = 0; e < 3u && !now; e++) {
-        for (i = 0; i < len && tl_lane(&t->step[i], l) == (i % E[e] == 0u); i++)
+        for (i = 0; i < len && tl_lane(t, &t->step[i], l) == (i % E[e] == 0u); i++)
             ;
         if (i == len)
             now = e + 1u;
@@ -486,16 +486,16 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         msg = "BASIC BEAT";
         break;
     default:                                            /* the lane's */
-        str_cpy(b, drum_lane_name(t, l), sizeof b);
+        str_cpy(b, grid_lane_name(t, l), sizeof b);
         if (p == TL_LCLR) {
             tl_lane_clear(t, len, l);
             msg = " CLEARED";
         } else if (p == TL_LREV) {
             for (i = 0; i < len; i++) {
                 const step_t *s = &undo.step[len - 1u - i];
-                grid_hit(t, i, l, tl_lane(s, l));
-                if (tl_lane(s, l))
-                    grid_acc(t, i, l, (step_accents(s) >> l) & 1u);
+                grid_hit(t, i, l, tl_lane(t, s, l));
+                if (tl_lane(t, s, l))
+                    grid_acc(t, i, l, (grid_accents(t, s) >> l) & 1u);
             }
             msg = " REVERSED";
         } else {

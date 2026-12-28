@@ -60,7 +60,7 @@ Things to avoid:
 | GLO | MIXER, DELAY, REVERB, CHORUS, GLOBAL (U3: the buses, FX's before; SYSTEM gone) | GLO layer: mutes, solos, tap tempo; with SELECT: tempo | Lock |
 | SEL | SCALE, CHORD (1.2.1, #8: the button is printed SEL; the page was SCL) | SEL layer: root on the keys | Lock |
 | EDIT | EDIT pages, on every page (U2; on NOTES with REC armed it clears the cursor step, with a step held its locks) | EDIT layer: engine on the keys | Lock |
-| SEQ | SEQ pages | SEQ TOOLS, on every page (U2; 0.9.4: C4 BEAT on a kit, EUCLID on a melodic track; RANDOM and COOK are out) | Lock |
+| SEQ | SEQ pages | SEQ TOOLS, on every page (U2; 0.9.4: C4 BEAT on a kit, EUCLID on a melodic track; RANDOM and COOK are out; 0.9.5: the lane row, CLEAR REVERSE FILL, on SAMPLE's pads 1..8 too) | Lock |
 | REC | Arm, on the press (U2); on an armed track every track disarmed (1.4.1) | — | REC layer, locked: CLEAR (held), CLICK, COUNT-IN, LEVEL, FEEL |
 | HOME | HOME (a locked layer closes); on HOME, the tracks or the scope; with a layer's button held: locks that layer (1.2.1, #13) | MENU, at once (not over a dialog or NAME, U2) | — |
 | PLAY | Start / stop | — | — |

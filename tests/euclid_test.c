@@ -57,6 +57,7 @@ static void go(track_t *t, uint32_t n0, uint32_t n1)     /* steps n0 .. n1 - 1 a
             }
     }
 }
+static void tool(uint32_t w) { key_down(white(w)); frame(); key_up(white(w)); frame(); }
 static void halt(void) { seq_stop(); events_block(CTL); }
 static uint64_t every(uint64_t ring, uint32_t len)       /* a ring over 64 steps */
 {
@@ -253,6 +254,28 @@ int main(void)
         ok &= !(t->v[i].active && t->v[i].gate);
     ok &= !ring_on[3];
     bad += check("a sample grid's lanes too; STOP: nothing left sounding", ok);
+
+    t = kit();                                          /* (0.9.5, Jason's) SEQ TOOLS' lane row on the pads */
+    set_engine_of(t, ENGI_SAMPLE);
+    for (i = 0; i < 40u; i++) events_block(CTL), frame();
+    grid_hit(t, 0, 0, 1); grid_hit(t, 1, 0, 1);         /* PAD 1 on 1 2 (2 loud), PAD 3 on 4 by its key's note */
+    grid_acc(t, 1, 0, 1);
+    t->step[3] = (step_t){{SAMPLE_LANE_NOTE[2]}, 1, ST_NOTE, 0, 100};
+    btn_down(B_SEQ); frame();
+    ok = tl_cell(t, TL_LCLR) && tl_cell(t, TL_LREV) && tl_cell(t, TL_LFILL) && !tl_cell(t, TL_NEW);
+    key_down(black(2)); frame(); key_up(black(2)); frame();
+    ok &= ui.lane == 2u;
+    tool(9);                                          /* A4: REVERSE */
+    ok &= ring(2) == 1u << 12 && ring(0) == 3u && msg_is("PAD 3 REVERSED");
+    tool(10);                                         /* B4: FILL */
+    ok &= ring(2) == 0xFFFFu && ring(0) == 3u && msg_is("PAD 3 EVERY STEP");
+    tool(8);                                          /* G4: CLEAR */
+    ok &= !ring(2) && ring(0) == 3u && msg_is("PAD 3 CLEARED");
+    key_down(black(0)); frame(); key_up(black(0)); frame();
+    tool(9);
+    ok &= ring(0) == (1u << 14 | 1u << 15) && (grid_accents(t, &t->step[14]) & 1u) && !(grid_accents(t, &t->step[15]) & 1u);
+    btn_up(B_SEQ); frame();
+    bad += check("SEQ TOOLS on the pads: black keys the pad, CLEAR, REVERSE (its accents along), FILL; the others stay", ok);
     printf(bad ? "euclid: %d FAILED\n" : "euclid: all passed\n", bad);
     return bad != 0;
 }

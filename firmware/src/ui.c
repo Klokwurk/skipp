@@ -975,6 +975,13 @@ static const char *grid_lane_name(const track_t *t, uint32_t l)
     return sample_grid_track(t) ? names[l] : drum_lane_name(t, l);
 }
 
+/* .. short, for a cell: "BD", "P1" */
+static const char *grid_lane_abbr(const track_t *t, uint32_t l)
+{
+    static const char *const names[NLANE] = {"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"};
+    return sample_grid_track(t) ? names[l % NLANE] : drum_lane_abbr(t, l);
+}
+
 static uint32_t grid_lanes(const track_t *t, const step_t *s)
 {
     if (!sample_grid_track(t))

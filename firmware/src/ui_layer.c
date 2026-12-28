@@ -825,7 +825,7 @@ static void layer_key(uint32_t l, uint32_t k)
     } else if (l == LAYER_SEQ) {
         if (!key_black(k))
             tools_key(p);
-        else if (p < NLANE && drum_track(TSEL))
+        else if (p < NLANE && ring_track(TSEL))
             ui.lane = (uint8_t)p;                       /* (black keys 1..8: the lane, as on the grid) */
     }
 }
@@ -1044,9 +1044,9 @@ static uint32_t layer_leds(uint32_t *br)
             on = !((drum_mute[song.sel] >> p) & 1u);
             can = 1;
         } else if (l == LAYER_SEQ) {                    /* the tools breathe; DRUM: the lane */
-            on = (b && p < NLANE && drum_track(TSEL) && p == ui.lane) || (!b && p == TL_NEW && eu.on);   /* lit,
+            on = (b && p < NLANE && ring_track(TSEL) && p == ui.lane) || (!b && p == TL_NEW && eu.on);   /* lit,
                                                          * the other lanes breathe ((1.3) EUCLID open: lit) */
-            can = b ? p < NLANE && drum_track(TSEL) : tl_cell(TSEL, p);
+            can = b ? p < NLANE && ring_track(TSEL) : tl_cell(TSEL, p);
         } else if (l == LAYER_PERF && b && p < NTRK) {  /* (Skiff) a track sounding lit; a muted one, a staged one */
             on = !trk[p].p[P_MUTE] && !mute_arm[p] && !trk_cut(p);   /* breathe ((2.0) a hold cutting too) */
             can = 1;
@@ -1434,7 +1434,7 @@ static void layer_edit(void)                            /* the engines from F3, 
 }
 
 /* SEQ TOOLS: the white keys' tools, 4 a row from F3 (the whole sequence; BEAT, EUCLID; the lane's), on a DRUM
- * track the lanes of black keys 1..8 under them (the selected one: the selection's fill). A melodic track: the two
+ * or SAMPLE track the lanes of black keys 1..8 under them (the selected one: the selection's fill). A melodic track: the two
  * rows of the sequence's tools only */
 static const uint8_t TL_ICON[TL_N] = {ICON_CLEAR, ICON_X_REVERSE, ICON_X_LEFT, ICON_X_RIGHT, ICON_DRUM, 0,
     0, 0, ICON_CLEAR, ICON_X_REVERSE, ICON_STEPS, 0, ICON_LENGTH, ICON_DIVISION};
@@ -1453,7 +1453,7 @@ static void layer_euclid(void)
 }
 static void layer_seq(void)
 {
-    uint32_t p, st = LS_OFF, drum = (uint32_t)drum_track(TSEL), eu_c;
+    uint32_t p, st = LS_OFF, lanes = (uint32_t)ring_track(TSEL), eu_c;
     char n[3] = {0, 0, 0}, nm[8];
     if (eu.on)
         layer_euclid();
@@ -1461,19 +1461,19 @@ static void layer_seq(void)
         if (!tl_cell(TSEL, p))
             continue;
         n[0] = W_NOTE[p];
-        eu_c = p == TL_NEW && !drum;                     /* (a melodic track's) */
+        eu_c = p == TL_NEW && !lanes;                    /* (a melodic track's) */
         str_cpy(nm, eu_c ? "EUCLID" : TL_NAME[p], sizeof nm);
         if (p >= TL_LCLR) {                             /* the lane's: "CLR BD" */
             str_cpy(nm + str_len(nm), " ", 2);
-            str_cpy(nm + str_len(nm), drum_lane_abbr(TSEL, ui.lane), sizeof nm - str_len(nm));
+            str_cpy(nm + str_len(nm), grid_lane_abbr(TSEL, ui.lane), sizeof nm - str_len(nm));
         }
         lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, eu_c ? ICON_PULSE : TL_ICON[p], nm, st);
     }
-    for (p = 0; drum && p < NLANE; p++) {               /* the lanes (black keys 1..8): 8 cells of 18 px, 2 px apart */
+    for (p = 0; lanes && p < NLANE; p++) {               /* the lanes (black keys 1..8): 8 cells of 18 px, 2 px apart */
         int32_t x = 6 + 20 * (int32_t)p;
         uint16_t ink, fill = lc_box(x, 100, 18, 18, lc_fill(p == ui.lane % NLANE ? LS_SEL : LS_OFF, &ink));
         GFX_HOOK_ALIGN(x, 100, x + 18, 118, AL_HV, "tools lane cell name centred");
-        cv_text_in(x, 100 + CAP_IN(S, 18), 18, &AF_S, drum_lane_abbr(TSEL, p), ink, fill);
+        cv_text_in(x, 100 + CAP_IN(S, 18), 18, &AF_S, grid_lane_abbr(TSEL, p), ink, fill);
     }
     for (p = TL_DOUBLE; !eu.on && p < TL_N; p++) {     /* ((1.3) D5 DOUBLE (x2), E5 HALF (/2) at the row's end, */
         int32_t x = 168 + 35 * (int32_t)(p - TL_DOUBLE);   /* 31 px each: the lanes' row has no room for their names) */
@@ -1632,7 +1632,7 @@ static void draw_layer(void)
     else if (l == LAYER_PERF || l == LAYER_VAR)         /* (Skiff) */
         sig += bank_gen() * 31u + launch_mode() * 5u + song.sel * 977u + perf_sig() * 131u + (scene_now() + 1u) * 15485863u + (uint32_t)stage_pending() * 32452843u;
     else if (l == LAYER_SEQ)
-        sig += (uint32_t)drum_track(TSEL) * 31u + ui.lane * 5u + (uint32_t)TSEL->p[P_E0] * 131u + song.sel * 977u +
+        sig += (uint32_t)drum_track(TSEL) * 31u + (uint32_t)ring_track(TSEL) * 61u + ui.lane * 5u + (uint32_t)TSEL->p[P_E0] * 131u + song.sel * 977u +
                (eu.on ? 7u + eu.hits * 13u + eu.steps * 1031u + eu.rot * 65537u + (uint32_t)TSEL->p[P_SLEN] * 257u : 0u);
     else
         sig += snd_id() * 31u + (uint32_t)preset_favorite() * 5u + up_gen * 101u + song.sel * 977u +
