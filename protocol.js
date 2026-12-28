@@ -700,6 +700,7 @@ function lightRefuses(info, tr, e) {
 function aliasOf(names, i) {
   if (names[i] === "-") return i;                 /* (reserved numbers, not one another's) */
   if (!names || names[i] == null) return i;
+  if (names[i] === "NEAREST") return names.indexOf("NEAREST");   /* (Skipp 0.9.5) KEYS: 3 and 4, once SEQ and SEQ+T, are 1 */
   const k = names[0] === names[i] ? 0 : names.lastIndexOf(names[i]);
   return k >= 0 ? k : i;
 }
