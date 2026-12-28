@@ -771,6 +771,7 @@ static int test_pad_chord(void)
     t->p[P_VOICE] = V_POLY;                       /* (T1's ACID is MONO) */
     t->p[P_TRANS] = 0;
     t->p[P_QUANT] = QN_OFF;
+    t->p[P_SHARE] = KS_OWN;                       /* (set here, not by a knob: not the other tracks' to answer) */
     t->p[P_SCALE] = 1;                            /* C major */
     t->p[P_ROOT] = 0;
     t->p[P_CHRD] = CH_MAJ;
@@ -817,6 +818,7 @@ static int test_pad_chord(void)
     pad_tap(6, 90);
     bad += check("#161 SMK pad tap, a last note no key played (MIDI IN, the editor): that note alone, as before",
                  step_is(&t->step[6], BB4, 1u));
+    t->p[P_SHARE] = KS_ALL;
     return bad;
 }
 
