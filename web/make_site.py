@@ -9,6 +9,7 @@
   webapp/installer/index.html index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, metadata inlined)
   webapp/editor/index.html    editor.html (+ its fonts, conv/, and felucca_cast.wasm, the Screen tab's copy)
   sampler/                    the phone sampler (web/sampler), with protocol.js, samples.js, themes.js, skipp.css, sea.js and fonts/ above it
+  saver/                      save a whole FM-1, whatever its firmware, and put it back (web/saver)
   learn/                      Learn Skipp, the manual in chapters
   try/                        the browser emulator (build/emu from web/emu/build.sh, EMU_PREVIEW=0)
   library/index.json, ID/     the sound libraries (assets/library, tools/check_library.py)
@@ -125,6 +126,8 @@ def main(pkg, version, out, tested=False):
     shutil.copytree(HERE / "sampler", out / "sampler")
     for f in ("protocol.js", "samples.js", "themes.js"):
         shutil.copy(HERE / f, out / f)
+    shutil.rmtree(out / "saver", ignore_errors=True)     # (Skipp) the page that saves a whole FM-1 and puts it back
+    shutil.copytree(HERE / "saver", out / "saver", ignore=shutil.ignore_patterns("*.mjs"))
     shutil.rmtree(out / "learn", ignore_errors=True)  # ((Skiff) Learn Skiff: ../panel.js and ../fonts/, as in web/)
     shutil.copytree(HERE / "learn", out / "learn", ignore=shutil.ignore_patterns("local"))
     shutil.copy(HERE / "panel.js", out / "panel.js")

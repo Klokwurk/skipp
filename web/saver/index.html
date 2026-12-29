@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Save an FM-1, whatever firmware it runs</title>
+<link rel="stylesheet" href="../skipp.css">
+<link rel="icon" href="../favicon.png">
+<style>
+  canvas.sea { height: 190px; }
+  .sknav { padding-top: 14px; padding-bottom: 12px; }
+  main { max-width: 680px; margin: 0 auto; padding: 36px 20px 56px; }
+  h1 { font-size: 52px; margin: 0 0 22px !important; text-wrap: balance; }
+  h2 { font-size: 32px; margin: 44px 0 14px !important; }
+  p { margin: 0 0 16px; }
+  [hidden] { display: none !important; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
+  #status { margin: 0; min-height: 1.3em; font: 700 21px/1.3 var(--sk-cond); color: var(--sk-value); overflow-wrap: anywhere; }
+  #status.good { color: var(--sk-t6); } #status.bad { color: var(--sk-t1); }
+  .state { position: sticky; bottom: 0; background: var(--sk-bg); padding: 14px 0; }
+  .state:has(#status:empty) { position: static; padding: 0; }
+  progress { display: block; width: 100%; height: 10px; margin: 0 0 12px; appearance: none; border: 0; background: var(--sk-tile); accent-color: var(--sk-acc); }
+  progress::-webkit-progress-bar { background: var(--sk-tile); } progress::-webkit-progress-value { background: var(--sk-acc); }
+  input[type=file] { font: inherit; max-width: 100%; }
+  input[type=file]::file-selector-button { font: 700 19px/1 var(--sk-cond); color: var(--sk-fg); background: var(--sk-raise); border: 0; padding: 12px 18px 11px; margin-right: 14px; cursor: pointer; }
+  summary { cursor: pointer; font: 700 20px/1.2 var(--sk-cond); margin: 24px 0 14px; }
+  #plan, #plan-saved { overflow-wrap: anywhere; }
+  pre { color: var(--sk-label); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body class="sk">
+<nav class="sknav wrap" aria-label="Skipp"><a class="home" href="../"><img src="../logo.svg" alt="Skipp"></a><a href="../webapp/installer/">Install</a><a href="./" aria-current="page">Save</a><a href="../webapp/editor/">Editor</a><a href="../sampler/">Sampler</a><a href="../learn/">Learn</a><a href="../try/">Try it</a></nav>
+<canvas class="sea" data-px="3" data-base="../" aria-hidden="true"></canvas>
+<main>
+  <h1>Save an <span style="white-space:nowrap">FM-1</span>, whatever firmware it runs</h1>
+  <p>This copies everything on the FM-1 into one file on your computer: the firmware itself, your music, sounds, samples and settings. Later you can put that file back and be exactly where you were.</p>
+  <p>Charge the FM-1, switch it on and connect it straight to the computer by USB, with a cable that carries data. Use Chrome or Edge, and stop the music first: the FM-1 restarts to be read.</p>
+  <div class="warnbox"><p><b>New page.</b> The helper it uses has run on FM-1s with M-VAVE's V15 and V16, Skiff, Felucca, SLOOP, JIANT and others. This page itself has only been tested against a simulated FM-1 so far.</p></div>
+  <div class="row"><button id="save" type="button">Save this FM-1</button></div>
+  <p id="hurt" class="small" hidden>The firmware in this copy fails its own checksum. The file is a true copy of the FM-1, but this page won't put it back.</p>
+  <div id="after" hidden>
+    <p>Check that the file is in your downloads and keep a second copy somewhere safe. The FM-1 is still running the helper: start its own firmware again before you use it or install something else.</p>
+    <div class="row"><button id="restart" class="btn quiet" type="button">Start its firmware again</button></div>
+    <p class="small">It also does that by itself after five minutes. Then you can <a href="../webapp/installer/">install Skipp</a> or another firmware.</p>
+  </div>
+
+  <h2>Put a saved file back</h2>
+  <p>Choose a file this page saved (<code>.bin</code>). The page first saves what is on the FM-1 now, then shows what will change. Nothing is written until you say so.</p>
+  <p><input id="file" type="file" accept=".bin" aria-label="Saved FM-1 file"></p>
+  <div id="confirm" class="warnbox" hidden>
+    <p id="plan"></p>
+    <p id="plan-saved"></p>
+    <p>Keep the FM-1 charged, on and plugged in until it restarts. If it loses power while writing, it may not start and need a recovery cable.</p>
+    <p><label><input id="sure" type="checkbox"> <span>I understand, and I have a way to recover the FM-1 if it stops starting.</span></label></p>
+    <div class="row" style="margin:14px 0 0"><button id="write" type="button" disabled>Put it back</button><button id="cancel" class="btn quiet" type="button">Cancel</button></div>
+  </div>
+  <div id="again" class="warnbox" hidden>
+    <p><b>The write isn't finished.</b> Leave the FM-1 switched on and this page open. Plug the cable back in if it came out, then carry on.</p>
+    <p><button id="carry" type="button">Carry on</button></p>
+  </div>
+  <div class="state"><progress id="bar" max="1" value="0" hidden></progress><p id="status" role="status"></p></div>
+
+  <details><summary>How it works, and when it doesn't</summary>
+    <p>A web page can't read the FM-1's memory through its firmware. So the page hands the firmware a small helper, the way an update is handed over. The helper runs from memory, only reads unless you put a file back, and is gone after a restart. It is stored in the area the FM-1 keeps for updates, where Skiff and Skipp hold none of your music.</p>
+    <p>Some firmware may not accept the helper. Then nothing changes, and <a href="https://github.com/tidelands/m-flasher">M-Flasher</a>, a free program for the computer, can save the FM-1 instead. Its files and this page's are the same kind.</p>
+    <p>The one part this page never writes is the start-up part, the first 16 KB. If the FM-1 has another one than the file was saved with, the page says so and stops.</p>
+    <p>The file never leaves your computer. It holds M-VAVE's or another maker's firmware, so keep it for yourself.</p>
+  </details>
+  <details><summary>Log</summary><pre id="log"></pre></details>
+  <p class="small">The helper is the RAM stage of <a href="https://github.com/tidelands/m-bootloader">m-bootloader</a>, and the code that talks to it comes from <a href="https://github.com/tidelands/m-flasher">M-Flasher</a> and <a href="https://github.com/tidelands/m-unbricker">M-Unbricker</a>, all by Julius Vitkauskas (<a href="LICENSE-m-flasher.txt">MIT</a>). Without warranty. M-VAVE and FM-1 are trademarks of their owners.</p>
+</main>
+<script src="../sea.js"></script>
+<script type="module" src="saver.js"></script>
+</body>
+</html>
