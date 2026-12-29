@@ -37,6 +37,7 @@
   <p>This copies everything on the FM-1 into one file on your computer: the firmware itself, your music, sounds, samples and settings. Later you can put that file back and be exactly where you were.</p>
   <p>Charge the FM-1, switch it on and connect it straight to the computer by USB, with a cable that carries data. Use Chrome or Edge, and stop the music first: the FM-1 restarts to be read.</p>
   <div class="warnbox"><p><b>New page.</b> The helper it uses has run on FM-1s with M-VAVE's V15 and V16, Skiff, Felucca, SLOOP, JIANT and others. This page itself has only been tested against a simulated FM-1 so far.</p></div>
+  <p class="small">One small part can't be copied as it was: up to 20 KB that the firmware sets aside for its own updates, where it stores the helper. Skiff, Skipp and M-VAVE's firmware keep none of your music or settings there. Other firmware might, though its next update would overwrite that too.</p>
   <div class="row"><button id="save" type="button">Save this FM-1</button></div>
   <p id="hurt" class="small" hidden>The firmware in this copy fails its own checksum. The file is a true copy of the FM-1, but this page won't put it back.</p>
   <div id="after" hidden>
@@ -62,7 +63,7 @@
   <div class="state"><progress id="bar" max="1" value="0" hidden></progress><p id="status" role="status"></p></div>
 
   <details><summary>How it works, and when it doesn't</summary>
-    <p>A web page can't read the FM-1's memory through its firmware. So the page hands the firmware a small helper, the way an update is handed over. The helper runs from memory, only reads unless you put a file back, and is gone after a restart. It is stored in the area the FM-1 keeps for updates, where Skiff and Skipp hold none of your music.</p>
+    <p>A web page can't read the FM-1's memory through its firmware. So the page hands the firmware a small helper, the way an update is handed over. The helper runs from memory, only reads unless you put a file back, and is gone after a restart. The firmware chooses where to store it, in the same place as its updates.</p>
     <p>Some firmware may not accept the helper. Then nothing changes, and <a href="https://github.com/tidelands/m-flasher">M-Flasher</a>, a free program for the computer, can save the FM-1 instead. Its files and this page's are the same kind.</p>
     <p>The one part this page never writes is the start-up part, the first 16 KB. If the FM-1 has another one than the file was saved with, the page says so and stops.</p>
     <p>The file never leaves your computer. It holds M-VAVE's or another maker's firmware, so keep it for yourself.</p>
